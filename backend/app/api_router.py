@@ -1,0 +1,16 @@
+"""Gom router của các module. Thêm module mới thì thêm 1 dòng include_router."""
+from fastapi import APIRouter
+
+from app.modules.auth.router import router as auth_router
+from app.modules.users.router import router as users_router
+from app.modules.warehouses.router import router as warehouses_router
+
+api_router = APIRouter(prefix="/api/v1")
+api_router.include_router(auth_router)
+api_router.include_router(users_router)
+api_router.include_router(warehouses_router)
+
+
+@api_router.get("/health", tags=["system"])
+async def health():
+    return {"status": "ok", "service": "mgai-erp"}

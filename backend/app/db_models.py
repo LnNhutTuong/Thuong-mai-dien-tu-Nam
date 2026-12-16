@@ -1,0 +1,7 @@
+"""Import mọi model để Alembic và create_all nhìn thấy. Thêm module mới thì thêm 1 dòng ở đây."""
+from app.core.base import Base
+from app.modules.audit.models import AuditLog
+from app.modules.users.models import Role, RolePermission, User
+from app.modules.warehouses.models import Bin, Warehouse
+
+__all__ = ["Base", "AuditLog", "Role", "RolePermission", "User", "Warehouse", "Bin"]

@@ -1,0 +1,12 @@
+import type { NavItem } from "./types";
+
+// Thêm trang mới: đổi href từ null sang đường dẫn thật.
+export const NAV_ITEMS: readonly NavItem[] = [
+  { key: "dashboard", label: "Tổng quan", href: "/admin/dashboard", requiredPermission: null },
+  { key: "ecom", label: "Bán hàng (P1)", href: null, requiredPermission: "ecom:view" },
+  { key: "batch", label: "Sản xuất lô", href: null, requiredPermission: "batch:view" },
+  { key: "warehouse", label: "Kho WMS", href: "/warehouses", requiredPermission: "warehouse:view" },
+  { key: "hr", label: "Nhân sự", href: null, requiredPermission: "hr:view" },
+  { key: "trace", label: "Cầu nối TXNG", href: null, requiredPermission: "trace:view" },
+  { key: "finance", label: "Báo cáo & Tài chính", href: null, requiredPermission: "finance:view" },
+];

@@ -1,0 +1,41 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16   # SRS: PostgreSQL 16 + pgvector (pgvector dung cho P1/AI, de san)
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mgai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mgai}
+      POSTGRES_DB: ${POSTGRES_DB:-mgai_erp}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mgai}"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  backend:
+    build: ./backend
+    env_file: .env
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8000:8000"]
+    volumes: ["./backend:/app"]
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m app.seed &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  frontend:
+    build: ./frontend
+    env_file: .env
+    depends_on: [backend]
+    ports: ["3000:3000"]
+    volumes: ["./frontend:/app", "/app/node_modules", "/app/.next"]
+
+  # MinIO (luu anh) chua can o tuan 1 - them o giai doan sau neu P2 can
+
+volumes:
+  pgdata:

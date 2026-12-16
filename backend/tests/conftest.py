@@ -1,0 +1,58 @@
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from app.core.database import get_db
+from app.db_models import Base
+from app.main import app
+from app.seed import seed_admin, seed_dev_users, seed_permissions, seed_roles
+
+ADMIN = ("admin@test.vn", "Admin12345")
+DEV_PASSWORD = "Dev@12345678"
+# email dev theo app/core/rbac.py::DEV_USERS
+QUANLY, THUKHO, KTV, SALES, KETOAN = (
+    "quanly@mekonggreenai.vn", "thukho@mekonggreenai.vn", "ktv@mekonggreenai.vn",
+    "sales@mekonggreenai.vn", "ketoan@mekonggreenai.vn",
+)
+
+
+@pytest_asyncio.fixture
+async def session_factory():
+    engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool,
+                                 connect_args={"check_same_thread": False})
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as s:
+        await seed_roles(s)
+        await seed_permissions(s)
+        await seed_admin(s, *ADMIN)
+        await seed_dev_users(s, DEV_PASSWORD)
+        await s.commit()
+    yield factory
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def client(session_factory):
+    async def override():
+        async with session_factory() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = override
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+async def login(client, email, password):
+    return await client.post("/api/v1/auth/login", json={"email": email, "password": password})
+
+
+async def auth_headers(client, email, password=DEV_PASSWORD):
+    """Đăng nhập và trả header Authorization. Xoá cookie cũ để không lẫn giữa các vai trò."""
+    client.cookies.clear()
+    r = await login(client, email, password)
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
