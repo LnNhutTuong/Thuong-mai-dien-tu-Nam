@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { errorMessage } from "@/shared/http";
+import { notify } from "@/shared/toast";
 import { login } from "../service";
 import type { LoginInput } from "../types";
 
@@ -20,9 +21,12 @@ export function useLogin(): UseLogin {
     setError(null);
     try {
       await login(input);
+      notify.success("Đăng nhập thành công");
       return true;
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = errorMessage(err);
+      setError(msg);
+      notify.error("Đăng nhập thất bại", msg);
       return false;
     } finally {
       setLoading(false);

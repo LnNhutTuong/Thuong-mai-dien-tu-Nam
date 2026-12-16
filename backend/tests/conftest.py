@@ -1,7 +1,14 @@
+import os
+
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
+
+os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite://")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only-0123456789")
+os.environ.setdefault("FIRST_ADMIN_EMAIL", "admin@test.vn")
+os.environ.setdefault("FIRST_ADMIN_PASSWORD", "Admin12345")
 
 from app.core.database import get_db
 from app.db_models import Base

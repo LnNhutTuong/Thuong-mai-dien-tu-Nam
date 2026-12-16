@@ -1,20 +1,37 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+import json
+from typing import Annotated
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
-    database_url: str = "postgresql+asyncpg://mgai:mgai@db:5432/mgai_erp"
-    secret_key: str = "dev-only-change-me-doi-truoc-khi-deploy-0123456789"
-    access_token_minutes: int = 15      # SRS 5.4: JWT Access 15 phut
-    refresh_token_days: int = 7
-    cookie_secure: bool = False         # bat true khi chay HTTPS (Cloudflare)
-    cors_origins: list[str] = ["http://localhost:3000"]
-    first_admin_email: str = "admin@mekonggreenai.vn"
-    first_admin_password: str = "ChangeMe12345"
-    # Chỉ dùng khi phát triển: tạo sẵn 5 tài khoản, mỗi vai trò còn lại một cái
-    seed_dev_users: bool = False
-    dev_user_password: str = "Dev@12345678"
+    database_url: str
+    secret_key: str = Field(min_length=32)
+    access_token_minutes: int
+    refresh_token_days: int
+    cookie_secure: bool
+    cors_origins: Annotated[list[str], NoDecode]
+    first_admin_email: str
+    first_admin_password: str = Field(min_length=8)
+    seed_dev_users: bool
+    dev_user_password: str
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _parse_cors(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("["):
+                return json.loads(v)
+            items = [x.strip() for x in v.split(",") if x.strip()]
+            if items:
+                return items
+        if isinstance(v, list) and v:
+            return v
+        raise ValueError("CORS_ORIGINS không được để trống")
 
 
 settings = Settings()
