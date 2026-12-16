@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
+import { notify } from "@/shared/toast";
 import * as service from "../service";
 import type { ActionResult, Warehouse, WarehouseInput } from "../types";
 
@@ -36,15 +37,21 @@ export function useWarehouses(): UseWarehouses {
     void reload();
   }, [reload]);
 
-  // Chạy thao tác ghi, thành công thì nạp lại danh sách
+  // Chạy thao tác ghi, thành công thì nạp lại danh sách và hiện toast
   const run = useCallback(
-    async (action: () => Promise<unknown>): Promise<ActionResult> => {
+    async (
+      action: () => Promise<unknown>,
+      messages: { success: string; error: string },
+    ): Promise<ActionResult> => {
       try {
         await action();
         await reload();
+        notify.success(messages.success);
         return { ok: true };
       } catch (err) {
-        return { ok: false, error: errorMessage(err) };
+        const msg = errorMessage(err);
+        notify.error(messages.error, msg);
+        return { ok: false, error: msg };
       }
     },
     [reload],
@@ -52,8 +59,20 @@ export function useWarehouses(): UseWarehouses {
 
   return {
     warehouses, loading, error, reload,
-    create: (input) => run(() => service.createWarehouse(input)),
-    update: (id, input) => run(() => service.updateWarehouse(id, input)),
-    remove: (id) => run(() => service.deleteWarehouse(id)),
+    create: (input) =>
+      run(() => service.createWarehouse(input), {
+        success: "Thêm kho thành công",
+        error: "Thêm kho thất bại",
+      }),
+    update: (id, input) =>
+      run(() => service.updateWarehouse(id, input), {
+        success: "Sửa kho thành công",
+        error: "Sửa kho thất bại",
+      }),
+    remove: (id) =>
+      run(() => service.deleteWarehouse(id), {
+        success: "Xóa kho thành công",
+        error: "Xóa kho thất bại",
+      }),
   };
 }

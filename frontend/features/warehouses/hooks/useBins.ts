@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
+import { notify } from "@/shared/toast";
 import * as service from "../service";
 import type { ActionResult, Bin, BinInput } from "../types";
 
@@ -37,14 +38,20 @@ export function useBins(warehouseId: number, onChanged: () => void): UseBins {
   }, [reload]);
 
   const run = useCallback(
-    async (action: () => Promise<unknown>): Promise<ActionResult> => {
+    async (
+      action: () => Promise<unknown>,
+      messages: { success: string; error: string },
+    ): Promise<ActionResult> => {
       try {
         await action();
         await reload();
         onChanged();
+        notify.success(messages.success);
         return { ok: true };
       } catch (err) {
-        return { ok: false, error: errorMessage(err) };
+        const msg = errorMessage(err);
+        notify.error(messages.error, msg);
+        return { ok: false, error: msg };
       }
     },
     [reload, onChanged],
@@ -52,8 +59,20 @@ export function useBins(warehouseId: number, onChanged: () => void): UseBins {
 
   return {
     bins, loading, error,
-    create: (input) => run(() => service.createBin(warehouseId, input)),
-    update: (binId, input) => run(() => service.updateBin(warehouseId, binId, input)),
-    remove: (binId) => run(() => service.deleteBin(warehouseId, binId)),
+    create: (input) =>
+      run(() => service.createBin(warehouseId, input), {
+        success: "Thêm vị trí kệ thành công",
+        error: "Thêm vị trí kệ thất bại",
+      }),
+    update: (binId, input) =>
+      run(() => service.updateBin(warehouseId, binId, input), {
+        success: "Sửa vị trí kệ thành công",
+        error: "Sửa vị trí kệ thất bại",
+      }),
+    remove: (binId) =>
+      run(() => service.deleteBin(warehouseId, binId), {
+        success: "Xóa vị trí kệ thành công",
+        error: "Xóa vị trí kệ thất bại",
+      }),
   };
 }

@@ -11,7 +11,7 @@ function AdminGate({ children }: { children: ReactNode }) {
   const { status, user, logout } = useSession();
 
   useEffect(() => {
-    if (status === "anonymous") router.replace("/login");
+    if (status === "anonymous") router.replace("/admin-login");
   }, [status, router]);
 
   if (status !== "authenticated" || !user) return <p className="p-6 text-gray-500">Đang tải...</p>;
