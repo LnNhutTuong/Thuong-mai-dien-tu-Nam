@@ -13,7 +13,7 @@
         components/                # UI của feature
       shared/                      # tối thiểu, không chứa nghiệp vụ
         http.ts                    # apiRequest, ApiError, refresh token
-        ui/                        # Button, TextField, SelectField, Modal, Alert
+        ui/                        # Button, TextField, SelectField, Modal, Alert, DataTable
 
 ## Trách nhiệm từng lớp
 - types.ts: DTO (snake_case, giống API) tách riêng với type UI (camelCase). Không `any`.
@@ -26,14 +26,14 @@
 ## Quy tắc cấm
 - Feature A không import từ feature B (app/ là nơi duy nhất được import nhiều feature).
 - Lớp trên mới được import lớp dưới.
-- shared/ chỉ thêm khi >= 2 feature cần VÀ không chứa nghiệp vụ. Bảng dữ liệu dùng chung
-  (DataTable) CHƯA có: sẽ gom vào shared/ khi feature thứ 2 cần bảng.
+- shared/ chỉ thêm khi >= 2 feature cần VÀ không chứa nghiệp vụ. DataTable đã gom vào shared/ khi
+  feature thứ 2 (products) cần bảng; warehouses và products đều dùng nó.
 
 ## Thêm một feature mới (ví dụ batches)
 1. features/batches/types.ts   (DTO + type UI + type form + ActionResult)
 2. features/batches/service.ts (map DTO <-> UI)
 3. features/batches/hooks/useBatches.ts
 4. features/batches/components/BatchesView.tsx (+ form)
-5. app/(admin)/batches/page.tsx (lấy quyền, render view)
-6. features/admin-shell/navigation.ts: đổi href của mục tương ứng từ null sang "/batches"
+5. app/admin/batches/page.tsx (lấy quyền, render view)
+6. features/admin-shell/navigation.ts: đổi href của mục tương ứng từ null sang "/admin/batches"
 Mẫu để sao chép: features/warehouses.

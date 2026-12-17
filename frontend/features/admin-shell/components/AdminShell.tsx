@@ -1,10 +1,26 @@
 "use client";
 
-import { LogOut, Sprout, User } from "lucide-react";
+import { ChevronDown, LogOut, Sprout, User } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Badge } from "@/shared/ui/Badge";
-import { Button } from "@/shared/ui/Button";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/shared/ui/Breadcrumb";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/DropdownMenu";
 import { useNavItems } from "../hooks/useNavItems";
 import { Sidebar } from "./Sidebar";
 
@@ -16,13 +32,38 @@ export interface AdminShellProps {
   children: ReactNode;
 }
 
+interface Crumb {
+  label: string;
+  href?: string;
+}
+
+function getBreadcrumbs(pathname: string): Crumb[] {
+  if (pathname.startsWith("/admin/warehouses")) {
+    return [
+      { label: "Kho WMS", href: "/admin/warehouses" },
+      { label: "Kho & vị trí kệ" },
+    ];
+  }
+  if (pathname.startsWith("/admin/products")) {
+    return [
+      { label: "Hàng hóa", href: "/admin/products" },
+      { label: "Danh mục & Sản phẩm" },
+    ];
+  }
+  if (pathname.startsWith("/admin/dashboard")) {
+    return [{ label: "Tổng quan" }];
+  }
+  return [{ label: "Hệ thống" }];
+}
+
 export function AdminShell({ userName, roleName, permissions, onLogout, children }: AdminShellProps) {
   const pathname = usePathname();
   const items = useNavItems(permissions);
+  const crumbs = getBreadcrumbs(pathname);
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <aside className="w-64 shrink-0 border-r border-slate-200 bg-white">
+      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
         <div className="flex h-14 items-center gap-2.5 border-b border-slate-200 px-4">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/10 text-brand">
             <Sprout className="h-4 w-4" />
@@ -33,22 +74,73 @@ export function AdminShell({ userName, roleName, permissions, onLogout, children
           </div>
         </div>
         <Sidebar items={items} currentPath={pathname} />
+        <div className="border-t border-slate-200 p-3">
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5">
+            <div className="leading-tight">
+              <div className="text-xs font-semibold text-slate-800">© Mekong Green AI</div>
+              <div className="text-[11px] text-slate-500">Hệ thống ERP / WMS</div>
+            </div>
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          </div>
+        </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-6">
-          <div className="flex items-center gap-2.5 text-sm">
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-              <User className="h-3.5 w-3.5" />
-            </div>
-            <span className="font-medium text-slate-900">{userName}</span>
-            <Badge variant="brand">{roleName}</Badge>
-          </div>
-          <Button variant="secondary" size="sm" onClick={onLogout}>
-            <LogOut className="h-3.5 w-3.5" />
-            Đăng xuất
-          </Button>
+          <Breadcrumb>
+            <BreadcrumbList>
+              {crumbs.map((crumb, index) => {
+                const isLast = index === crumbs.length - 1;
+                return (
+                  <Fragment key={crumb.label}>
+                    {index > 0 && <BreadcrumbSeparator />}
+                    <BreadcrumbItem>
+                      {isLast || !crumb.href ? (
+                        <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                      ) : (
+                        <BreadcrumbLink asChild>
+                          <Link href={crumb.href}>{crumb.label}</Link>
+                        </BreadcrumbLink>
+                      )}
+                    </BreadcrumbItem>
+                  </Fragment>
+                );
+              })}
+            </BreadcrumbList>
+          </Breadcrumb>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-2.5 text-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+              >
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                  <User className="h-3.5 w-3.5" />
+                </div>
+                <span className="font-medium text-slate-900">{userName}</span>
+                <Badge variant="brand">{roleName}</Badge>
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm font-medium leading-none text-slate-900">{userName}</p>
+                  <p className="text-xs leading-none text-slate-500">{roleName}</p>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={onLogout}
+                className="text-red-600 focus:bg-red-50 focus:text-red-700"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Đăng xuất</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1400px] flex-1 p-6">{children}</main>
       </div>
     </div>
   );
