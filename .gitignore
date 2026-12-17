@@ -8,3 +8,6 @@ node_modules/
 .pytest_cache/
 
 docs/CONTEXT.md
+.agent/
+design-system/
+frontend/tsconfig.tsbuildinfo

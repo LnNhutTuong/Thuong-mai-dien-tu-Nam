@@ -8,31 +8,31 @@
 
 ---
 
-## T01 — Backend `products`: Models & Database Migration (`FR-EC-02`, `FR-EC-04` · P0)
-- [ ] **T01.1** Tạo package `backend/app/modules/products/__init__.py` và khung `models.py` kế thừa `Base` từ `core/base.py`.
-- [ ] **T01.2** Định nghĩa bảng `categories` (`id`, `name`, `slug` unique, `description`, `sort_order`, `is_active`, `created_at`).
-- [ ] **T01.3** Định nghĩa bảng `products` (`id`, `category_id` FK, `name`, `slug` unique, `short_desc`, `description`, `uses`, `certifications` JSONB, `gtin`, `images_json` JSONB, `is_combo`, `default_batch_code`, `is_active`).
-- [ ] **T01.4** Định nghĩa bảng `product_variants` (`id`, `product_id` FK, `sku` unique, `pack_label`, `weight_grams`, `retail_price`, `compare_at_price`, `b2b_tiers_json` JSONB, `is_active`).
+## T01 — Backend `ecom_catalog`: Models & Database Migration (`FR-EC-02`, `FR-EC-04` · P0)
+- [ ] **T01.1** Tạo package `backend/app/modules/ecom_catalog/__init__.py` và khung `models.py` kế thừa `Base` từ `core/base.py` (giữ nguyên `products/` từ PR #25).
+- [ ] **T01.2** Kế thừa bảng `product_categories` có sẵn của team làm danh mục dùng chung P1/P2 (không tạo trùng).
+- [ ] **T01.3** Kế thừa bảng `products` (`sku`, `gtin`, `unit`, `spec`) và tạo bảng `ecom_products` (`category_id` FK, `name`, `slug` unique, `short_desc`, `description`, `uses`, `usage_guide`, `certifications` JSON, `images` JSON, `is_combo`, `default_batch_code`, `seo_title`, `seo_desc`, `sort_order`, `is_published`).
+- [ ] **T01.4** Định nghĩa bảng `product_variants` (`id`, `ecom_product_id` FK, `product_id` FK -> `products.id`, `pack_label`, `weight_grams`, `retail_price`, `compare_at_price`, `b2b_tiers` JSON, `is_active`).
 - [ ] **T01.5** Định nghĩa bảng `combo_items` (`id`, `combo_product_id` FK, `component_variant_id` FK, `quantity`).
-- [ ] **T01.6** Import 4 model vào `backend/app/db_models.py`, tạo Alembic migration và chạy `alembic upgrade head`.
+- [ ] **T01.6** Import 3 model vào `backend/app/db_models.py`, tạo migration `0005_p1_ecom_catalog_tables.py`, bổ sung `seed_ecom_catalog` vào `seed.py` và chạy `alembic upgrade head`.
 
-## T02 — Backend `products`: Schemas, Service, Router, Seed & Tests (`FR-EC-02`, `FR-EC-04` · P0)
-- [ ] **T02.1** Viết `schemas.py` cho Category, Product, Variant, ComboItem (Create/Update/Out/FilterQuery).
-- [ ] **T02.2** Viết `service.py` phần Admin CRUD danh mục & sản phẩm (kiểm tra trùng `slug`/`sku` raise `ConflictError`, thiếu raise `NotFoundError`, gọi `write_audit`, `db.commit()`).
-- [ ] **T02.3** Viết `service.py` phần Admin quản lý biến thể (`50g/100g/250g/Thùng 20 hộp`) & thành phần Combo.
-- [ ] **T02.4** Viết `service.py` phần Public lọc đa tiêu chí (danh mục, công dụng, khối lượng, `min_price`/`max_price`, chứng nhận GACP/Pasteur, tình trạng còn hàng, tìm từ khóa).
-- [ ] **T02.5** Viết `router.py` mỏng: nhóm Public (`/api/v1/ecom/categories`, `/api/v1/ecom/products`, `/api/v1/ecom/products/{slug}`) và nhóm Admin (`/api/v1/admin/products...` dùng `require_permission("ecom", ...)`).
-- [ ] **T02.6** Gắn `products_router` vào `backend/app/api_router.py` và bổ sung seed dữ liệu mẫu Nấm Vân Chi Đỏ (sấy lạnh, trà, cao chiết, viên nang, bịch phôi, combo) vào `backend/app/seed.py`.
-- [ ] **T02.7** Viết `backend/tests/test_products.py` (test phân quyền RBAC, trùng SKU/slug, lọc đa tiêu chí, CRUD combo) và chạy `pytest` pass 100%.
+## T02 — Backend `ecom_catalog`: Schemas, Service, Router & Tests (`FR-EC-02`, `FR-EC-04` · P0)
+- [ ] **T02.1** Viết `schemas.py` cho EcomProduct, ProductVariant, ComboItem (Create/Update/Out/FilterQuery).
+- [ ] **T02.2** Viết `service.py` phần Admin CRUD sản phẩm TMĐT (kiểm tra trùng `slug` raise `ConflictError`, thiếu raise `NotFoundError`, gọi `write_audit`, `db.commit()`).
+- [ ] **T02.3** Viết `service.py` phần Admin quản lý biến thể (`50g/100g/250g/Thùng 20 hộp` nối `products.id`) & thành phần Combo.
+- [ ] **T02.4** Viết `service.py` phần Public lọc đa tiêu chí (danh mục `product_categories`, công dụng, khối lượng, `min_price`/`max_price`, chứng nhận GACP/Pasteur, tình trạng còn hàng, tìm từ khóa).
+- [ ] **T02.5** Viết `router.py` mỏng: nhóm Public (`/api/v1/ecom/categories`, `/api/v1/ecom/products`, `/api/v1/ecom/products/{slug}`) và nhóm Admin (`/api/v1/admin/ecom-products...` dùng `require_permission("ecom", ...)`).
+- [ ] **T02.6** Gắn `ecom_catalog_router` vào `backend/app/api_router.py`.
+- [ ] **T02.7** Viết `backend/tests/test_ecom_catalog.py` (test phân quyền RBAC, trùng `slug`/biến thể, lọc đa tiêu chí, CRUD combo) và chạy `pytest` pass 100%.
 
-## T03 — Frontend Admin Quản trị Sản phẩm (`/admin/products` · P0)
-- [ ] **T03.1** Tạo `frontend/features/products/types.ts` (tách DTO snake_case và UI camelCase, không dùng `any`).
-- [ ] **T03.2** Tạo `frontend/features/products/service.ts` (gọi API qua `shared/http.ts`, map DTO ↔ UI).
-- [ ] **T03.3** Tạo hooks `useProducts.ts` và `useCategories.ts` trong `frontend/features/products/hooks/`.
-- [ ] **T03.4** Tạo `CategoriesModal.tsx` (thêm/sửa/ẩn danh mục sản phẩm).
-- [ ] **T03.5** Tạo `ProductForm.tsx` (tạo/sửa sản phẩm, chứng nhận, công dụng, cấu hình Combo).
-- [ ] **T03.6** Tạo `VariantForm.tsx` & `ProductsView.tsx` (bảng sản phẩm, mở rộng/sửa danh sách biến thể quy cách đóng gói).
-- [ ] **T03.7** Tạo `frontend/app/admin/products/page.tsx` nối quyền `ecom` từ `useSession()` và bật link `/admin/products` trong `features/admin-shell/navigation.ts`.
+## T03 — Frontend Admin Quản trị Sản phẩm TMĐT (`/admin/ecom-products` · P0)
+- [ ] **T03.1** Tạo `frontend/features/ecom-catalog/types.ts` (tách DTO snake_case và UI camelCase, không dùng `any`).
+- [ ] **T03.2** Tạo `frontend/features/ecom-catalog/service.ts` (gọi API qua `shared/http.ts`, map DTO ↔ UI).
+- [ ] **T03.3** Tạo hooks `useEcomProducts.ts` trong `frontend/features/ecom-catalog/hooks/`.
+- [ ] **T03.4** Tích hợp chọn danh mục từ `product_categories` và SKU từ `products` trong form cấu hình TMĐT.
+- [ ] **T03.5** Tạo `EcomProductForm.tsx` (tạo/sửa thông tin hiển thị TMĐT, chứng nhận, công dụng, hướng dẫn dùng, SEO, Combo).
+- [ ] **T03.6** Tạo `VariantForm.tsx` & `EcomProductsView.tsx` (bảng sản phẩm TMĐT, mở rộng/sửa danh sách biến thể quy cách đóng gói).
+- [ ] **T03.7** Tạo `frontend/app/admin/ecom-products/page.tsx` nối quyền `ecom` từ `useSession()` và bật link `/admin/ecom-products` trong `features/admin-shell/navigation.ts`.
 
 ## T04 — Frontend Storefront Danh mục & Chi tiết Biến thể (`/shop` · P0)
 - [ ] **T04.1** Tạo `frontend/features/storefront/types.ts` và `service.ts` gọi Public API sản phẩm/danh mục.
@@ -48,7 +48,7 @@
 - [ ] **T05.2** Tạo `backend/app/modules/iot_bridge/{__init__,models,schemas,service,router}.py` và bảng `iot_batch_snapshots` (nếu chưa có).
 - [ ] **T05.3** Implement `GET /api/v1/iot/live-ticker` đọc chỉ số sống (Nhiệt, Ẩm, CO₂, HEPA `+Pa`, `AI Sạch mốc`) có cache Redis 30–60s + fallback an toàn.
 - [ ] **T05.4** Implement `GET /api/v1/iot/batches/{code}/summary` trả về đồ thị vi khí hậu ươm sợi/quả thể, hấp PT100 `121°C`, đường cong sấy lạnh `25°C`, `sha256`.
-- [ ] **T05.5** Cập nhật `products/service.py` tự động tra `inventory_lots` lấy `batch_code` còn tồn khả dụng HSD gần nhất (**FEFO**) + URL TXNG `trace.mekonggreenai.vn` gắn vào Chi tiết SP.
+- [ ] **T05.5** Cập nhật `ecom_catalog/service.py` tự động tra `inventory_lots` lấy `batch_code` còn tồn khả dụng HSD gần nhất (**FEFO**) + URL TXNG `trace.mekonggreenai.vn` gắn vào Chi tiết SP.
 - [ ] **T05.6** Viết `backend/tests/test_iot_bridge.py` (mock ThingsBoard HTTP & test fallback khi timeout).
 
 ## T06 — Frontend Trang chủ Dược liệu, Ticker IoT Sống & Hồ sơ Lô IoT (`FR-EC-01`, `FR-EC-03` · P0)

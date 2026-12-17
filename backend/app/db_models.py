@@ -1,8 +1,22 @@
 """Import mọi model để Alembic và create_all nhìn thấy. Thêm module mới thì thêm 1 dòng ở đây."""
 from app.core.base import Base
 from app.modules.audit.models import AuditLog
+from app.modules.ecom_catalog.models import ComboItem, EcomProduct, ProductVariant
 from app.modules.products.models import Product, ProductCategory
 from app.modules.users.models import Role, RolePermission, User
 from app.modules.warehouses.models import Bin, Warehouse
 
-__all__ = ["Base", "AuditLog", "Role", "RolePermission", "User", "Warehouse", "Bin", "Product", "ProductCategory"]
+__all__ = [
+    "Base",
+    "AuditLog",
+    "Role",
+    "RolePermission",
+    "User",
+    "Warehouse",
+    "Bin",
+    "Product",
+    "ProductCategory",
+    "EcomProduct",
+    "ProductVariant",
+    "ComboItem",
+]
