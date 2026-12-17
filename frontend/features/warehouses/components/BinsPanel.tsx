@@ -1,15 +1,24 @@
 "use client";
 
-import { Layers, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/ui/DropdownMenu";
+import { Skeleton } from "@/shared/ui/Skeleton";
 import { nextBinCode } from "../codeGenerator";
 import { useBins } from "../hooks/useBins";
 import type { Bin, Warehouse } from "../types";
 import { BinForm } from "./BinForm";
+
+const PAGE_SIZE = 10;
 
 export interface BinsPanelProps {
   warehouse: Warehouse;
@@ -21,105 +30,213 @@ export interface BinsPanelProps {
 
 export function BinsPanel({ warehouse, canCreate, canUpdate, canDelete, onChanged }: BinsPanelProps) {
   const { bins, loading, error, create, update, remove } = useBins(warehouse.id, onChanged);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Bin | null>(null);
   const [deleting, setDeleting] = useState<Bin | null>(null);
-  const [deletingBusy, setDeletingBusy] = useState(false);
+  const [deletingLoading, setDeletingLoading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  async function confirmDelete() {
+  const filteredBins = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return bins;
+    return bins.filter(
+      (b) => b.code.toLowerCase().includes(q) || b.description.toLowerCase().includes(q),
+    );
+  }, [bins, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredBins.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, warehouse.id]);
+
+  const paginatedBins = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredBins.slice(start, start + PAGE_SIZE);
+  }, [filteredBins, currentPage]);
+
+  const activeCount = useMemo(() => bins.filter((b) => b.isActive).length, [bins]);
+  const inactiveCount = bins.length - activeCount;
+
+  async function handleConfirmDelete() {
     if (!deleting) return;
-    setDeletingBusy(true);
-    await remove(deleting.id);
-    setDeletingBusy(false);
+    setDeletingLoading(true);
+    const result = await remove(deleting.id);
+    setDeletingLoading(false);
+    setActionError(result.ok ? null : result.error);
     setDeleting(null);
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5">
-        <div className="flex items-center gap-2">
-          <h2 className="text-base font-semibold text-slate-900">Vị trí kệ — {warehouse.name}</h2>
-          <Badge variant="default">{warehouse.code}</Badge>
+    <section className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              Vị trí kệ — {warehouse.name}
+            </h2>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+              {warehouse.code}
+            </span>
+          </div>
+          <div className="mt-1 text-xs text-slate-500">
+            {loading ? (
+              <Skeleton className="h-3.5 w-36" />
+            ) : (
+              `${bins.length} kệ • ${activeCount} đang dùng, ${inactiveCount} ngưng`
+            )}
+          </div>
         </div>
         {canCreate && (
-          <Button size="sm" onClick={() => { setEditing(null); setFormOpen(true); }}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+          >
             <Plus className="h-3.5 w-3.5" />
             Thêm kệ
           </Button>
         )}
       </div>
 
-      {error && (
-        <div className="p-4">
-          <Alert message={error} />
+      <div className="space-y-3 p-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm nhanh mã kệ hoặc mô tả vị trí..."
+            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+          />
         </div>
-      )}
 
-      {loading ? (
-        <div className="flex items-center gap-2 p-6 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Đang tải danh sách kệ...
-        </div>
-      ) : bins.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 p-8 text-center">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-            <Layers className="h-4 w-4" />
-          </div>
-          <p className="text-sm font-medium text-slate-700">Kho này chưa có vị trí kệ nào</p>
-          <p className="text-xs text-slate-500">Nhấn &ldquo;Thêm kệ&rdquo; để tạo vị trí mới.</p>
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
+        {error && <Alert message={error} />}
+        {actionError && <Alert message={actionError} />}
+
+        <div className="min-h-[300px] overflow-x-auto rounded-lg border border-slate-100">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
               <tr>
-                <th className="px-4 py-2.5">Mã kệ</th>
-                <th className="px-4 py-2.5">Mô tả</th>
-                <th className="px-4 py-2.5">Trạng thái</th>
-                <th className="px-4 py-2.5 text-right">Thao tác</th>
+                <th className="px-3 py-2.5">Mã kệ</th>
+                <th className="px-3 py-2.5">Mô tả vị trí</th>
+                <th className="px-3 py-2.5">Trạng thái</th>
+                {(canUpdate || canDelete) && <th className="w-10 px-3 py-2.5 text-right" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {bins.map((b) => (
-                <tr key={b.id} className="transition-colors hover:bg-slate-50/80">
-                  <td className="px-4 py-2.5 text-sm font-semibold text-slate-900">{b.code}</td>
-                  <td className="px-4 py-2.5 text-slate-600">{b.description || "—"}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge variant={b.isActive ? "success" : "muted"}>
-                      {b.isActive ? "Đang dùng" : "Ngưng"}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center justify-end gap-1">
-                      {canUpdate && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Sửa kệ"
-                          onClick={() => { setEditing(b); setFormOpen(true); }}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                      {canDelete && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Xóa kệ"
-                          className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                          onClick={() => setDeleting(b)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </div>
+              {loading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i}>
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-16" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-36" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-5 w-20 rounded-full" /></td>
+                    {(canUpdate || canDelete) && (
+                      <td className="px-3 py-3 text-right"><Skeleton className="ml-auto h-6 w-6" /></td>
+                    )}
+                  </tr>
+                ))
+              ) : paginatedBins.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={canUpdate || canDelete ? 4 : 3}
+                    className="px-3 py-8 text-center text-sm text-slate-400"
+                  >
+                    {search.trim()
+                      ? "Không tìm thấy vị trí kệ phù hợp."
+                      : "Kho này chưa có vị trí kệ nào."}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                paginatedBins.map((b) => (
+                  <tr key={b.id} className="transition-colors hover:bg-slate-50/80">
+                    <td className="whitespace-nowrap px-3 py-3 text-sm font-medium tabular-nums text-slate-900">
+                      {b.code}
+                    </td>
+                    <td className="px-3 py-3 text-sm text-slate-600">{b.description || "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <Badge variant={b.isActive ? "success" : "muted"}>
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            b.isActive ? "bg-emerald-500" : "bg-slate-400"
+                          }`}
+                        />
+                        {b.isActive ? "Đang dùng" : "Ngưng"}
+                      </Badge>
+                    </td>
+                    {(canUpdate || canDelete) && (
+                      <td className="px-3 py-2.5 text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={`Thao tác kệ ${b.code}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-36">
+                            {canUpdate && (
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setEditing(b);
+                                  setFormOpen(true);
+                                }}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                <span>Sửa kệ</span>
+                              </DropdownMenuItem>
+                            )}
+                            {canDelete && (
+                              <DropdownMenuItem
+                                onClick={() => setDeleting(b)}
+                                className="text-red-600 focus:bg-red-50 focus:text-red-700"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Xóa kệ</span>
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
-      )}
+
+        <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
+          <span>
+            Hiển thị {paginatedBins.length} / {filteredBins.length} vị trí kệ
+          </span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={currentPage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Trước
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Sau
+            </Button>
+          </div>
+        </div>
+      </div>
 
       {formOpen && (
         <BinForm
@@ -133,9 +250,13 @@ export function BinsPanel({ warehouse, canCreate, canUpdate, canDelete, onChange
       <ConfirmDialog
         open={deleting !== null}
         title="Xác nhận xóa vị trí kệ"
-        description={deleting ? `Bạn có chắc muốn xóa kệ "${deleting.code}" khỏi kho ${warehouse.name}?` : ""}
-        loading={deletingBusy}
-        onConfirm={() => void confirmDelete()}
+        description={
+          deleting
+            ? `Bạn có chắc muốn xóa kệ ${deleting.code}? Hành động này không thể hoàn tác.`
+            : ""
+        }
+        loading={deletingLoading}
+        onConfirm={() => void handleConfirmDelete()}
         onCancel={() => setDeleting(null)}
       />
     </section>
