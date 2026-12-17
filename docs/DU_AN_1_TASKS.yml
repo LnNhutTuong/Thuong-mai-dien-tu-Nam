@@ -1,0 +1,479 @@
+project: "Dự án 1 — Thương mại Điện tử Nấm Vân Chi Đỏ & Cổng Hợp tác B2B/HTX"
+domain: "shop.mekonggreenai.vn"
+srs_ref: "MGAI-SRS-2026-V1.0"
+total_main_tasks: 20
+total_subtasks: 131
+tasks:
+  - id: T01
+    title: "Backend `products`: Models & Database Migration (`FR-EC-02`, `FR-EC-04` · P0)"
+    status: todo
+    subtasks:
+      - id: T01.1
+        title: "Tạo package `backend/app/modules/products/__init__.py` và khung `models.py` kế thừa `Base` từ `core/base.py`."
+        status: todo
+      - id: T01.2
+        title: "Định nghĩa bảng `categories` (`id`, `name`, `slug` unique, `description`, `sort_order`, `is_active`, `created_at`)."
+        status: todo
+      - id: T01.3
+        title: "Định nghĩa bảng `products` (`id`, `category_id` FK, `name`, `slug` unique, `short_desc`, `description`, `uses`, `certifications` JSONB, `gtin`, `images_json` JSONB, `is_combo`, `default_batch_code`, `is_active`)."
+        status: todo
+      - id: T01.4
+        title: "Định nghĩa bảng `product_variants` (`id`, `product_id` FK, `sku` unique, `pack_label`, `weight_grams`, `retail_price`, `compare_at_price`, `b2b_tiers_json` JSONB, `is_active`)."
+        status: todo
+      - id: T01.5
+        title: "Định nghĩa bảng `combo_items` (`id`, `combo_product_id` FK, `component_variant_id` FK, `quantity`)."
+        status: todo
+      - id: T01.6
+        title: "Import 4 model vào `backend/app/db_models.py`, tạo Alembic migration và chạy `alembic upgrade head`."
+        status: todo
+  - id: T02
+    title: "Backend `products`: Schemas, Service, Router, Seed & Tests (`FR-EC-02`, `FR-EC-04` · P0)"
+    status: todo
+    subtasks:
+      - id: T02.1
+        title: "Viết `schemas.py` cho Category, Product, Variant, ComboItem (Create/Update/Out/FilterQuery)."
+        status: todo
+      - id: T02.2
+        title: "Viết `service.py` phần Admin CRUD danh mục & sản phẩm (kiểm tra trùng `slug`/`sku` raise `ConflictError`, thiếu raise `NotFoundError`, gọi `write_audit`, `db.commit()`)."
+        status: todo
+      - id: T02.3
+        title: "Viết `service.py` phần Admin quản lý biến thể (`50g/100g/250g/Thùng 20 hộp`) & thành phần Combo."
+        status: todo
+      - id: T02.4
+        title: "Viết `service.py` phần Public lọc đa tiêu chí (danh mục, công dụng, khối lượng, `min_price`/`max_price`, chứng nhận GACP/Pasteur, tình trạng còn hàng, tìm từ khóa)."
+        status: todo
+      - id: T02.5
+        title: "Viết `router.py` mỏng: nhóm Public (`/api/v1/ecom/categories`, `/api/v1/ecom/products`, `/api/v1/ecom/products/{slug}`) và nhóm Admin (`/api/v1/admin/products...` dùng `require_permission(\"ecom\", ...)`)."
+        status: todo
+      - id: T02.6
+        title: "Gắn `products_router` vào `backend/app/api_router.py` và bổ sung seed dữ liệu mẫu Nấm Vân Chi Đỏ (sấy lạnh, trà, cao chiết, viên nang, bịch phôi, combo) vào `backend/app/seed.py`."
+        status: todo
+      - id: T02.7
+        title: "Viết `backend/tests/test_products.py` (test phân quyền RBAC, trùng SKU/slug, lọc đa tiêu chí, CRUD combo) và chạy `pytest` pass 100%."
+        status: todo
+  - id: T03
+    title: "Frontend Admin Quản trị Sản phẩm (`/admin/products` · P0)"
+    status: todo
+    subtasks:
+      - id: T03.1
+        title: "Tạo `frontend/features/products/types.ts` (tách DTO snake_case và UI camelCase, không dùng `any`)."
+        status: todo
+      - id: T03.2
+        title: "Tạo `frontend/features/products/service.ts` (gọi API qua `shared/http.ts`, map DTO ↔ UI)."
+        status: todo
+      - id: T03.3
+        title: "Tạo hooks `useProducts.ts` và `useCategories.ts` trong `frontend/features/products/hooks/`."
+        status: todo
+      - id: T03.4
+        title: "Tạo `CategoriesModal.tsx` (thêm/sửa/ẩn danh mục sản phẩm)."
+        status: todo
+      - id: T03.5
+        title: "Tạo `ProductForm.tsx` (tạo/sửa sản phẩm, chứng nhận, công dụng, cấu hình Combo)."
+        status: todo
+      - id: T03.6
+        title: "Tạo `VariantForm.tsx` & `ProductsView.tsx` (bảng sản phẩm, mở rộng/sửa danh sách biến thể quy cách đóng gói)."
+        status: todo
+      - id: T03.7
+        title: "Tạo `frontend/app/admin/products/page.tsx` nối quyền `ecom` từ `useSession()` và bật link `/admin/products` trong `features/admin-shell/navigation.ts`."
+        status: todo
+  - id: T04
+    title: "Frontend Storefront Danh mục & Chi tiết Biến thể (`/shop` · P0)"
+    status: todo
+    subtasks:
+      - id: T04.1
+        title: "Tạo `frontend/features/storefront/types.ts` và `service.ts` gọi Public API sản phẩm/danh mục."
+        status: todo
+      - id: T04.2
+        title: "Tạo hooks `useStorefrontCatalog.ts` và `useProductDetail.ts`."
+        status: todo
+      - id: T04.3
+        title: "Tạo layout Storefront (`StoreHeader.tsx`, `StoreFooter.tsx`, thanh tìm kiếm, nút Giỏ hàng) dùng chung bảng màu `Organic Biophilic`."
+        status: todo
+      - id: T04.4
+        title: "Tạo `CatalogFilterBar.tsx` (lọc theo loại SP, công dụng, khối lượng, khoảng giá, chứng nhận, còn hàng)."
+        status: todo
+      - id: T04.5
+        title: "Tạo `ProductCard.tsx` & `CatalogGrid.tsx` (hiển thị giá, quy cách, huy hiệu GACP/IoT)."
+        status: todo
+      - id: T04.6
+        title: "Tạo `ProductDetailView.tsx` (gallery ảnh, chọn biến thể `50g/100g/250g/Thùng 20 hộp`, hiển thị giá lẻ & gợi ý giá sỉ từ 10 hộp, danh sách thành phần Combo)."
+        status: todo
+      - id: T04.7
+        title: "Tạo routes `frontend/app/shop/page.tsx` và `frontend/app/shop/products/[slug]/page.tsx`."
+        status: todo
+  - id: T05
+    title: "Backend `iot_bridge`: ThingsBoard SCADA & Gắn Lô FEFO (`FR-EC-01`, `FR-EC-03` · P0)"
+    status: todo
+    subtasks:
+      - id: T05.1
+        title: "Bổ sung cấu hình ThingsBoard (`THINGSBOARD_URL`, `THINGSBOARD_TOKEN`/credentials) vào `backend/app/core/config.py`."
+        status: todo
+      - id: T05.2
+        title: "Tạo `backend/app/modules/iot_bridge/{__init__,models,schemas,service,router}.py` và bảng `iot_batch_snapshots` (nếu chưa có)."
+        status: todo
+      - id: T05.3
+        title: "Implement `GET /api/v1/iot/live-ticker` đọc chỉ số sống (Nhiệt, Ẩm, CO₂, HEPA `+Pa`, `AI Sạch mốc`) có cache Redis 30–60s + fallback an toàn."
+        status: todo
+      - id: T05.4
+        title: "Implement `GET /api/v1/iot/batches/{code}/summary` trả về đồ thị vi khí hậu ươm sợi/quả thể, hấp PT100 `121°C`, đường cong sấy lạnh `25°C`, `sha256`."
+        status: todo
+      - id: T05.5
+        title: "Cập nhật `products/service.py` tự động tra `inventory_lots` lấy `batch_code` còn tồn khả dụng HSD gần nhất (**FEFO**) + URL TXNG `trace.mekonggreenai.vn` gắn vào Chi tiết SP."
+        status: todo
+      - id: T05.6
+        title: "Viết `backend/tests/test_iot_bridge.py` (mock ThingsBoard HTTP & test fallback khi timeout)."
+        status: todo
+  - id: T06
+    title: "Frontend Trang chủ Dược liệu, Ticker IoT Sống & Hồ sơ Lô IoT (`FR-EC-01`, `FR-EC-03` · P0)"
+    status: todo
+    subtasks:
+      - id: T06.1
+        title: "Tạo `LiveIotTicker.tsx` hiển thị dải chỉ số vi khí hậu nhà nấm cập nhật từ `/api/v1/iot/live-ticker`."
+        status: todo
+      - id: T06.2
+        title: "Tạo `HomeHero.tsx` (Hero Banner Nấm Vân Chi Đỏ *P. sanguineus*, CTA Mua ngay / Hợp tác B2B)."
+        status: todo
+      - id: T06.3
+        title: "Tạo `CertificationsAndProcess.tsx` (Chứng nhận GACP-WHO/Pasteur & Quy trình Sấy lạnh `25°C`)."
+        status: todo
+      - id: T06.4
+        title: "Tạo `BatchIotCertificateCard.tsx` trên Chi tiết SP (bám Wireframe Sơ đồ 4: `batch_code` FEFO, nhiệt/ẩm/sấy lạnh, ảnh thực địa, PDF kiểm nghiệm, tồn kho thực tế, `SHA-256`, nút *\"Xem đầy đủ TXNG →\"*)."
+        status: todo
+      - id: T06.5
+        title: "Tích hợp biểu đồ mini đường cong nhiệt/ẩm/sấy lạnh (ECharts hoặc SVG lightweight)."
+        status: todo
+      - id: T06.6
+        title: "Nối trang chủ Storefront (`app/page.tsx` hoặc `app/shop/home/page.tsx`) và kiểm tra tiêu chí **`[P1-02]`**."
+        status: todo
+  - id: T07
+    title: "Backend & Frontend Giỏ hàng & Giữ chỗ Tồn kho 15 phút (`FR-EC-05` · P0)"
+    status: todo
+    subtasks:
+      - id: T07.1
+        title: "Tạo `backend/app/modules/cart/{__init__,models,schemas,service,router}.py` với bảng `cart_items` & `inventory_reservations` (`expires_at`)."
+        status: todo
+      - id: T07.2
+        title: "Implement API giỏ hàng (`GET/POST/PATCH/DELETE /api/v1/ecom/cart...`) hỗ trợ cả `session_id` (Guest) và `customer_id` (User)."
+        status: todo
+      - id: T07.3
+        title: "Implement `POST /api/v1/ecom/cart/merge` gộp giỏ hàng Guest vào tài khoản khi khách đăng nhập."
+        status: todo
+      - id: T07.4
+        title: "Implement `POST /api/v1/ecom/cart/reserve` khóa `qty_reserved` trong **15 phút** (dùng `SELECT ... FOR UPDATE`, tách cả SKU thành phần nếu là Combo)."
+        status: todo
+      - id: T07.5
+        title: "Tạo Celery task định kỳ mỗi 1 phút giải phóng `qty_reserved` của các reservation quá hạn 15 phút."
+        status: todo
+      - id: T07.6
+        title: "Viết `backend/tests/test_cart.py` (test đồng thời 2 request tranh mua món cuối cùng không bị âm tồn)."
+        status: todo
+      - id: T07.7
+        title: "Tạo `frontend/features/cart/` (`CartDrawer.tsx`, `useCart.ts`, đồng hồ đếm ngược giữ chỗ 15 phút)."
+        status: todo
+  - id: T08
+    title: "Backend `orders` & `payments`: Đặt hàng & Thanh toán Đa kênh (`FR-EC-07` · P0)"
+    status: todo
+    subtasks:
+      - id: T08.1
+        title: "Tạo `backend/app/modules/orders/{__init__,models,schemas,service,router}.py` với `orders` & `order_items` (gắn `batch_id` FEFO, `channel` B2C/B2B)."
+        status: todo
+      - id: T08.2
+        title: "Implement `POST /api/v1/ecom/orders` tạo đơn từ giỏ đã giữ chỗ, tính tổng tiền, trừ tồn khi thanh toán thành công."
+        status: todo
+      - id: T08.3
+        title: "Implement Admin API (`/api/v1/admin/orders`): lọc, xem chi tiết, xác nhận, hủy đơn (hoàn tồn kho + `write_audit`)."
+        status: todo
+      - id: T08.4
+        title: "Tạo `backend/app/modules/payments/{__init__,models,schemas,service,router}.py` với bảng `payment_transactions`."
+        status: todo
+      - id: T08.5
+        title: "Implement sinh mã **VietQR** động + Webhook nhận biến động số dư (xác thực secret, idempotent), đổi trạng thái đơn `\"Đã thanh toán\"` trong `< 30s`."
+        status: todo
+      - id: T08.6
+        title: "Implement cổng **VNPay** & **MoMo** (tạo payment URL + IPN callback verify chữ ký HMAC) và **COD**."
+        status: todo
+      - id: T08.7
+        title: "Viết `backend/tests/test_orders.py` và `backend/tests/test_payments.py` (test idempotency webhook VietQR)."
+        status: todo
+  - id: T09
+    title: "Backend `shipping`: Tích hợp Vận chuyển 3PL (`FR-EC-08` · P0)"
+    status: todo
+    subtasks:
+      - id: T09.1
+        title: "Tạo `backend/app/modules/shipping/{__init__,schemas,service,router}.py` và cấu hình API key GHTK / GHN / Viettel Post trong `core/config.py`."
+        status: todo
+      - id: T09.2
+        title: "Implement adapter chuẩn hóa `BaseShippingProvider` (tính phí, tạo vận đơn, tra hành trình)."
+        status: todo
+      - id: T09.3
+        title: "Implement `POST /api/v1/ecom/shipping/calculate` tính phí ship tự động theo tổng `weight_grams` & địa chỉ."
+        status: todo
+      - id: T09.4
+        title: "Implement `POST /api/v1/admin/orders/{id}/create-shipment` tạo vận đơn 1 chạm từ Admin và lưu `tracking_no`."
+        status: todo
+      - id: T09.5
+        title: "Implement Webhook nhận cập nhật trạng thái giao hàng thời gian thực từ 3PL."
+        status: todo
+      - id: T09.6
+        title: "Viết `backend/tests/test_shipping.py` (mock API GHTK/GHN)."
+        status: todo
+  - id: T10
+    title: "Frontend Checkout & Admin Quản trị Đơn hàng (`/shop/checkout`, `/admin/orders` · P0)"
+    status: todo
+    subtasks:
+      - id: T10.1
+        title: "Tạo `frontend/features/checkout/` (`types.ts`, `service.ts`, `useCheckout.ts`)."
+        status: todo
+      - id: T10.2
+        title: "Tạo `CheckoutAddressStep.tsx` & `ShippingSelector.tsx` (chọn địa chỉ, hiển thị phí ship GHTK/GHN/VTP tự động)."
+        status: todo
+      - id: T10.3
+        title: "Tạo `PaymentMethodStep.tsx` & `VietQRModal.tsx` (hiển thị QR động + polling/SSE tự động chuyển trang thành công `< 30s`)."
+        status: todo
+      - id: T10.4
+        title: "Tạo `frontend/app/shop/checkout/page.tsx` và trang kết quả đơn hàng `/shop/orders/[orderNo]`."
+        status: todo
+      - id: T10.5
+        title: "Tạo `frontend/features/orders/` + `app/admin/orders/page.tsx` (lọc đơn B2C/B2B, xác nhận, tạo vận đơn 1 chạm, hủy đơn) & bật menu trong `navigation.ts`."
+        status: todo
+      - id: T10.6
+        title: "Kiểm tra end-to-end đạt tiêu chí **`[P1-01]`** (VietQR đối soát `< 30s`)."
+        status: todo
+  - id: T11
+    title: "Backend & Frontend Tài khoản Khách hàng & Tích điểm (`FR-EC-09` · P1)"
+    status: todo
+    subtasks:
+      - id: T11.1
+        title: "Tạo `backend/app/modules/customers/{__init__,models,schemas,service,router}.py` với `customers`, `customer_addresses`, `loyalty_transactions`."
+        status: todo
+      - id: T11.2
+        title: "Implement đăng nhập SĐT/OTP (lưu OTP Redis TTL) & Google/Zalo OAuth, cấp JWT riêng cho Customer."
+        status: todo
+      - id: T11.3
+        title: "Implement API sổ địa chỉ, lịch sử đơn hàng, tải hóa đơn PDF/chi tiết."
+        status: todo
+      - id: T11.4
+        title: "Implement logic tích điểm & nâng hạng **Đồng / Bạc / Vàng / Kim cương** (khi đơn hoàn tất hoặc nhận sự kiện quét QR chính hãng từ Dự án 3)."
+        status: todo
+      - id: T11.5
+        title: "Viết `backend/tests/test_customers.py`."
+        status: todo
+      - id: T11.6
+        title: "Tạo `frontend/features/customer-account/` (`ShopLoginView.tsx`, `AccountProfileView.tsx`, `OrderHistoryView.tsx`, `AddressBookView.tsx`, `LoyaltyBadge.tsx`)."
+        status: todo
+      - id: T11.7
+        title: "Tạo routes `/shop/login` và `/shop/account`."
+        status: todo
+  - id: T12
+    title: "Backend & Frontend Voucher, Khuyến mãi & Flash Sale (`FR-EC-06` · P1)"
+    status: todo
+    subtasks:
+      - id: T12.1
+        title: "Tạo `backend/app/modules/promotions/{__init__,models,schemas,service,router}.py` với `vouchers`, `voucher_usages`, `flash_sales`."
+        status: todo
+      - id: T12.2
+        title: "Implement engine tính giảm giá (`%`, tiền mặt, freeship, mua X tặng Y), kiểm tra giới hạn lượt dùng theo user & thời gian."
+        status: todo
+      - id: T12.3
+        title: "Implement API Flash Sale theo khung giờ (tự áp giá sale khi nằm trong khung giờ hiệu lực)."
+        status: todo
+      - id: T12.4
+        title: "Implement Admin CRUD Voucher & Flash Sale (`require_permission(\"ecom\", ...)` + `write_audit`) + `tests/test_promotions.py`."
+        status: todo
+      - id: T12.5
+        title: "Tạo `frontend/features/promotions/` + `/admin/vouchers` để Admin quản lý khuyến mãi."
+        status: todo
+      - id: T12.6
+        title: "Tích hợp ô nhập/chọn Voucher vào Giỏ hàng/Checkout và block Flash Sale đếm ngược trên Trang chủ."
+        status: todo
+  - id: T13
+    title: "Backend & Frontend Đánh giá Xác thực qua QR (`FR-EC-10` · P1)"
+    status: todo
+    subtasks:
+      - id: T13.1
+        title: "Tạo `backend/app/modules/reviews/{__init__,models,schemas,service,router}.py` với bảng `reviews` (`verified_qr_serial`, `is_verified_purchase`, `rating`, `media_urls`)."
+        status: todo
+      - id: T13.2
+        title: "Implement kiểm tra điều kiện xác thực: khách đã mua đơn hoàn tất hoặc có `verified_qr_serial` hợp lệ từ Dự án 3 mới được gắn nhãn *\"Đã xác thực mua chính hãng\"*."
+        status: todo
+      - id: T13.3
+        title: "Implement API upload ảnh/video đánh giá lên MinIO S3 (giới hạn dung lượng & định dạng)."
+        status: todo
+      - id: T13.4
+        title: "Implement Admin duyệt/ẩn đánh giá vi phạm (`write_audit`) + `tests/test_reviews.py`."
+        status: todo
+      - id: T13.5
+        title: "Tạo `ProductReviewsSection.tsx` (thống kê sao, lọc đánh giá có ảnh/xác thực QR, gắn huy hiệu xanh)."
+        status: todo
+      - id: T13.6
+        title: "Tạo `ReviewSubmitModal.tsx` (nhập serial QR hoặc chọn từ đơn đã mua, upload ảnh/video)."
+        status: todo
+  - id: T14
+    title: "Backend & Frontend Cổng B2B Đại lý / Nhà thuốc (`FR-EC-11` · P0 / P1)"
+    status: todo
+    subtasks:
+      - id: T14.1
+        title: "Tạo `backend/app/modules/b2b/{__init__,models,schemas,service,router}.py` với `b2b_partners` (`type`, `tax_code`, `license_url`, `tier_level`, `credit_limit`, `current_debt`, `status`) & `contracts`."
+        status: todo
+      - id: T14.2
+        title: "Implement `POST /api/v1/ecom/b2b/register` nộp hồ sơ đăng ký Đại lý/Nhà thuốc kèm file GPKD lên MinIO."
+        status: todo
+      - id: T14.3
+        title: "Implement Admin API duyệt/từ chối B2B, gán `tier_level` (Cấp 1/2/3) & `credit_limit` (`require_permission(\"ecom\", \"approve\")` + `write_audit`)."
+        status: todo
+      - id: T14.4
+        title: "Implement logic tính giá sỉ bậc thang theo `tier_level` & số lượng đặt, kiểm tra hạn mức công nợ khi đặt đơn B2B, ghi nhận yêu cầu xuất VAT."
+        status: todo
+      - id: T14.5
+        title: "Viết `backend/tests/test_b2b.py`."
+        status: todo
+      - id: T14.6
+        title: "Tạo `frontend/features/b2b-portal/` + `/shop/b2b` (Form đăng ký, Bảng giá sỉ bậc thang, Công nợ & Đặt đơn B2B)."
+        status: todo
+      - id: T14.7
+        title: "Tạo `frontend/features/b2b-admin/` + `/admin/b2b` (duyệt đại lý, cấu hình cấp sỉ & hạn mức công nợ)."
+        status: todo
+  - id: T15
+    title: "Backend & Frontend Cổng HTX, Đặt cọc Lô Pre-order & R&D (`FR-EC-12`, `FR-EC-13`, `FR-EC-15` · P1/P2)"
+    status: todo
+    subtasks:
+      - id: T15.1
+        title: "Mở rộng `b2b` với API đăng ký **Hợp tác HTX & Bao tiêu** (`FR-EC-12`: diện tích nhà nấm, nhu cầu phôi/IoT `8×17m`, lịch khảo sát thực tế)."
+        status: todo
+      - id: T15.2
+        title: "Implement API **Đặt cọc Lô Sản xuất Pre-order** (`FR-EC-13`): đọc các Lô đang ở giai đoạn *Ươm sợi / Ra quả thể* từ Dự án 2 (ngày tuổi, sản lượng dự kiến còn nhận cọc)."
+        status: todo
+      - id: T15.3
+        title: "Implement tạo đơn Pre-order & theo dõi tiến độ nuôi của Lô đã cọc trên Portal."
+        status: todo
+      - id: T15.4
+        title: "Implement API **Cổng R&D** (`FR-EC-15`): công bố đề tài khoa học, dữ liệu hoạt chất & form liên hệ chuyển giao công nghệ cho trường Đại học."
+        status: todo
+      - id: T15.5
+        title: "Tạo `frontend/app/shop/coop/page.tsx` (trang Hợp tác HTX & Bao tiêu)."
+        status: todo
+      - id: T15.6
+        title: "Tạo `frontend/app/shop/preorder/page.tsx` (danh sách lô đang nuôi, tiến độ ngày tuổi & form đặt cọc)."
+        status: todo
+      - id: T15.7
+        title: "Tạo `frontend/app/shop/research/page.tsx` (Cổng R&D) & kiểm tra tiêu chí **`[P1-04]`**."
+        status: todo
+  - id: T16
+    title: "Backend & Frontend Blog SEO & Thông báo Đa kênh (`FR-EC-16`, `FR-EC-17` · P1)"
+    status: todo
+    subtasks:
+      - id: T16.1
+        title: "Tạo `backend/app/modules/cms/{__init__,models,schemas,service,router}.py` với `blog_posts` (`slug`, `content_md`, `category`, `seo_title`, `seo_desc`, `published_at`)."
+        status: todo
+      - id: T16.2
+        title: "Tạo `frontend/features/cms/` + `/admin/blog` để Admin soạn thảo, xuất bản bài viết khoa học."
+        status: todo
+      - id: T16.3
+        title: "Tạo `/shop/blog` và `/shop/blog/[slug]` render SSR/ISR, nhúng **JSON-LD Schema.org** (`Product`, `FAQ`, `Article`)."
+        status: todo
+      - id: T16.4
+        title: "Tạo `frontend/app/sitemap.ts` và `frontend/app/robots.ts` tự động sinh sitemap từ sản phẩm & bài viết."
+        status: todo
+      - id: T16.5
+        title: "Tạo `backend/app/modules/notifications/{__init__,service}.py` với adapter **Zalo ZNS** & **SMTP Email**."
+        status: todo
+      - id: T16.6
+        title: "Tạo Celery task gửi thông báo xác nhận đơn hàng & cập nhật mã vận đơn."
+        status: todo
+      - id: T16.7
+        title: "Tạo Celery Beat schedule nhắc lịch tái mua sau `25–30 ngày` kể từ khi khách nhận hộp nấm/trà."
+        status: todo
+  - id: T17
+    title: "Backend & Frontend AI Chatbot Tư vấn Dược liệu RAG (`FR-EC-18` · P1)"
+    status: todo
+    subtasks:
+      - id: T17.1
+        title: "Kích hoạt extension `pgvector` trong PostgreSQL 16 (migration) và tạo bảng `rag_docs` (vector `1536 dims`) + `chat_sessions`."
+        status: todo
+      - id: T17.2
+        title: "Tạo `backend/app/modules/ai_ecom/{__init__,models,schemas,service,router}.py`."
+        status: todo
+      - id: T17.3
+        title: "Viết script nạp & chunking tài liệu *P. sanguineus*, bảng Cinnabarin/Beta-Glucan, hướng dẫn dùng, chính sách đại lý vào `rag_docs`."
+        status: todo
+      - id: T17.4
+        title: "Implement `POST /api/v1/ai/chat/consult`: truy vấn `pgvector` lấy đoạn gốc (`grounding`) -> LLM sinh câu trả lời + **Anti-Hallucination Guardrails** (cấm bịa công dụng chữa bệnh, chèn cảnh báo y tế) + đính kèm thẻ sản phẩm mua ngay."
+        status: todo
+      - id: T17.5
+        title: "Viết `backend/tests/test_ai_chat.py` (kiểm tra câu hỏi nhạy cảm y tế phải có khuyến cáo an toàn & trích dẫn)."
+        status: todo
+      - id: T17.6
+        title: "Tạo `frontend/features/ai-assistant/` (`AiChatWidget.tsx` nổi toàn trang & `ProductAiConsultant.tsx` nhúng trong Chi tiết SP theo Wireframe Sơ đồ 4)."
+        status: todo
+      - id: T17.7
+        title: "Kiểm tra đáp ứng tiêu chí **`[P1-03]`** (AI Chatbot RAG chuẩn khoa học, không ảo giác)."
+        status: todo
+  - id: T18
+    title: "Backend & Frontend Tìm kiếm Ngữ nghĩa, Gợi ý Combo & Chống đơn ảo (`FR-EC-19`, `FR-EC-20` · P1/P2)"
+    status: todo
+    subtasks:
+      - id: T18.1
+        title: "Kích hoạt `pg_trgm` (tìm tiếng Việt không dấu) kết hợp `pgvector` cho endpoint tìm kiếm ngữ nghĩa theo triệu chứng/nhu cầu (`GET /api/v1/ecom/search/semantic`)."
+        status: todo
+      - id: T18.2
+        title: "Implement engine gợi ý Combo Cross-sell / Up-sell dựa trên hành vi & chu kỳ tiêu thụ (`GET /api/v1/ecom/recommendations`)."
+        status: todo
+      - id: T18.3
+        title: "Tạo thanh tìm kiếm thông minh trên `StoreHeader` và khối *\"AI Gợi ý Combo Phù hợp\"* trên Chi tiết SP / Giỏ hàng."
+        status: todo
+      - id: T18.4
+        title: "Implement module chấm điểm rủi ro đơn COD mới (`anti_fraud_score`: tần suất đặt, lịch sử hủy/bom hàng, bất thường địa chỉ/IP) -> yêu cầu cọc trước nếu vượt ngưỡng."
+        status: todo
+      - id: T18.5
+        title: "Tạo bảng `return_requests` & API gửi khiếu nại/đổi trả kèm ảnh hộp & mã QR đồng bộ về Admin."
+        status: todo
+      - id: T18.6
+        title: "Tạo UI cảnh báo yêu cầu cọc tại Checkout (khi rủi ro cao) & form gửi đổi trả trong `/shop/account`."
+        status: todo
+      - id: T18.7
+        title: "Thêm tab xử lý khiếu nại/đổi trả vào Admin `/admin/orders`."
+        status: todo
+  - id: T19
+    title: "Backend & Frontend Hệ thống CTV / Affiliate (`FR-EC-14` · P2)"
+    status: todo
+    subtasks:
+      - id: T19.1
+        title: "Tạo `backend/app/modules/affiliate/{__init__,models,schemas,service,router}.py` với `affiliates`, `affiliate_links`, `commission_ledger`."
+        status: todo
+      - id: T19.2
+        title: "Implement cấp link giới thiệu & mã coupon cá nhân cho dược sĩ/CTV."
+        status: todo
+      - id: T19.3
+        title: "Implement tracking middleware/cookie **30 ngày** trên Storefront khi khách truy cập qua link giới thiệu (`?ref=...`)."
+        status: todo
+      - id: T19.4
+        title: "Implement tự động tính hoa hồng `8–15%` theo tỷ lệ từng nhóm sản phẩm khi đơn hàng chuyển trạng thái hoàn tất."
+        status: todo
+      - id: T19.5
+        title: "Tạo Portal CTV (`/shop/affiliate`) xem link, thống kê đơn, số dư ví hoa hồng & gửi yêu cầu đối soát."
+        status: todo
+      - id: T19.6
+        title: "Tạo màn hình Admin duyệt đối soát chi trả hoa hồng (`/admin/affiliates`)."
+        status: todo
+  - id: T20
+    title: "Tối ưu Hiệu năng (NFR), Bảo mật & Nghiệm thu Go-Live (`[P1-01..04]`)"
+    status: todo
+    subtasks:
+      - id: T20.1
+        title: "Cấu hình Redis cache cho Trang chủ, Danh mục, Ticker IoT và Cloudflare CDN đảm bảo tốc độ tải `< 1.5s`."
+        status: todo
+      - id: T20.2
+        title: "Cấu hình Rate Limiting cho các API nhạy cảm (OTP login, AI Chatbot, Checkout, Webhook)."
+        status: todo
+      - id: T20.3
+        title: "Kiểm tra bảo mật toàn bộ webhook thanh toán/3PL (verify signature, chống replay attack) & phân tách quyền Customer vs Admin RBAC."
+        status: todo
+      - id: T20.4
+        title: "Chạy load test giả lập `200` phiên mua hàng đồng thời/phút kiểm tra DB lock `qty_reserved` & thời gian phản hồi."
+        status: todo
+      - id: T20.5
+        title: "Chạy toàn bộ test suite (`pytest` backend + `tsc --noEmit` / `next build` frontend)."
+        status: todo
+      - id: T20.6
+        title: "Nghiệm thu ký nhận **4 Tiêu chí Vàng Dự án 1**: `[P1-01]` VietQR `< 30s`, `[P1-02]` Hồ sơ Lô IoT đúng, `[P1-03]` AI RAG không ảo giác, `[P1-04]` Cổng B2B giá sỉ bậc thang & đặt cọc Lô."
+        status: todo
