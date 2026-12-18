@@ -17,8 +17,23 @@ export interface ProductDto {
   category_name: string;
   unit: string;
   spec: string | null;
+  product_type: ProductType;
   is_active: boolean;
 }
+
+export type ProductType = "substrate_material" | "spawn_supply" | "finished_good" | "finished_packaging" | "other";
+
+export const PRODUCT_TYPES: readonly ProductType[] = [
+  "substrate_material", "spawn_supply", "finished_good", "finished_packaging", "other",
+];
+
+export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
+  substrate_material: "Nguyên liệu trộn",
+  spawn_supply: "Vật tư phôi (túi PP, nút bông)",
+  finished_good: "Thành phẩm",
+  finished_packaging: "Bao bì thành phẩm",
+  other: "Khác",
+};
 
 // --- Type dùng trong UI ---
 export interface Category {
@@ -39,6 +54,7 @@ export interface Product {
   categoryName: string;
   unit: string;
   spec: string;
+  productType: ProductType;
   isActive: boolean;
 }
 
@@ -57,6 +73,7 @@ export interface ProductInput {
   categoryId: number;
   unit: string;
   spec: string;
+  productType: ProductType;
   isActive: boolean;
 }
 

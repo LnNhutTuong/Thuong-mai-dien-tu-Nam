@@ -24,37 +24,58 @@ export function abbreviateCategoryCode(categoryCodeOrName: string): string {
   return parts.map((part) => part[0]).join("");
 }
 
-/** Format a Date as ddmmyyyy. */
-export function formatDateDdMmYyyy(date: Date = new Date()): string {
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const year = String(date.getFullYear());
-  return `${day}${month}${year}`;
+/**
+ * Normalize Vietnamese text into uppercase, keeping dots (e.g. 1.2kg -> 1.2KG) for SKU specs.
+ */
+export function formatSkuSpec(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toUpperCase()
+    .replace(/[^A-Z0-9.]+/g, "_")
+    .replace(/^[_.]+|[_.]+$/g, "");
 }
 
 export interface ProductSkuParams {
   categoryCodeOrName: string;
   name: string;
   spec: string;
-  date?: Date;
+  existingSkus?: readonly string[];
 }
 
 /**
  * Build a standardized SKU:
- * <CATEGORY_ABBR>-<NAME_UPPER_SNAKE>(-<SPEC_UPPER_SNAKE>)-<ddmmyyyy>
+ * VCD-<CATEGORY_ABBR>(-<SPEC>), adding a product name or sequence when needed for uniqueness.
  */
 export function generateProductSku({
   categoryCodeOrName,
   name,
   spec,
-  date = new Date(),
+  existingSkus = [],
 }: ProductSkuParams): string {
-  const namePart = toUpperSnakeCode(name);
-  if (!namePart) return "";
-
   const categoryPart = abbreviateCategoryCode(categoryCodeOrName);
-  const specPart = toUpperSnakeCode(spec);
-  const datePart = formatDateDdMmYyyy(date);
+  if (!categoryPart) return "";
 
-  return [categoryPart, namePart, specPart, datePart].filter(Boolean).join("-");
+  const specPart = formatSkuSpec(spec).slice(0, 15);
+  const base = ["VCD", categoryPart.slice(0, 8), specPart].filter(Boolean).join("-").slice(0, 50);
+  const namePart = toUpperSnakeCode(name).slice(0, 20) || "ITEM";
+  const used = new Set(existingSkus.map((sku) => sku.toUpperCase()));
+  const append = (stem: string, suffix: string) => {
+    const tail = suffix.slice(0, 24);
+    const prefix = stem.slice(0, Math.max(1, 50 - tail.length - 1));
+    return `${prefix}-${tail}`;
+  };
+
+  // SKU chỉ có danh mục sẽ quá chung chung khi hàng hóa chưa có quy cách.
+  const initial = specPart ? base : append(base, namePart);
+  if (!used.has(initial)) return initial;
+
+  const named = append(base, namePart);
+  if (!used.has(named)) return named;
+  for (let sequence = 2; ; sequence += 1) {
+    const candidate = append(named, String(sequence));
+    if (!used.has(candidate)) return candidate;
+  }
 }

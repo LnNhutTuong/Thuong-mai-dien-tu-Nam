@@ -9,6 +9,12 @@ from app.modules.products.schemas import CategoryIn, CategoryOut, ProductIn, Pro
 from app.modules.users.models import User
 
 
+IN_USE_MESSAGE = (
+    "{what} đang được sử dụng ở nơi khác (ví dụ sản phẩm/biến thể bán hàng của P1) nên không xóa được. "
+    "Hãy bỏ chọn 'Đang sử dụng' (ngưng sử dụng) thay vì xóa."
+)
+
+
 def _snapshot(obj) -> dict:
     return {c.name: getattr(obj, c.name) for c in obj.__table__.columns
             if c.name not in ("created_at", "updated_at")}
@@ -21,7 +27,8 @@ def _cat_out(c: ProductCategory, product_count: int) -> CategoryOut:
 
 def _prod_out(p: Product, category_name: str) -> ProductOut:
     return ProductOut(id=p.id, sku=p.sku, gtin=p.gtin, name=p.name, category_id=p.category_id,
-                      category_name=category_name, unit=p.unit, spec=p.spec, is_active=p.is_active)
+                      category_name=category_name, unit=p.unit, spec=p.spec,
+                      product_type=p.product_type, is_active=p.is_active)
 
 
 # ---------------- Danh mục ----------------
@@ -81,6 +88,12 @@ async def delete_category(db: AsyncSession, actor: User, category_id: int, ip: s
         raise ConflictError(f"Danh mục còn {n} hàng hóa, hãy chuyển hoặc xóa hàng hóa trước")
     before = _snapshot(c)
     await db.delete(c)
+    try:
+        await db.flush()
+    except IntegrityError:
+        # Bảng khác (ví dụ sản phẩm storefront của P1) đang trỏ tới danh mục này
+        await db.rollback()
+        raise ConflictError(IN_USE_MESSAGE.format(what="Danh mục"))
     await write_audit(db, user_id=actor.id, action="delete_category", entity="product_category",
                       entity_id=str(category_id), before=before, ip=ip)
     await db.commit()
@@ -123,7 +136,8 @@ async def _flush_product(db: AsyncSession, body: ProductIn) -> None:
 async def create_product(db: AsyncSession, actor: User, body: ProductIn, ip: str | None) -> ProductOut:
     cname = await _category_name(db, body.category_id)
     p = Product(sku=body.sku.strip(), gtin=body.gtin, name=body.name.strip(), category_id=body.category_id,
-                unit=body.unit.strip(), spec=body.spec, is_active=body.is_active)
+                unit=body.unit.strip(), spec=body.spec, product_type=body.product_type.value,
+                is_active=body.is_active)
     db.add(p)
     await _flush_product(db, body)
     await write_audit(db, user_id=actor.id, action="create_product", entity="product",
@@ -139,6 +153,7 @@ async def update_product(db: AsyncSession, actor: User, product_id: int, body: P
     before = _snapshot(p)
     p.sku, p.gtin, p.name, p.category_id = body.sku.strip(), body.gtin, body.name.strip(), body.category_id
     p.unit, p.spec, p.is_active = body.unit.strip(), body.spec, body.is_active
+    p.product_type = body.product_type.value
     await _flush_product(db, body)
     await write_audit(db, user_id=actor.id, action="update_product", entity="product",
                       entity_id=str(p.id), before=before, after=_snapshot(p), ip=ip)
@@ -150,6 +165,12 @@ async def delete_product(db: AsyncSession, actor: User, product_id: int, ip: str
     p = await _get_product(db, product_id)
     before = _snapshot(p)
     await db.delete(p)
+    try:
+        await db.flush()
+    except IntegrityError:
+        # Bảng khác (ví dụ biến thể bán hàng của P1) đang trỏ tới hàng hóa này
+        await db.rollback()
+        raise ConflictError(IN_USE_MESSAGE.format(what="Hàng hóa"))
     await write_audit(db, user_id=actor.id, action="delete_product", entity="product",
                       entity_id=str(product_id), before=before, ip=ip)
     await db.commit()
