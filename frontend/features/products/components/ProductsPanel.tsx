@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/DropdownMenu";
 import { Skeleton } from "@/shared/ui/Skeleton";
-import type { ActionResult, Category, Product, ProductInput } from "../types";
+import { PRODUCT_TYPE_LABELS, type ActionResult, type Category, type Product, type ProductInput } from "../types";
 import { ProductForm } from "./ProductForm";
 
 const PAGE_SIZE = 10;
@@ -152,6 +152,7 @@ export function ProductsPanel({
                 <th className="px-3 py-2.5">SKU</th>
                 <th className="px-3 py-2.5">Tên hàng hóa</th>
                 <th className="px-3 py-2.5">Danh mục</th>
+                <th className="px-3 py-2.5">Loại hàng</th>
                 <th className="px-3 py-2.5">Đơn vị</th>
                 <th className="px-3 py-2.5">Quy cách</th>
                 <th className="px-3 py-2.5">GTIN</th>
@@ -168,6 +169,7 @@ export function ProductsPanel({
                     <td className="px-3 py-3"><Skeleton className="h-4 w-24" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-40" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-5 w-24 rounded-md" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-28" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-12" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-20" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-24" /></td>
@@ -180,7 +182,7 @@ export function ProductsPanel({
               ) : paginatedProducts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canUpdate || canDelete ? 8 : 7}
+                    colSpan={canUpdate || canDelete ? 9 : 8}
                     className="px-3 py-10 text-center text-sm text-slate-400"
                   >
                     {products.length === 0
@@ -200,6 +202,7 @@ export function ProductsPanel({
                         {p.categoryName}
                       </Badge>
                     </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-slate-700">{PRODUCT_TYPE_LABELS[p.productType]}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-slate-700">{p.unit}</td>
                     <td className="px-3 py-3 text-slate-600">{p.spec || "—"}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-sm tabular-nums text-slate-600">
@@ -291,6 +294,7 @@ export function ProductsPanel({
         <ProductForm
           editing={editing}
           categories={categories}
+          existingSkus={products.map((product) => product.sku)}
           onSubmit={(input) => (editing ? onUpdate(editing.id, input) : onCreate(input))}
           onClose={() => setFormOpen(false)}
         />

@@ -10,14 +10,15 @@ function toCategory(d: CategoryDto): Category {
 function toProduct(d: ProductDto): Product {
   return {
     id: d.id, sku: d.sku, gtin: d.gtin ?? "", name: d.name, categoryId: d.category_id,
-    categoryName: d.category_name, unit: d.unit, spec: d.spec ?? "", isActive: d.is_active,
+    categoryName: d.category_name, unit: d.unit, spec: d.spec ?? "",
+    productType: d.product_type, isActive: d.is_active,
   };
 }
 
 const categoryBody = (i: CategoryInput) => ({ code: i.code, name: i.name, description: i.description || null, is_active: i.isActive });
 const productBody = (i: ProductInput) => ({
   sku: i.sku, gtin: i.gtin || null, name: i.name, category_id: i.categoryId,
-  unit: i.unit, spec: i.spec || null, is_active: i.isActive,
+  unit: i.unit, spec: i.spec || null, product_type: i.productType, is_active: i.isActive,
 });
 
 export async function listCategories(): Promise<Category[]> {

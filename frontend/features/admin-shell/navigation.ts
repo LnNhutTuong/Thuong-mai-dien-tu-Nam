@@ -4,7 +4,7 @@ import type { NavItem } from "./types";
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "dashboard", label: "Tổng quan", href: "/admin/dashboard", requiredPermission: null },
   { key: "ecom", label: "Bán hàng (P1)", href: null, requiredPermission: "ecom:view" },
-  { key: "batch", label: "Sản xuất lô", href: null, requiredPermission: "batch:view" },
+  { key: "batch", label: "Sản xuất lô / Công thức phôi", href: "/admin/batches", requiredPermission: "batch:view" },
   { key: "warehouse", label: "Kho WMS", href: "/admin/warehouses", requiredPermission: "warehouse:view" },
   { key: "products", label: "Hàng hóa", href: "/admin/products", requiredPermission: "warehouse:view" },
   { key: "hr", label: "Nhân sự", href: null, requiredPermission: "hr:view" },

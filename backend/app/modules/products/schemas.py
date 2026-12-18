@@ -1,4 +1,14 @@
+from enum import Enum
+
 from pydantic import BaseModel, Field, field_validator
+
+
+class ProductType(str, Enum):
+    substrate_material = "substrate_material"
+    spawn_supply = "spawn_supply"
+    finished_good = "finished_good"
+    finished_packaging = "finished_packaging"
+    other = "other"
 
 
 class CategoryIn(BaseModel):
@@ -24,6 +34,7 @@ class ProductIn(BaseModel):
     category_id: int
     unit: str = Field(min_length=1, max_length=30)
     spec: str | None = Field(default=None, max_length=100)
+    product_type: ProductType = ProductType.other
     is_active: bool = True
 
     @field_validator("gtin")
@@ -47,4 +58,5 @@ class ProductOut(BaseModel):
     category_name: str
     unit: str
     spec: str | None
+    product_type: ProductType
     is_active: bool
