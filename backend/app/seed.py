@@ -73,17 +73,20 @@ async def seed_ecom_catalog(db: AsyncSession) -> None:
         cat_map[code] = cat_id
 
     skus = [
-        ("VCD-SL-50G", "8938556001005", "Nấm Vân Chi Đỏ Sấy Lạnh 50g", "SAY-LANH", "hộp", "50g"),
-        ("VCD-SL-100G", "8938556001012", "Nấm Vân Chi Đỏ Sấy Lạnh 100g", "SAY-LANH", "hộp", "100g"),
-        ("VCD-SL-250G", "8938556001029", "Nấm Vân Chi Đỏ Sấy Lạnh 250g", "SAY-LANH", "hộp", "250g"),
-        ("VCD-TRA-30T", "8938556001036", "Trà Vân Chi Đỏ 30 túi lọc", "TRA-THAO-DUOC", "hộp", "30 túi"),
-        ("VCD-PHOI-2000", None, "Bịch Phôi Giống P. sanguineus", "PHOI-GIONG", "bịch", "1.2kg"),
+        ("VCD-SL-50G", "8938556001005", "Nấm Vân Chi Đỏ Sấy Lạnh 50g", "SAY-LANH", "hộp", "50g", "finished_good"),
+        ("VCD-SL-100G", "8938556001012", "Nấm Vân Chi Đỏ Sấy Lạnh 100g", "SAY-LANH", "hộp", "100g", "finished_good"),
+        ("VCD-SL-250G", "8938556001029", "Nấm Vân Chi Đỏ Sấy Lạnh 250g", "SAY-LANH", "hộp", "250g", "finished_good"),
+        ("VCD-TRA-30T", "8938556001036", "Trà Vân Chi Đỏ 30 túi lọc", "TRA-THAO-DUOC", "hộp", "30 túi", "finished_good"),
+        ("VCD-CAO-250ML", "8938556001043", "Cao Chiết Lỏng Vân Chi Đỏ 250ml", "CAO-VIEN", "chai", "250ml", "finished_good"),
+        ("VCD-VIEN-60V", "8938556001050", "Viên Nang Beta-Glucan 60 viên", "CAO-VIEN", "hộp", "60 viên", "finished_good"),
+        ("VCD-PHOI-2000", None, "Bịch Phôi Giống P. sanguineus", "PHOI-GIONG", "bịch", "1.2kg", "spawn_supply"),
     ]
     prod_map: dict[str, int] = {}
-    for sku, gtin, name, cat_code, unit, spec in skus:
+    for sku, gtin, name, cat_code, unit, spec, ptype in skus:
         pid = await db.scalar(select(Product.id).where(Product.sku == sku))
         if not pid:
-            p = Product(sku=sku, gtin=gtin, name=name, category_id=cat_map[cat_code], unit=unit, spec=spec)
+            p = Product(sku=sku, gtin=gtin, name=name, category_id=cat_map[cat_code],
+                        unit=unit, spec=spec, product_type=ptype)
             db.add(p)
             await db.flush()
             pid = p.id
@@ -163,6 +166,32 @@ async def seed_ecom_catalog(db: AsyncSession) -> None:
                 ComboItem(combo_product_id=combo.id, component_variant_id=v_nam_100, quantity=1),
                 ComboItem(combo_product_id=combo.id, component_variant_id=v_tra_30, quantity=1),
             ])
+
+    extra_items = [
+        ("cao-chiet-long-van-chi-do", "CAO-VIEN", "Cao Chiết Lỏng Nấm Vân Chi Đỏ",
+         "Chiết xuất đậm đặc giàu Cinnabarin, dễ hấp thu cho người cao tuổi.",
+         "Hỗ trợ miễn dịch, phục hồi thể lực", ["GACP-WHO", "Pasteur"], 4,
+         "VCD-CAO-250ML", "Chai 250ml", 250, Decimal("680000"), Decimal("750000")),
+        ("vien-nang-beta-glucan-van-chi-do", "CAO-VIEN", "Viên Nang Beta-Glucan Vân Chi Đỏ",
+         "Viên nang chuẩn hóa hàm lượng Beta-Glucan tiện mang theo.",
+         "Tăng đề kháng, chống oxy hóa", ["GACP-WHO", "Pasteur"], 5,
+         "VCD-VIEN-60V", "Hộp 60 viên", 120, Decimal("590000"), Decimal("650000")),
+        ("bich-phoi-giong-van-chi-do-chuan", "PHOI-GIONG", "Bịch Phôi Giống Nấm Vân Chi Đỏ (HTX)",
+         "Bịch phôi 50% lõi ngô + 50% mùn cưa cao su tiệt trùng 121°C chuẩn cho HTX.",
+         "Nuôi trồng nhà nấm IoT, hợp tác bao tiêu", ["GACP-WHO", "AI Sạch mốc"], 6,
+         "VCD-PHOI-2000", "Lô 100 bịch phôi", 120000, Decimal("1200000"), None),
+    ]
+    for slug, cat_code, name, short_desc, uses, certs, order, sku, label, wg, price, cmp_price in extra_items:
+        if not await db.scalar(select(EcomProduct.id).where(EcomProduct.slug == slug)):
+            ep = EcomProduct(
+                category_id=cat_map[cat_code], name=name, slug=slug, short_desc=short_desc,
+                uses=uses, certifications=certs, is_combo=False,
+                default_batch_code="VCD-2026-012", sort_order=order,
+            )
+            db.add(ep)
+            await db.flush()
+            db.add(ProductVariant(ecom_product_id=ep.id, product_id=prod_map[sku], pack_label=label,
+                                  weight_grams=wg, retail_price=price, compare_at_price=cmp_price))
 
 
 async def main() -> None:
