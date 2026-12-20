@@ -117,6 +117,7 @@ async def create_variant(
     return await service.create_variant(db, actor, ecom_product_id, body, client_ip(request))
 
 
+@router.put("/admin/ecom-variants/{variant_id}", response_model=VariantOut)
 @router.patch("/admin/ecom-variants/{variant_id}", response_model=VariantOut)
 async def update_variant(
     variant_id: int,
