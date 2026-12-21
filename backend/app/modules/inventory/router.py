@@ -6,8 +6,12 @@ from app.core.request import client_ip
 from app.modules.auth.deps import require_permission
 from app.modules.inventory import service
 from app.modules.inventory.schemas import (
+    FefoOperationOut,
     InventoryFormOptionsOut,
     InventoryLotOut,
+    IssueBatchBomIn,
+    IssueFefoIn,
+    LotReservationActionIn,
     ReceiveLotIn,
     StockMovementOut,
     UpdateLotIn,
@@ -82,3 +86,56 @@ async def delete_lot(
     db: AsyncSession = Depends(get_db),
 ):
     await service.delete_lot(db, actor, lot_id, client_ip(request))
+
+
+@router.post("/issue-fefo", response_model=FefoOperationOut)
+async def issue_fefo(
+    body: IssueFefoIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.issue_fefo(db, actor, body, client_ip(request))
+
+
+@router.post("/reserve-fefo", response_model=FefoOperationOut)
+async def reserve_fefo(
+    body: IssueFefoIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.reserve_fefo(db, actor, body, client_ip(request))
+
+
+@router.post("/lots/{lot_id}/release-reservation", response_model=InventoryLotOut)
+async def release_reservation(
+    lot_id: int,
+    body: LotReservationActionIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.release_reservation(db, actor, lot_id, body, client_ip(request))
+
+
+@router.post("/lots/{lot_id}/consume-reserved", response_model=InventoryLotOut)
+async def consume_reserved(
+    lot_id: int,
+    body: LotReservationActionIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.consume_reserved(db, actor, lot_id, body, client_ip(request))
+
+
+@router.post("/issue-batch/{batch_id}", response_model=FefoOperationOut)
+async def issue_batch_bom(
+    batch_id: int,
+    body: IssueBatchBomIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.issue_batch_bom(db, actor, batch_id, body, client_ip(request))

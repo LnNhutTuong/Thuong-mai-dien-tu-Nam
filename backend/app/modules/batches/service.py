@@ -16,6 +16,7 @@ from app.modules.batches.models import (
     SubstrateFormula,
     SubstrateFormulaItem,
 )
+from app.modules.inventory.models import StockMovement
 from app.modules.batches.schemas import (
     BatchAdvanceIn,
     BatchAssigneeOption,
@@ -301,6 +302,15 @@ async def _build_batch_out(db: AsyncSession, batch: ProductionBatch) -> Producti
     wh = await db.get(Warehouse, batch.warehouse_id) if batch.warehouse_id else None
     b = await db.get(Bin, batch.bin_id) if batch.bin_id else None
     assignee = await db.get(User, batch.assignee_id) if batch.assignee_id else None
+    issued_mv_id = await db.scalar(
+        select(StockMovement.id)
+        .where(
+            StockMovement.reference_type == "production_batch",
+            StockMovement.reference_id == batch.batch_code,
+            StockMovement.movement_type == "OUT",
+        )
+        .limit(1)
+    )
 
     return ProductionBatchOut(
         id=batch.id,
@@ -324,6 +334,7 @@ async def _build_batch_out(db: AsyncSession, batch: ProductionBatch) -> Producti
         fresh_yield_kg=batch.fresh_yield_kg,
         dry_yield_kg=batch.dry_yield_kg,
         note=batch.note,
+        materials_issued=issued_mv_id is not None,
         created_by_id=batch.created_by_id,
         created_at=batch.created_at,
         updated_at=batch.updated_at,

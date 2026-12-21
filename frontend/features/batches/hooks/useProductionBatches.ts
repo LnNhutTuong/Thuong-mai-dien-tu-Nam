@@ -8,6 +8,7 @@ import {
   createBatch,
   deleteBatch,
   getBatchFormOptions,
+  issueBatchMaterialsFefo,
   listBatches,
   listSubstrateFormulas,
   updateBatch,
@@ -101,6 +102,11 @@ export function useProductionBatches() {
       run(() => deleteBatch(id), {
         success: "Xóa lô sản xuất thành công",
         error: "Xóa lô sản xuất thất bại",
+      }),
+    issueMaterials: (id: number) =>
+      run(() => issueBatchMaterialsFefo(id), {
+        success: "Đã xuất kho nguyên liệu BOM (FEFO) cho lô",
+        error: "Xuất kho nguyên liệu BOM thất bại",
       }),
   };
 }

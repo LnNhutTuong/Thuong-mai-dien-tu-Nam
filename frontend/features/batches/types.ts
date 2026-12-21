@@ -122,6 +122,7 @@ export interface ProductionBatchDto {
   fresh_yield_kg: string | number | null;
   dry_yield_kg: string | number | null;
   note: string | null;
+  materials_issued: boolean;
   created_by_id: number;
   created_at: string;
   updated_at: string;
@@ -173,6 +174,7 @@ export interface ProductionBatch {
   freshYieldKg: number | null;
   dryYieldKg: number | null;
   note: string | null;
+  materialsIssued: boolean;
   createdById: number;
   createdAt: string;
   updatedAt: string;

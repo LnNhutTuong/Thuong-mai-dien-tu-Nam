@@ -7,15 +7,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.modules.audit.service import write_audit
-from app.modules.batches.models import ProductionBatch
+from app.modules.batches.models import ProductionBatch, ProductionBatchItem
 from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.inventory.schemas import (
+    FefoAllocationOut,
+    FefoOperationOut,
     InventoryBatchOption,
     InventoryBinOption,
     InventoryFormOptionsOut,
     InventoryLotOut,
     InventoryProductOption,
     InventoryWarehouseOption,
+    IssueBatchBomIn,
+    IssueFefoIn,
+    LotReservationActionIn,
     ReceiveLotIn,
     StockMovementOut,
     UpdateLotIn,
@@ -341,7 +346,6 @@ async def receive_lot(
     await db.refresh(lot)
     return _to_lot_out(lot, product, wh, bin_obj, batch)
 
-
 async def _is_lot_untouched(db: AsyncSession, lot: InventoryLot) -> bool:
     if lot.reserved_quantity > 0 or lot.quantity_on_hand != lot.initial_quantity:
         return False
@@ -460,3 +464,370 @@ async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None)
         ip=ip,
     )
     await db.commit()
+
+
+
+async def _eligible_fefo_lots(
+    db: AsyncSession,
+    product_id: int,
+    warehouse_id: int | None,
+) -> list[InventoryLot]:
+    today = date.today()
+    stmt = select(InventoryLot).where(
+        InventoryLot.product_id == product_id,
+        InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
+        or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
+    )
+    if warehouse_id is not None:
+        stmt = stmt.where(InventoryLot.warehouse_id == warehouse_id)
+    stmt = stmt.order_by(
+        InventoryLot.expiry_date.is_(None),
+        InventoryLot.expiry_date.asc(),
+        InventoryLot.received_date.asc(),
+        InventoryLot.id.asc(),
+    ).with_for_update()
+    return list((await db.scalars(stmt)).all())
+
+
+async def _allocate_fefo(
+    db: AsyncSession,
+    actor: User,
+    *,
+    product: Product,
+    quantity: Decimal,
+    warehouse_id: int | None,
+    mode: str,
+    reference_type: str,
+    reference_id: str | None,
+    note: str | None,
+) -> list[FefoAllocationOut]:
+    lots = await _eligible_fefo_lots(db, product.id, warehouse_id)
+    total_available = sum(
+        (lot.quantity_on_hand - lot.reserved_quantity for lot in lots),
+        Decimal("0"),
+    )
+    if total_available < quantity:
+        raise UnprocessableError(
+            f"Không đủ tồn khả dụng còn hạn cho {product.sku} · {product.name}: "
+            f"cần {quantity.normalize()} {product.unit}, hiện có {total_available.normalize()} {product.unit}"
+        )
+
+    wh_ids = {lot.warehouse_id for lot in lots}
+    bin_ids = {lot.bin_id for lot in lots if lot.bin_id is not None}
+    wh_map = (
+        {w.id: w for w in (await db.scalars(select(Warehouse).where(Warehouse.id.in_(wh_ids)))).all()}
+        if wh_ids
+        else {}
+    )
+    bin_map = (
+        {b.id: b for b in (await db.scalars(select(Bin).where(Bin.id.in_(bin_ids)))).all()}
+        if bin_ids
+        else {}
+    )
+
+    remaining = quantity
+    allocations: list[FefoAllocationOut] = []
+    for lot in lots:
+        if remaining <= 0:
+            break
+        wh = wh_map[lot.warehouse_id]
+        bin_obj = bin_map.get(lot.bin_id) if lot.bin_id else None
+        avail = lot.quantity_on_hand - lot.reserved_quantity
+        if avail <= 0:
+            continue
+        take = min(avail, remaining)
+        if mode == "OUT":
+            lot.quantity_on_hand -= take
+            balance_after = lot.quantity_on_hand
+        else:
+            lot.reserved_quantity += take
+            balance_after = lot.quantity_on_hand - lot.reserved_quantity
+
+        db.add(
+            StockMovement(
+                lot_id=lot.id,
+                movement_type=mode,
+                quantity=take,
+                balance_after=balance_after,
+                reference_type=reference_type,
+                reference_id=reference_id,
+                note=note,
+                created_by_id=actor.id,
+            )
+        )
+        allocations.append(
+            FefoAllocationOut(
+                lot_id=lot.id,
+                lot_code=lot.lot_code,
+                warehouse_name=wh.name,
+                bin_code=bin_obj.code if bin_obj else None,
+                quantity=take,
+                expiry_date=lot.expiry_date,
+                balance_after=balance_after,
+            )
+        )
+        remaining -= take
+
+    return allocations
+
+
+async def issue_fefo(
+    db: AsyncSession, actor: User, body: IssueFefoIn, ip: str | None
+) -> FefoOperationOut:
+    product = await db.get(Product, body.product_id)
+    if not product:
+        raise NotFoundError("Không tìm thấy hàng hóa")
+    if body.warehouse_id is not None:
+        wh = await db.get(Warehouse, body.warehouse_id)
+        if not wh:
+            raise NotFoundError("Không tìm thấy kho đã chọn")
+
+    note = body.note.strip() if body.note else None
+    allocations = await _allocate_fefo(
+        db,
+        actor,
+        product=product,
+        quantity=body.quantity,
+        warehouse_id=body.warehouse_id,
+        mode="OUT",
+        reference_type=body.reference_type or "manual_issue",
+        reference_id=body.reference_id,
+        note=note,
+    )
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="issue_inventory_fefo",
+        entity="product",
+        entity_id=str(product.id),
+        after={
+            "product_id": product.id,
+            "sku": product.sku,
+            "quantity": str(body.quantity),
+            "allocations": [
+                {"lot_id": a.lot_id, "lot_code": a.lot_code, "quantity": str(a.quantity)}
+                for a in allocations
+            ],
+        },
+        ip=ip,
+    )
+    await db.commit()
+    return FefoOperationOut(total_quantity=body.quantity, allocations=allocations)
+
+
+async def reserve_fefo(
+    db: AsyncSession, actor: User, body: IssueFefoIn, ip: str | None
+) -> FefoOperationOut:
+    product = await db.get(Product, body.product_id)
+    if not product:
+        raise NotFoundError("Không tìm thấy hàng hóa")
+    if body.warehouse_id is not None:
+        wh = await db.get(Warehouse, body.warehouse_id)
+        if not wh:
+            raise NotFoundError("Không tìm thấy kho đã chọn")
+
+    note = body.note.strip() if body.note else None
+    allocations = await _allocate_fefo(
+        db,
+        actor,
+        product=product,
+        quantity=body.quantity,
+        warehouse_id=body.warehouse_id,
+        mode="RESERVE",
+        reference_type=body.reference_type or "manual_reserve",
+        reference_id=body.reference_id,
+        note=note,
+    )
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="reserve_inventory_fefo",
+        entity="product",
+        entity_id=str(product.id),
+        after={
+            "product_id": product.id,
+            "sku": product.sku,
+            "quantity": str(body.quantity),
+            "allocations": [
+                {"lot_id": a.lot_id, "lot_code": a.lot_code, "quantity": str(a.quantity)}
+                for a in allocations
+            ],
+        },
+        ip=ip,
+    )
+    await db.commit()
+    return FefoOperationOut(total_quantity=body.quantity, allocations=allocations)
+
+
+async def release_reservation(
+    db: AsyncSession, actor: User, lot_id: int, body: LotReservationActionIn, ip: str | None
+) -> InventoryLotOut:
+    lot = await db.get(InventoryLot, lot_id)
+    if not lot:
+        raise NotFoundError("Không tìm thấy lô tồn kho")
+    if body.quantity > lot.reserved_quantity:
+        raise UnprocessableError(
+            f"Số lượng hủy giữ chỗ vượt quá lượng đang giữ ({lot.reserved_quantity.normalize()})"
+        )
+
+    before = _lot_snapshot(lot)
+    lot.reserved_quantity -= body.quantity
+    avail_after = lot.quantity_on_hand - lot.reserved_quantity
+
+    db.add(
+        StockMovement(
+            lot_id=lot.id,
+            movement_type="RELEASE",
+            quantity=body.quantity,
+            balance_after=avail_after,
+            reference_type=body.reference_type or "manual_release",
+            reference_id=body.reference_id or lot.lot_code,
+            note=body.note.strip() if body.note else None,
+            created_by_id=actor.id,
+        )
+    )
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="release_inventory_reservation",
+        entity="inventory_lot",
+        entity_id=str(lot.id),
+        before=before,
+        after=_lot_snapshot(lot),
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(lot)
+    product = await db.get(Product, lot.product_id)
+    wh = await db.get(Warehouse, lot.warehouse_id)
+    bin_obj = await db.get(Bin, lot.bin_id) if lot.bin_id else None
+    batch = await db.get(ProductionBatch, lot.production_batch_id) if lot.production_batch_id else None
+    assert product and wh
+    return _to_lot_out(lot, product, wh, bin_obj, batch)
+
+
+async def consume_reserved(
+    db: AsyncSession, actor: User, lot_id: int, body: LotReservationActionIn, ip: str | None
+) -> InventoryLotOut:
+    lot = await db.get(InventoryLot, lot_id)
+    if not lot:
+        raise NotFoundError("Không tìm thấy lô tồn kho")
+    if body.quantity > lot.reserved_quantity:
+        raise UnprocessableError(
+            f"Số lượng xuất vượt quá lượng đang giữ chỗ ({lot.reserved_quantity.normalize()})"
+        )
+    if body.quantity > lot.quantity_on_hand:
+        raise UnprocessableError("Số lượng xuất vượt quá tồn thực tế của lô")
+
+    before = _lot_snapshot(lot)
+    lot.reserved_quantity -= body.quantity
+    lot.quantity_on_hand -= body.quantity
+
+    db.add(
+        StockMovement(
+            lot_id=lot.id,
+            movement_type="OUT",
+            quantity=body.quantity,
+            balance_after=lot.quantity_on_hand,
+            reference_type=body.reference_type or "reserved_issue",
+            reference_id=body.reference_id or lot.lot_code,
+            note=body.note.strip() if body.note else None,
+            created_by_id=actor.id,
+        )
+    )
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="consume_reserved_inventory",
+        entity="inventory_lot",
+        entity_id=str(lot.id),
+        before=before,
+        after=_lot_snapshot(lot),
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(lot)
+    product = await db.get(Product, lot.product_id)
+    wh = await db.get(Warehouse, lot.warehouse_id)
+    bin_obj = await db.get(Bin, lot.bin_id) if lot.bin_id else None
+    batch = await db.get(ProductionBatch, lot.production_batch_id) if lot.production_batch_id else None
+    assert product and wh
+    return _to_lot_out(lot, product, wh, bin_obj, batch)
+
+
+async def issue_batch_bom(
+    db: AsyncSession, actor: User, batch_id: int, body: IssueBatchBomIn, ip: str | None
+) -> FefoOperationOut:
+    batch = await db.get(ProductionBatch, batch_id)
+    if not batch:
+        raise NotFoundError("Không tìm thấy lô sản xuất")
+
+    already = await db.scalar(
+        select(StockMovement.id)
+        .where(
+            StockMovement.reference_type == "production_batch",
+            StockMovement.reference_id == batch.batch_code,
+            StockMovement.movement_type == "OUT",
+        )
+        .limit(1)
+    )
+    if already is not None:
+        raise ConflictError(f"Lô {batch.batch_code} đã xuất kho nguyên liệu BOM rồi")
+
+    items = (
+        await db.scalars(
+            select(ProductionBatchItem)
+            .where(ProductionBatchItem.batch_id == batch.id)
+            .order_by(ProductionBatchItem.position)
+        )
+    ).all()
+    if not items:
+        raise UnprocessableError("Lô sản xuất chưa có định mức nguyên liệu BOM")
+
+    all_allocations: list[FefoAllocationOut] = []
+    total_qty = Decimal("0")
+    note = body.note.strip() if body.note else f"Xuất nguyên liệu BOM cho lô {batch.batch_code}"
+
+    for item in items:
+        product = await db.get(Product, item.product_id)
+        if not product:
+            raise NotFoundError(f"Không tìm thấy hàng hóa ID {item.product_id}")
+        allocs = await _allocate_fefo(
+            db,
+            actor,
+            product=product,
+            quantity=item.required_quantity,
+            warehouse_id=body.warehouse_id,
+            mode="OUT",
+            reference_type="production_batch",
+            reference_id=batch.batch_code,
+            note=note,
+        )
+        all_allocations.extend(allocs)
+        total_qty += item.required_quantity
+
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="issue_batch_bom_fefo",
+        entity="production_batch",
+        entity_id=str(batch.id),
+        after={
+            "batch_code": batch.batch_code,
+            "allocations": [
+                {"lot_id": a.lot_id, "lot_code": a.lot_code, "quantity": str(a.quantity)}
+                for a in all_allocations
+            ],
+        },
+        ip=ip,
+    )
+    await db.commit()
+    return FefoOperationOut(total_quantity=total_qty, allocations=all_allocations)
+    await db.refresh(lot)
+    return _to_lot_out(lot, product, wh, bin_obj, batch)
+

@@ -122,3 +122,39 @@ class InventoryFormOptionsOut(BaseModel):
     warehouses: list[InventoryWarehouseOption]
     bins: list[InventoryBinOption]
     batches: list[InventoryBatchOption]
+
+
+class IssueFefoIn(BaseModel):
+    product_id: int = Field(gt=0)
+    quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=6)
+    warehouse_id: int | None = Field(default=None, gt=0)
+    reference_type: str | None = Field(default=None, max_length=50)
+    reference_id: str | None = Field(default=None, max_length=50)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class IssueBatchBomIn(BaseModel):
+    warehouse_id: int | None = Field(default=None, gt=0)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class LotReservationActionIn(BaseModel):
+    quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=6)
+    reference_type: str | None = Field(default=None, max_length=50)
+    reference_id: str | None = Field(default=None, max_length=50)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class FefoAllocationOut(BaseModel):
+    lot_id: int
+    lot_code: str
+    warehouse_name: str
+    bin_code: str | None
+    quantity: Decimal
+    expiry_date: date | None
+    balance_after: Decimal
+
+
+class FefoOperationOut(BaseModel):
+    total_quantity: Decimal
+    allocations: list[FefoAllocationOut]

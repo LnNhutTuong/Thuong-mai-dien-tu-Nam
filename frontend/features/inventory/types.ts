@@ -135,3 +135,30 @@ export interface UpdateLotInput {
   supplierName: string | null;
   note: string | null;
 }
+
+export interface FefoActionInput {
+  productId: number;
+  quantity: number;
+  warehouseId: number | null;
+  note: string | null;
+}
+
+export interface LotReservationInput {
+  quantity: number;
+  note: string | null;
+}
+
+export interface FefoAllocationDto {
+  lot_id: number;
+  lot_code: string;
+  warehouse_name: string;
+  bin_code: string | null;
+  quantity: string | number;
+  expiry_date: string | null;
+  balance_after: string | number;
+}
+
+export interface FefoOperationDto {
+  total_quantity: string | number;
+  allocations: FefoAllocationDto[];
+}

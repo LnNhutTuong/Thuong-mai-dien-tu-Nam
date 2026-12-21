@@ -64,7 +64,7 @@ function formatViDate(isoDate: string): string {
 
 export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: BatchesWorkspaceViewProps) {
   const [tab, setTab] = useState<Tab>("batches");
-  const { batches, formulas, options, loading, error, reload, create, update, advance, remove } =
+  const { batches, formulas, options, loading, error, reload, create, update, advance, remove, issueMaterials } =
     useProductionBatches();
 
   const [statusFilter, setStatusFilter] = useState<string>("");
@@ -440,6 +440,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
               canUpdate={canUpdate}
               onUpdate={update}
               onAdvance={advance}
+              onIssueMaterials={issueMaterials}
               onClose={() => setSelectedId(null)}
             />
           )}
