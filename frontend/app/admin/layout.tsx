@@ -1,23 +1,64 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { AdminShell } from "@/features/admin-shell/components/AdminShell";
+import { NAV_ITEMS } from "@/features/admin-shell/navigation";
 import { SessionProvider } from "@/features/auth/components/SessionProvider";
 import { useSession } from "@/features/auth/hooks/useSession";
+import { Skeleton } from "@/shared/ui/Skeleton";
+
+function hasRouteAccess(pathname: string, permissions: readonly string[]): boolean {
+  const matched = NAV_ITEMS.find(
+    (item) =>
+      item.href !== null &&
+      (pathname === item.href || pathname.startsWith(`${item.href}/`)),
+  );
+  if (!matched || !matched.requiredPermission) return true;
+  return permissions.includes(matched.requiredPermission);
+}
 
 function AdminGate({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { status, user, logout } = useSession();
 
-  useEffect(() => {
-    if (status === "anonymous") router.replace("/admin-login");
-  }, [status, router]);
+  const allowed = user ? hasRouteAccess(pathname, user.permissions) : true;
 
-  if (status !== "authenticated" || !user) return <p className="p-6 text-gray-500">Đang tải...</p>;
+  useEffect(() => {
+    if (status === "anonymous") {
+      router.replace("/admin-login");
+    } else if (status === "authenticated" && user && !allowed) {
+      router.replace("/admin/dashboard");
+    }
+  }, [status, user, allowed, router]);
+
+  if (status !== "authenticated" || !user || !allowed) {
+    return (
+      <div className="flex h-screen bg-slate-50">
+        <div className="w-64 shrink-0 border-r border-slate-200 bg-white p-4">
+          <Skeleton className="mb-6 h-10 w-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        </div>
+        <div className="flex-1 p-6">
+          <Skeleton className="mb-6 h-10 w-64" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <AdminShell userName={user.fullName} roleName={user.roleName} permissions={user.permissions} onLogout={() => void logout()}>
+    <AdminShell
+      userName={user.fullName}
+      roleName={user.roleName}
+      permissions={user.permissions}
+      onLogout={() => void logout()}
+    >
       {children}
     </AdminShell>
   );

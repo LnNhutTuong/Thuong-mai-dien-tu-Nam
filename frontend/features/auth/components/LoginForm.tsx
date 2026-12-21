@@ -2,6 +2,7 @@
 
 import { LogIn, Sprout } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { notify } from "@/shared/toast";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { TextField } from "@/shared/ui/TextField";
@@ -14,15 +15,38 @@ export interface LoginFormProps {
 export function LoginForm({ onSuccess }: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const { submit, loading, error } = useLogin();
+  const [emailError, setEmailError] = useState<string | undefined>();
+  const [passwordError, setPasswordError] = useState<string | undefined>();
+  const { submit, loading, redirecting, error } = useLogin();
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (await submit({ email, password })) onSuccess();
+    if (loading) return;
+
+    const trimmedEmail = email.trim();
+    const nextEmailError = !trimmedEmail
+      ? "Vui lòng nhập email"
+      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+        ? "Email không đúng định dạng"
+        : undefined;
+    const nextPasswordError = !password ? "Vui lòng nhập mật khẩu" : undefined;
+
+    setEmailError(nextEmailError);
+    setPasswordError(nextPasswordError);
+
+    if (nextEmailError || nextPasswordError) {
+      notify.error("Thông tin đăng nhập chưa hợp lệ", nextEmailError ?? nextPasswordError);
+      return;
+    }
+
+    if (await submit({ email: trimmedEmail, password })) {
+      onSuccess();
+    }
   }
 
   return (
     <form
+      noValidate
       onSubmit={handleSubmit}
       className="w-full max-w-sm space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
     >
@@ -40,21 +64,31 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         type="email"
         placeholder="name@mekonggreenai.vn"
         required
+        disabled={loading}
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        error={emailError}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          setEmailError(undefined);
+        }}
       />
       <TextField
         label="Mật khẩu"
         type="password"
         placeholder="••••••••"
         required
+        disabled={loading}
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        error={passwordError}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          setPasswordError(undefined);
+        }}
       />
       {error && <Alert message={error} />}
       <Button type="submit" disabled={loading} className="w-full">
         <LogIn className="h-4 w-4" />
-        {loading ? "Đang đăng nhập..." : "Đăng nhập"}
+        {redirecting ? "Đang chuyển vào hệ thống..." : loading ? "Đang đăng nhập..." : "Đăng nhập"}
       </Button>
     </form>
   );

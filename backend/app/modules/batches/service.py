@@ -1,13 +1,39 @@
+from datetime import date
+from decimal import Decimal
+
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.modules.audit.service import write_audit
-from app.modules.batches.models import SubstrateFormula, SubstrateFormulaItem
-from app.modules.batches.schemas import FormulaProductOut, SubstrateFormulaIn, SubstrateFormulaOut
+from app.modules.batches.models import (
+    BATCH_STAGE_LABELS,
+    BATCH_STAGE_ORDER,
+    ProductionBatch,
+    ProductionBatchItem,
+    ProductionBatchStageLog,
+    SubstrateFormula,
+    SubstrateFormulaItem,
+)
+from app.modules.batches.schemas import (
+    BatchAdvanceIn,
+    BatchAssigneeOption,
+    BatchBinOption,
+    BatchCreateIn,
+    BatchFormOptionsOut,
+    BatchItemOut,
+    BatchStageLogOut,
+    BatchUpdateIn,
+    BatchWarehouseOption,
+    FormulaProductOut,
+    ProductionBatchOut,
+    SubstrateFormulaIn,
+    SubstrateFormulaOut,
+)
 from app.modules.products.models import Product
 from app.modules.users.models import User
+from app.modules.warehouses.models import Bin, Warehouse
 
 
 def _snapshot(formula: SubstrateFormula, items: list[SubstrateFormulaItem]) -> dict:
@@ -188,5 +214,332 @@ async def delete_formula(db: AsyncSession, actor: User, formula_id: int, ip: str
     await write_audit(
         db, user_id=actor.id, action="delete_substrate_formula", entity="substrate_formula",
         entity_id=str(formula_id), before=before, ip=ip,
+    )
+    await db.commit()
+
+
+def _batch_snapshot(batch: ProductionBatch) -> dict:
+    return {
+        "id": batch.id,
+        "batch_code": batch.batch_code,
+        "formula_id": batch.formula_id,
+        "bag_count": batch.bag_count,
+        "rejected_bag_count": batch.rejected_bag_count,
+        "status": batch.status,
+        "warehouse_id": batch.warehouse_id,
+        "bin_id": batch.bin_id,
+        "assignee_id": batch.assignee_id,
+        "start_date": batch.start_date.isoformat(),
+        "expected_end_date": batch.expected_end_date.isoformat() if batch.expected_end_date else None,
+        "actual_end_date": batch.actual_end_date.isoformat() if batch.actual_end_date else None,
+        "fresh_yield_kg": str(batch.fresh_yield_kg) if batch.fresh_yield_kg is not None else None,
+        "dry_yield_kg": str(batch.dry_yield_kg) if batch.dry_yield_kg is not None else None,
+        "note": batch.note,
+    }
+
+
+async def _get_batch(db: AsyncSession, batch_id: int) -> ProductionBatch:
+    batch = await db.get(ProductionBatch, batch_id)
+    if not batch:
+        raise NotFoundError("Không tìm thấy lô sản xuất")
+    return batch
+
+
+async def _next_batch_code(db: AsyncSession, year: int) -> str:
+    prefix = f"VCD-{year}-"
+    codes = (
+        await db.scalars(
+            select(ProductionBatch.batch_code).where(ProductionBatch.batch_code.like(f"{prefix}%"))
+        )
+    ).all()
+    max_seq = 0
+    for code in codes:
+        suffix = code[len(prefix):]
+        if suffix.isdigit():
+            max_seq = max(max_seq, int(suffix))
+    return f"{prefix}{max_seq + 1:03d}"
+
+
+async def _validate_batch_refs(
+    db: AsyncSession,
+    warehouse_id: int | None,
+    bin_id: int | None,
+    assignee_id: int | None,
+) -> None:
+    if bin_id is not None and warehouse_id is None:
+        raise UnprocessableError("Phải chọn kho trước khi chọn vị trí kệ")
+    if warehouse_id is not None:
+        wh = await db.get(Warehouse, warehouse_id)
+        if not wh or not wh.is_active:
+            raise UnprocessableError("Kho đã chọn không tồn tại hoặc đã ngưng sử dụng")
+    if bin_id is not None:
+        b = await db.get(Bin, bin_id)
+        if not b or not b.is_active or b.warehouse_id != warehouse_id:
+            raise UnprocessableError("Vị trí kệ không hợp lệ hoặc không thuộc kho đã chọn")
+    if assignee_id is not None:
+        u = await db.get(User, assignee_id)
+        if not u or not u.is_active:
+            raise UnprocessableError("Người phụ trách không tồn tại hoặc đã ngưng sử dụng")
+
+
+async def _build_batch_out(db: AsyncSession, batch: ProductionBatch) -> ProductionBatchOut:
+    items = (
+        await db.scalars(
+            select(ProductionBatchItem)
+            .where(ProductionBatchItem.batch_id == batch.id)
+            .order_by(ProductionBatchItem.position)
+        )
+    ).all()
+    log_rows = (
+        await db.execute(
+            select(ProductionBatchStageLog, User.full_name)
+            .join(User, User.id == ProductionBatchStageLog.changed_by_id)
+            .where(ProductionBatchStageLog.batch_id == batch.id)
+            .order_by(ProductionBatchStageLog.id)
+        )
+    ).all()
+    wh = await db.get(Warehouse, batch.warehouse_id) if batch.warehouse_id else None
+    b = await db.get(Bin, batch.bin_id) if batch.bin_id else None
+    assignee = await db.get(User, batch.assignee_id) if batch.assignee_id else None
+
+    return ProductionBatchOut(
+        id=batch.id,
+        batch_code=batch.batch_code,
+        formula_id=batch.formula_id,
+        formula_name=batch.formula_name,
+        bag_count=batch.bag_count,
+        rejected_bag_count=batch.rejected_bag_count,
+        active_bag_count=max(0, batch.bag_count - batch.rejected_bag_count),
+        status=batch.status,
+        status_label=BATCH_STAGE_LABELS.get(batch.status, batch.status),
+        warehouse_id=batch.warehouse_id,
+        warehouse_name=wh.name if wh else None,
+        bin_id=batch.bin_id,
+        bin_code=b.code if b else None,
+        assignee_id=batch.assignee_id,
+        assignee_name=assignee.full_name if assignee else None,
+        start_date=batch.start_date,
+        expected_end_date=batch.expected_end_date,
+        actual_end_date=batch.actual_end_date,
+        fresh_yield_kg=batch.fresh_yield_kg,
+        dry_yield_kg=batch.dry_yield_kg,
+        note=batch.note,
+        created_by_id=batch.created_by_id,
+        created_at=batch.created_at,
+        updated_at=batch.updated_at,
+        items=[
+            BatchItemOut(
+                id=it.id,
+                product_id=it.product_id,
+                sku=it.sku,
+                product_name=it.product_name,
+                unit=it.unit,
+                base_quantity=it.base_quantity,
+                required_quantity=it.required_quantity,
+                position=it.position,
+            )
+            for it in items
+        ],
+        stage_logs=[
+            BatchStageLogOut(
+                id=log.id,
+                from_status=log.from_status,
+                to_status=log.to_status,
+                changed_by_id=log.changed_by_id,
+                changed_by_name=full_name,
+                changed_at=log.changed_at,
+                rejected_bags=log.rejected_bags,
+                note=log.note,
+            )
+            for log, full_name in log_rows
+        ],
+    )
+
+
+async def get_batch_form_options(db: AsyncSession) -> BatchFormOptionsOut:
+    warehouses = (
+        await db.scalars(select(Warehouse).where(Warehouse.is_active.is_(True)).order_by(Warehouse.code))
+    ).all()
+    bins = (
+        await db.scalars(select(Bin).where(Bin.is_active.is_(True)).order_by(Bin.code))
+    ).all()
+    users = (
+        await db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.full_name))
+    ).all()
+    return BatchFormOptionsOut(
+        warehouses=[BatchWarehouseOption(id=w.id, code=w.code, name=w.name) for w in warehouses],
+        bins=[BatchBinOption(id=b.id, warehouse_id=b.warehouse_id, code=b.code) for b in bins],
+        assignees=[BatchAssigneeOption(id=u.id, full_name=u.full_name, email=u.email) for u in users],
+    )
+
+
+async def list_batches(db: AsyncSession, status: str | None = None) -> list[ProductionBatchOut]:
+    q = select(ProductionBatch).order_by(ProductionBatch.id.desc())
+    if status:
+        q = q.where(ProductionBatch.status == status)
+    batches = (await db.scalars(q)).all()
+    return [await _build_batch_out(db, b) for b in batches]
+
+
+async def get_batch(db: AsyncSession, batch_id: int) -> ProductionBatchOut:
+    batch = await _get_batch(db, batch_id)
+    return await _build_batch_out(db, batch)
+
+
+async def create_batch(
+    db: AsyncSession, actor: User, body: BatchCreateIn, ip: str | None
+) -> ProductionBatchOut:
+    formula = await _get_formula(db, body.formula_id)
+    formula_rows = await _formula_items(db, formula.id)
+    if not formula_rows:
+        raise UnprocessableError("Công thức BOM chưa có nguyên liệu")
+
+    start_dt = body.start_date or date.today()
+    if body.expected_end_date and body.expected_end_date < start_dt:
+        raise UnprocessableError("Ngày dự kiến hoàn thành không được nhỏ hơn ngày bắt đầu")
+
+    await _validate_batch_refs(db, body.warehouse_id, body.bin_id, body.assignee_id)
+    batch_code = await _next_batch_code(db, start_dt.year)
+
+    batch = ProductionBatch(
+        batch_code=batch_code,
+        formula_id=formula.id,
+        formula_name=formula.name,
+        bag_count=body.bag_count,
+        rejected_bag_count=0,
+        status=BATCH_STAGE_ORDER[0],
+        warehouse_id=body.warehouse_id,
+        bin_id=body.bin_id,
+        assignee_id=body.assignee_id,
+        start_date=start_dt,
+        expected_end_date=body.expected_end_date,
+        note=body.note.strip() if body.note else None,
+        created_by_id=actor.id,
+    )
+    db.add(batch)
+    try:
+        await db.flush()
+        scale = Decimal(body.bag_count) / Decimal(formula.base_bag_count)
+        for item, product in formula_rows:
+            required_qty = (item.quantity * scale).quantize(Decimal("0.000001"))
+            db.add(ProductionBatchItem(
+                batch_id=batch.id,
+                product_id=product.id,
+                sku=product.sku,
+                product_name=product.name,
+                unit=product.unit,
+                base_quantity=item.quantity,
+                required_quantity=required_qty,
+                position=item.position,
+            ))
+        db.add(ProductionBatchStageLog(
+            batch_id=batch.id,
+            from_status=None,
+            to_status=BATCH_STAGE_ORDER[0],
+            changed_by_id=actor.id,
+            rejected_bags=0,
+            note="Khởi tạo lô sản xuất",
+        ))
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise ConflictError("Không thể tạo lô sản xuất do trùng mã lô hoặc dữ liệu liên quan thay đổi")
+
+    await write_audit(
+        db, user_id=actor.id, action="create_production_batch", entity="production_batch",
+        entity_id=str(batch.id), after=_batch_snapshot(batch), ip=ip,
+    )
+    await db.commit()
+    await db.refresh(batch)
+    return await _build_batch_out(db, batch)
+
+
+async def update_batch(
+    db: AsyncSession, actor: User, batch_id: int, body: BatchUpdateIn, ip: str | None
+) -> ProductionBatchOut:
+    batch = await _get_batch(db, batch_id)
+    if body.expected_end_date and body.expected_end_date < batch.start_date:
+        raise UnprocessableError("Ngày dự kiến hoàn thành không được nhỏ hơn ngày bắt đầu")
+    if body.actual_end_date and body.actual_end_date < batch.start_date:
+        raise UnprocessableError("Ngày hoàn thành thực tế không được nhỏ hơn ngày bắt đầu")
+
+    await _validate_batch_refs(db, body.warehouse_id, body.bin_id, body.assignee_id)
+    before = _batch_snapshot(batch)
+
+    batch.warehouse_id = body.warehouse_id
+    batch.bin_id = body.bin_id
+    batch.assignee_id = body.assignee_id
+    batch.expected_end_date = body.expected_end_date
+    batch.actual_end_date = body.actual_end_date
+    batch.fresh_yield_kg = body.fresh_yield_kg
+    batch.dry_yield_kg = body.dry_yield_kg
+    batch.note = body.note.strip() if body.note else None
+
+    await db.flush()
+    await write_audit(
+        db, user_id=actor.id, action="update_production_batch", entity="production_batch",
+        entity_id=str(batch.id), before=before, after=_batch_snapshot(batch), ip=ip,
+    )
+    await db.commit()
+    await db.refresh(batch)
+    return await _build_batch_out(db, batch)
+
+
+async def advance_batch_stage(
+    db: AsyncSession, actor: User, batch_id: int, body: BatchAdvanceIn, ip: str | None
+) -> ProductionBatchOut:
+    batch = await _get_batch(db, batch_id)
+    idx = BATCH_STAGE_ORDER.index(batch.status)
+    if idx >= len(BATCH_STAGE_ORDER) - 1:
+        raise UnprocessableError("Lô đã hoàn thành chặng cuối")
+
+    expected_next = BATCH_STAGE_ORDER[idx + 1]
+    if body.to_status != expected_next:
+        raise UnprocessableError(
+            f"Chỉ được chuyển tuần tự sang chặng tiếp theo: {BATCH_STAGE_LABELS[expected_next]}"
+        )
+    if batch.rejected_bag_count + body.rejected_bags > batch.bag_count:
+        raise UnprocessableError("Tổng số bịch loại không được vượt quá số bịch ban đầu của lô")
+
+    before = _batch_snapshot(batch)
+    from_status = batch.status
+    batch.status = expected_next
+    batch.rejected_bag_count += body.rejected_bags
+    if body.fresh_yield_kg is not None:
+        batch.fresh_yield_kg = body.fresh_yield_kg
+    if body.dry_yield_kg is not None:
+        batch.dry_yield_kg = body.dry_yield_kg
+    if expected_next == BATCH_STAGE_ORDER[-1]:
+        actual_dt = body.actual_end_date or date.today()
+        if actual_dt < batch.start_date:
+            raise UnprocessableError("Ngày hoàn thành thực tế không được nhỏ hơn ngày bắt đầu")
+        batch.actual_end_date = actual_dt
+
+    db.add(ProductionBatchStageLog(
+        batch_id=batch.id,
+        from_status=from_status,
+        to_status=expected_next,
+        changed_by_id=actor.id,
+        rejected_bags=body.rejected_bags,
+        note=body.note.strip() if body.note else None,
+    ))
+    await db.flush()
+    await write_audit(
+        db, user_id=actor.id, action="advance_production_batch", entity="production_batch",
+        entity_id=str(batch.id), before=before, after=_batch_snapshot(batch), ip=ip,
+    )
+    await db.commit()
+    await db.refresh(batch)
+    return await _build_batch_out(db, batch)
+
+
+async def delete_batch(db: AsyncSession, actor: User, batch_id: int, ip: str | None) -> None:
+    batch = await _get_batch(db, batch_id)
+    before = _batch_snapshot(batch)
+    await db.delete(batch)
+    await db.flush()
+    await write_audit(
+        db, user_id=actor.id, action="delete_production_batch", entity="production_batch",
+        entity_id=str(batch_id), before=before, ip=ip,
     )
     await db.commit()

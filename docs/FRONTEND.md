@@ -18,8 +18,8 @@
 ## Trách nhiệm từng lớp
 - types.ts: DTO (snake_case, giống API) tách riêng với type UI (camelCase). Không `any`.
 - service.ts: hàm async thuần, không import React. Nhận/trả type rõ ràng.
-- hooks/: giữ state (data, loading, error), gọi service. Không trả JSX, không gọi fetch trực tiếp.
-- components/: chỉ render, lấy dữ liệu qua hook CỦA CHÍNH feature. Không gọi service trực tiếp.
+- hooks/: giữ state (data, loading, error), gọi service, và gọi `notify.success` / `notify.error` (`@/shared/toast`) cho mọi thao tác tải/thêm/sửa/xóa. Không trả JSX, không gọi fetch trực tiếp.
+- components/: chỉ render, lấy dữ liệu qua hook CỦA CHÍNH feature. Không gọi service trực tiếp. Form dùng `noValidate`, kiểm tra dữ liệu bằng tiếng Việt và truyền prop `error` vào `TextField`/`SelectField` để tô đỏ ô lỗi và hiển thị thông báo ngay dưới ô (không dùng popup mặc định của trình duyệt).
 - app/: page.tsx ghép component vào route. Được phép "nối dây" giữa các feature bằng props
   (ví dụ: lấy quyền từ auth rồi truyền canCreate... vào WarehousesView).
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { errorMessage } from "@/shared/http";
+import { notify } from "@/shared/toast";
 import {
   createSubstrateFormula,
   deleteSubstrateFormula,
@@ -27,7 +29,9 @@ export function useSubstrateFormulas() {
       setFormulas(nextFormulas);
       setProducts(nextProducts);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không tải được danh sách công thức");
+      const msg = errorMessage(e);
+      setError(msg);
+      notify.error("Tải danh sách công thức phôi thất bại", msg);
     } finally {
       setLoading(false);
     }
@@ -37,35 +41,44 @@ export function useSubstrateFormulas() {
     void reload();
   }, [reload]);
 
-  const create = useCallback(async (input: SubstrateFormulaInput): Promise<ActionResult> => {
-    try {
-      await createSubstrateFormula(input);
-      await reload();
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : "Không tạo được công thức" };
-    }
-  }, [reload]);
+  const run = useCallback(
+    async (
+      action: () => Promise<unknown>,
+      messages: { success: string; error: string },
+    ): Promise<ActionResult> => {
+      try {
+        await action();
+        await reload();
+        notify.success(messages.success);
+        return { ok: true };
+      } catch (e) {
+        const msg = errorMessage(e);
+        notify.error(messages.error, msg);
+        return { ok: false, error: msg };
+      }
+    },
+    [reload],
+  );
 
-  const update = useCallback(async (id: number, input: SubstrateFormulaInput): Promise<ActionResult> => {
-    try {
-      await updateSubstrateFormula(id, input);
-      await reload();
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : "Không cập nhật được công thức" };
-    }
-  }, [reload]);
-
-  const remove = useCallback(async (id: number): Promise<ActionResult> => {
-    try {
-      await deleteSubstrateFormula(id);
-      await reload();
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : "Không xóa được công thức" };
-    }
-  }, [reload]);
-
-  return { formulas, products, loading, error, reload, create, update, remove };
+  return {
+    formulas,
+    products,
+    loading,
+    error,
+    create: (input: SubstrateFormulaInput) =>
+      run(() => createSubstrateFormula(input), {
+        success: "Tạo công thức phôi thành công",
+        error: "Tạo công thức phôi thất bại",
+      }),
+    update: (id: number, input: SubstrateFormulaInput) =>
+      run(() => updateSubstrateFormula(id, input), {
+        success: "Cập nhật công thức phôi thành công",
+        error: "Cập nhật công thức phôi thất bại",
+      }),
+    remove: (id: number) =>
+      run(() => deleteSubstrateFormula(id), {
+        success: "Xóa công thức phôi thành công",
+        error: "Xóa công thức phôi thất bại",
+      }),
+  };
 }
