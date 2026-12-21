@@ -9,6 +9,7 @@ from app.modules.batches.models import (
     SubstrateFormulaItem,
 )
 from app.modules.ecom_catalog.models import ComboItem, EcomProduct, ProductVariant
+from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.products.models import Product, ProductCategory
 from app.modules.users.models import Role, RolePermission, User
 from app.modules.warehouses.models import Bin, Warehouse
@@ -31,4 +32,6 @@ __all__ = [
     "EcomProduct",
     "ProductVariant",
     "ComboItem",
+    "InventoryLot",
+    "StockMovement",
 ]

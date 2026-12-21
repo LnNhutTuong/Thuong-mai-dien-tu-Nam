@@ -394,9 +394,12 @@ async def create_batch(
     if not formula_rows:
         raise UnprocessableError("Công thức BOM chưa có nguyên liệu")
 
-    start_dt = body.start_date or date.today()
-    if body.expected_end_date and body.expected_end_date < start_dt:
-        raise UnprocessableError("Ngày dự kiến hoàn thành không được nhỏ hơn ngày bắt đầu")
+    today = date.today()
+    start_dt = body.start_date or today
+    if start_dt > today:
+        raise UnprocessableError("Ngày bắt đầu không được lớn hơn ngày hôm nay")
+    if body.expected_end_date and body.expected_end_date <= start_dt:
+        raise UnprocessableError("Ngày dự kiến hoàn thành phải sau ngày bắt đầu")
 
     await _validate_batch_refs(db, body.warehouse_id, body.bin_id, body.assignee_id)
     batch_code = await _next_batch_code(db, start_dt.year)
@@ -458,10 +461,14 @@ async def update_batch(
     db: AsyncSession, actor: User, batch_id: int, body: BatchUpdateIn, ip: str | None
 ) -> ProductionBatchOut:
     batch = await _get_batch(db, batch_id)
-    if body.expected_end_date and body.expected_end_date < batch.start_date:
-        raise UnprocessableError("Ngày dự kiến hoàn thành không được nhỏ hơn ngày bắt đầu")
-    if body.actual_end_date and body.actual_end_date < batch.start_date:
-        raise UnprocessableError("Ngày hoàn thành thực tế không được nhỏ hơn ngày bắt đầu")
+    today = date.today()
+    if body.expected_end_date and body.expected_end_date <= batch.start_date:
+        raise UnprocessableError("Ngày dự kiến hoàn thành phải sau ngày bắt đầu")
+    if body.actual_end_date:
+        if body.actual_end_date < batch.start_date:
+            raise UnprocessableError("Ngày hoàn thành thực tế không được nhỏ hơn ngày bắt đầu")
+        if body.actual_end_date > today:
+            raise UnprocessableError("Ngày hoàn thành thực tế không được lớn hơn ngày hôm nay")
 
     await _validate_batch_refs(db, body.warehouse_id, body.bin_id, body.assignee_id)
     before = _batch_snapshot(batch)
@@ -510,9 +517,12 @@ async def advance_batch_stage(
     if body.dry_yield_kg is not None:
         batch.dry_yield_kg = body.dry_yield_kg
     if expected_next == BATCH_STAGE_ORDER[-1]:
-        actual_dt = body.actual_end_date or date.today()
+        today = date.today()
+        actual_dt = body.actual_end_date or today
         if actual_dt < batch.start_date:
             raise UnprocessableError("Ngày hoàn thành thực tế không được nhỏ hơn ngày bắt đầu")
+        if actual_dt > today:
+            raise UnprocessableError("Ngày hoàn thành thực tế không được lớn hơn ngày hôm nay")
         batch.actual_end_date = actual_dt
 
     db.add(ProductionBatchStageLog(

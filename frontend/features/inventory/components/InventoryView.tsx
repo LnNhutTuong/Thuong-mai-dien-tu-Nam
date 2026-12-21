@@ -1,0 +1,414 @@
+"use client";
+
+import { ArrowDownToLine, Boxes, Clock, History, MoreHorizontal, PackageCheck, Plus, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Alert } from "@/shared/ui/Alert";
+import { Badge } from "@/shared/ui/Badge";
+import { Button } from "@/shared/ui/Button";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/ui/DropdownMenu";
+import { Skeleton } from "@/shared/ui/Skeleton";
+import { useInventory } from "../hooks/useInventory";
+import type { InventoryLot } from "../types";
+import { EditLotModal } from "./EditLotModal";
+import { ReceiveLotModal } from "./ReceiveLotModal";
+
+type Tab = "lots" | "movements";
+
+export interface InventoryViewProps {
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+}
+
+function formatViDate(isoDate: string | null): string {
+  if (!isoDate) return "—";
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function daysUntil(isoDate: string | null): number | null {
+  if (!isoDate) return null;
+  const target = new Date(`${isoDate}T00:00:00`).getTime();
+  const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00").getTime();
+  return Math.round((target - today) / 86400000);
+}
+
+export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryViewProps) {
+  const [tab, setTab] = useState<Tab>("lots");
+  const { lots, movements, options, loading, error, receive, update, remove } = useInventory();
+  const [warehouseFilter, setWarehouseFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [receiveOpen, setReceiveOpen] = useState(false);
+  const [editing, setEditing] = useState<InventoryLot | null>(null);
+  const [deleting, setDeleting] = useState<InventoryLot | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    setDeleteLoading(true);
+    await remove(deleting.id);
+    setDeleteLoading(false);
+    setDeleting(null);
+  }
+
+  const stats = useMemo(() => {
+    const uniqueProducts = new Set(lots.map((l) => l.productId)).size;
+    const expiringSoon = lots.filter((l) => {
+      const d = daysUntil(l.expiryDate);
+      return d !== null && d <= 30;
+    }).length;
+    const inboundCount = movements.filter((m) => m.movementType === "IN").length;
+    return { totalLots: lots.length, uniqueProducts, expiringSoon, inboundCount };
+  }, [lots, movements]);
+
+  const filteredLots = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return lots.filter((lot) => {
+      if (warehouseFilter && String(lot.warehouseId) !== warehouseFilter) return false;
+      if (
+        q &&
+        !lot.lotCode.toLowerCase().includes(q) &&
+        !lot.sku.toLowerCase().includes(q) &&
+        !lot.productName.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [lots, warehouseFilter, search]);
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Tồn kho &amp; Nhập kho theo lô</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Theo dõi tồn kho thực tế theo lô, vị trí kệ và Hạn sử dụng (ưu tiên FEFO)
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+            <span>Lô đang có tồn</span>
+            <Boxes className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900">{stats.totalLots}</div>
+          <div className="mt-1 text-xs text-slate-500">Sắp xếp theo HSD gần nhất (FEFO)</div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+            <span>Mặt hàng có tồn</span>
+            <PackageCheck className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900">{stats.uniqueProducts}</div>
+          <div className="mt-1 text-xs text-slate-500">Đang lưu trữ trong các kho</div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+            <span>Lô sắp hết hạn (&le; 30 ngày)</span>
+            <Clock className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2.5 text-2xl font-bold tabular-nums text-amber-700">{stats.expiringSoon}</div>
+          <div className="mt-1 text-xs text-slate-500">Cần ưu tiên xuất hoặc kiểm tra</div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+            <span>Phiếu nhập gần đây</span>
+            <ArrowDownToLine className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900">{stats.inboundCount}</div>
+          <div className="mt-1 text-xs text-slate-500">Ghi nhận trong sổ cái biến động</div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+          <button
+            type="button"
+            onClick={() => setTab("lots")}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              tab === "lots" ? "bg-brand text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Boxes className="h-4 w-4" />
+            Tồn kho theo lô ({lots.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("movements")}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              tab === "movements"
+                ? "bg-brand text-white shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <History className="h-4 w-4" />
+            Sổ cái nhập / xuất ({movements.length})
+          </button>
+        </div>
+
+        {canCreate && (
+          <Button onClick={() => setReceiveOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Nhập kho theo lô
+          </Button>
+        )}
+      </div>
+
+      {error && <Alert message={error} />}
+
+      {tab === "lots" ? (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+            <div className="relative min-w-[240px] flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm mã lô kho, SKU hoặc tên hàng hóa..."
+                className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-brand focus:outline-none"
+              />
+            </div>
+            <select
+              value={warehouseFilter}
+              onChange={(e) => setWarehouseFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-brand focus:outline-none"
+            >
+              <option value="">Tất cả kho</option>
+              {options.warehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.code} · {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {loading && lots.length === 0 ? (
+            <div className="space-y-3 p-4">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : filteredLots.length === 0 ? (
+            <p className="p-8 text-center text-sm text-slate-500">Chưa có lô tồn kho nào.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
+                  <tr>
+                    <th className="px-5 py-3">Mã lô kho</th>
+                    <th className="px-4 py-3">Hàng hóa</th>
+                    <th className="px-4 py-3">Kho / Kệ</th>
+                    <th className="px-4 py-3">Tồn khả dụng</th>
+                    <th className="px-4 py-3">Ngày nhập</th>
+                    <th className="px-4 py-3">Hạn sử dụng (FEFO)</th>
+                    {(canUpdate || canDelete) && <th className="px-5 py-3 text-right">Thao tác</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredLots.map((lot) => {
+                    const days = daysUntil(lot.expiryDate);
+                    return (
+                      <tr key={lot.id} className="hover:bg-slate-50/60">
+                        <td className="px-5 py-3.5">
+                          <div className="font-mono font-semibold text-slate-900">{lot.lotCode}</div>
+                          {lot.productionBatchCode && (
+                            <div className="text-xs text-emerald-700">
+                              Từ lô SX: {lot.productionBatchCode}
+                            </div>
+                          )}
+                          {lot.supplierName && (
+                            <div className="text-xs text-slate-400">NCC: {lot.supplierName}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-medium text-slate-900">{lot.productName}</div>
+                          <div className="font-mono text-xs text-slate-500">{lot.sku}</div>
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-700">
+                          {lot.warehouseName}
+                          {lot.binCode ? ` · ${lot.binCode}` : ""}
+                        </td>
+                        <td className="px-4 py-3.5 tabular-nums">
+                          <span className="font-semibold text-slate-900">
+                            {lot.availableQuantity.toLocaleString("vi-VN")}
+                          </span>{" "}
+                          <span className="text-slate-500">{lot.unit}</span>
+                          {lot.reservedQuantity > 0 && (
+                            <div className="text-xs text-amber-700">
+                              Giữ chỗ: {lot.reservedQuantity.toLocaleString("vi-VN")}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 tabular-nums text-slate-600">
+                          {formatViDate(lot.receivedDate)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {!lot.expiryDate ? (
+                            <Badge variant="muted">Không HSD</Badge>
+                          ) : days !== null && days < 0 ? (
+                            <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
+                              Hết hạn ({formatViDate(lot.expiryDate)})
+                            </span>
+                          ) : days !== null && days <= 30 ? (
+                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+                              Còn {days} ngày ({formatViDate(lot.expiryDate)})
+                            </span>
+                          ) : (
+                            <Badge variant="success">{formatViDate(lot.expiryDate)}</Badge>
+                          )}
+                        </td>
+                        {(canUpdate || canDelete) && (
+                          <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label="Tùy chọn"
+                                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {canUpdate && (
+                                  <DropdownMenuItem onClick={() => setEditing(lot)}>
+                                    Sửa thông tin lô
+                                  </DropdownMenuItem>
+                                )}
+                                {canDelete &&
+                                  lot.reservedQuantity === 0 &&
+                                  lot.quantityOnHand === lot.initialQuantity && (
+                                    <DropdownMenuItem
+                                      onClick={() => setDeleting(lot)}
+                                      className="text-red-600 focus:bg-red-50 focus:text-red-700"
+                                    >
+                                      Xóa lô nhập nhầm
+                                    </DropdownMenuItem>
+                                  )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">
+            <span>
+              Hiển thị {filteredLots.length} / {lots.length} lô đang có tồn
+            </span>
+            {(search || warehouseFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setWarehouseFilter("");
+                }}
+                className="underline hover:text-slate-800"
+              >
+                Xóa bộ lọc
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          {movements.length === 0 ? (
+            <p className="p-8 text-center text-sm text-slate-500">Chưa có biến động kho nào.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
+                  <tr>
+                    <th className="px-5 py-3">Thời gian</th>
+                    <th className="px-4 py-3">Loại</th>
+                    <th className="px-4 py-3">Mã lô / Hàng hóa</th>
+                    <th className="px-4 py-3">Kho</th>
+                    <th className="px-4 py-3">Số lượng</th>
+                    <th className="px-4 py-3">Tồn sau</th>
+                    <th className="px-5 py-3">Người thực hiện</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {movements.map((mv) => (
+                    <tr key={mv.id} className="hover:bg-slate-50/60">
+                      <td className="px-5 py-3 text-xs tabular-nums text-slate-600">
+                        {new Date(mv.createdAt).toLocaleString("vi-VN")}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge variant={mv.movementType === "IN" ? "success" : "default"}>
+                          {mv.movementType === "IN" ? "Nhập kho" : mv.movementType}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-mono text-xs font-semibold text-slate-900">
+                          {mv.lotCode}
+                        </div>
+                        <div className="text-xs text-slate-600">
+                          {mv.sku} · {mv.productName}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">{mv.warehouseName}</td>
+                      <td className="px-4 py-3 font-semibold tabular-nums text-emerald-700">
+                        +{mv.quantity.toLocaleString("vi-VN")} {mv.unit}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums text-slate-700">
+                        {mv.balanceAfter.toLocaleString("vi-VN")} {mv.unit}
+                      </td>
+                      <td className="px-5 py-3 text-xs text-slate-600">{mv.createdByName}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {receiveOpen && (
+        <ReceiveLotModal
+          options={options}
+          onSubmit={receive}
+          onClose={() => setReceiveOpen(false)}
+        />
+      )}
+
+      {editing && (
+        <EditLotModal
+          lot={editing}
+          options={options}
+          onSubmit={update}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Xóa lô kho nhập nhầm?"
+        description={
+          deleting
+            ? `Lô “${deleting.lotCode}” (${deleting.productName}, ${deleting.quantityOnHand.toLocaleString("vi-VN")} ${deleting.unit}) chưa phát sinh xuất kho sẽ bị xóa cùng phiếu nhập tương ứng.`
+            : ""
+        }
+        loading={deleteLoading}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleting(null)}
+      />
+    </div>
+  );
+}

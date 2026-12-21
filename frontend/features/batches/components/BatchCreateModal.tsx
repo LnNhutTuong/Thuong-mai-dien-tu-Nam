@@ -82,11 +82,14 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
     if (!bagCount.trim() || !Number.isInteger(parsedBags) || parsedBags <= 0) {
       nextErrors.bagCount = "Số bịch phải là số nguyên lớn hơn 0";
     }
+    const today = todayIso();
     if (!startDate) {
       nextErrors.startDate = "Vui lòng chọn ngày bắt đầu";
+    } else if (startDate > today) {
+      nextErrors.startDate = "Ngày bắt đầu không được lớn hơn ngày hôm nay";
     }
-    if (startDate && expectedEndDate && expectedEndDate < startDate) {
-      nextErrors.expectedEndDate = "Ngày dự kiến hoàn thành không được nhỏ hơn ngày bắt đầu";
+    if (startDate && expectedEndDate && expectedEndDate <= startDate) {
+      nextErrors.expectedEndDate = "Ngày dự kiến hoàn thành phải sau ngày bắt đầu";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -170,6 +173,7 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
           <TextField
             label="Ngày bắt đầu"
             type="date"
+            max={todayIso()}
             required
             value={startDate}
             error={fieldErrors.startDate}

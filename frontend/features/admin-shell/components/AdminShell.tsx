@@ -44,6 +44,12 @@ function getBreadcrumbs(pathname: string): Crumb[] {
       { label: "Kho & vị trí kệ" },
     ];
   }
+  if (pathname.startsWith("/admin/inventory")) {
+    return [
+      { label: "Kho WMS", href: "/admin/warehouses" },
+      { label: "Tồn kho & Nhập kho" },
+    ];
+  }
   if (pathname.startsWith("/admin/products")) {
     return [
       { label: "Hàng hóa", href: "/admin/products" },

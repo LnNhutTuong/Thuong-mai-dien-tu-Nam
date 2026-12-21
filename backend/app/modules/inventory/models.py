@@ -1,0 +1,62 @@
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.base import Base, TimestampMixin
+
+
+class InventoryLot(Base, TimestampMixin):
+    """Lô tồn kho theo hàng hóa, kho, kệ và HSD (FR-ERP-08, 09)."""
+
+    __tablename__ = "inventory_lots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lot_code: Mapped[str] = mapped_column(String(60), unique=True, index=True)
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="RESTRICT"), index=True
+    )
+    warehouse_id: Mapped[int] = mapped_column(
+        ForeignKey("warehouses.id", ondelete="RESTRICT"), index=True
+    )
+    bin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("bins.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    production_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("production_batches.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    initial_quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    quantity_on_hand: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    reserved_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(18, 6), default=Decimal("0"), server_default="0"
+    )
+    received_date: Mapped[date] = mapped_column(Date, index=True)
+    mfg_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    supplier_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
+
+
+class StockMovement(Base):
+    """Sổ cái biến động nhập / xuất / điều chỉnh theo lô kho (FR-ERP-08..10)."""
+
+    __tablename__ = "stock_movements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lot_id: Mapped[int] = mapped_column(
+        ForeignKey("inventory_lots.id", ondelete="RESTRICT"), index=True
+    )
+    movement_type: Mapped[str] = mapped_column(String(20), index=True)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    balance_after: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    reference_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    reference_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

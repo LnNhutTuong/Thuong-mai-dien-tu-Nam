@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  Boxes,
   LayoutDashboard,
   Layers,
   Package,
@@ -22,6 +23,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   ecom: ShoppingBag,
   batch: Layers,
   warehouse: Warehouse,
+  inventory: Boxes,
   products: Package,
   hr: Users,
   trace: QrCode,

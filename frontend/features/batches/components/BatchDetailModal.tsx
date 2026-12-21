@@ -29,6 +29,14 @@ type DetailFieldErrors = Partial<
   Record<"rejectedBags" | "freshYieldKg" | "dryYieldKg" | "expectedEndDate" | "actualEndDate", string>
 >;
 
+function todayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function BatchDetailModal({
   batch,
   options,
@@ -72,12 +80,17 @@ export function BatchDetailModal({
 
   async function handleSaveInfo(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const today = todayIso();
     const nextErrors: DetailFieldErrors = {};
-    if (expectedEndDate && expectedEndDate < batch.startDate) {
-      nextErrors.expectedEndDate = "Ngày dự kiến hoàn thành không được nhỏ hơn ngày bắt đầu";
+    if (expectedEndDate && expectedEndDate <= batch.startDate) {
+      nextErrors.expectedEndDate = "Ngày dự kiến hoàn thành phải sau ngày bắt đầu";
     }
-    if (actualEndDate && actualEndDate < batch.startDate) {
-      nextErrors.actualEndDate = "Ngày hoàn thành thực tế không được nhỏ hơn ngày bắt đầu";
+    if (actualEndDate) {
+      if (actualEndDate < batch.startDate) {
+        nextErrors.actualEndDate = "Ngày hoàn thành thực tế không được nhỏ hơn ngày bắt đầu";
+      } else if (actualEndDate > today) {
+        nextErrors.actualEndDate = "Ngày hoàn thành thực tế không được lớn hơn ngày hôm nay";
+      }
     }
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
@@ -286,6 +299,8 @@ export function BatchDetailModal({
             <TextField
               label="Ngày hoàn thành thực tế"
               type="date"
+              min={batch.startDate}
+              max={todayIso()}
               disabled={!canUpdate}
               value={actualEndDate}
               error={fieldErrors.actualEndDate}

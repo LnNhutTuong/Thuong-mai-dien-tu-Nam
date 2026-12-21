@@ -111,6 +111,19 @@ async def test_create_batch_scales_and_snapshots_bom(client):
     assert len(b1_after["items"]) == 2
     assert Decimal(b1_after["items"][0]["required_quantity"]) == Decimal("1250")
 
+    # Ngày dự kiến phải sau ngày bắt đầu (không cho bằng ngày bắt đầu)
+    same_end = await client.post(
+        "/api/v1/batches",
+        headers=h,
+        json={
+            "formula_id": formula["id"],
+            "bag_count": 1000,
+            "start_date": "2026-12-21",
+            "expected_end_date": "2026-12-21",
+        },
+    )
+    assert same_end.status_code == 422
+
     # Tạo lô thứ 2 cùng năm -> VCD-2026-002
     r2 = await client.post(
         "/api/v1/batches",

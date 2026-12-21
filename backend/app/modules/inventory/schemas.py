@@ -1,0 +1,124 @@
+from datetime import date, datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class ReceiveLotIn(BaseModel):
+    product_id: int = Field(gt=0)
+    warehouse_id: int = Field(gt=0)
+    bin_id: int | None = Field(default=None, gt=0)
+    production_batch_id: int | None = Field(default=None, gt=0)
+    lot_code: str | None = Field(default=None, max_length=60)
+    quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=6)
+    received_date: date | None = None
+    mfg_date: date | None = None
+    expiry_date: date | None = None
+    supplier_name: str | None = Field(default=None, max_length=255)
+    note: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_dates(self):
+        if self.mfg_date and self.expiry_date and self.expiry_date <= self.mfg_date:
+            raise ValueError("Hạn sử dụng phải sau ngày sản xuất")
+        return self
+
+
+class UpdateLotIn(BaseModel):
+    warehouse_id: int = Field(gt=0)
+    bin_id: int | None = Field(default=None, gt=0)
+    quantity: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=6)
+    mfg_date: date | None = None
+    expiry_date: date | None = None
+    supplier_name: str | None = Field(default=None, max_length=255)
+    note: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_dates(self):
+        if self.mfg_date and self.expiry_date and self.expiry_date <= self.mfg_date:
+            raise ValueError("Hạn sử dụng phải sau ngày sản xuất")
+        return self
+
+
+class InventoryLotOut(BaseModel):
+    id: int
+    lot_code: str
+    product_id: int
+    sku: str
+    product_name: str
+    product_type: str
+    unit: str
+    warehouse_id: int
+    warehouse_code: str
+    warehouse_name: str
+    warehouse_kind: str
+    bin_id: int | None
+    bin_code: str | None
+    production_batch_id: int | None
+    production_batch_code: str | None
+    initial_quantity: Decimal
+    quantity_on_hand: Decimal
+    reserved_quantity: Decimal
+    available_quantity: Decimal
+    received_date: date
+    mfg_date: date | None
+    expiry_date: date | None
+    supplier_name: str | None
+    note: str | None
+    created_by_id: int
+    created_at: datetime
+
+
+class StockMovementOut(BaseModel):
+    id: int
+    lot_id: int
+    lot_code: str
+    product_id: int
+    sku: str
+    product_name: str
+    unit: str
+    warehouse_name: str
+    movement_type: str
+    quantity: Decimal
+    balance_after: Decimal
+    reference_type: str | None
+    reference_id: str | None
+    note: str | None
+    created_by_id: int
+    created_by_name: str
+    created_at: datetime
+
+
+class InventoryProductOption(BaseModel):
+    id: int
+    sku: str
+    name: str
+    unit: str
+    product_type: str
+
+
+class InventoryWarehouseOption(BaseModel):
+    id: int
+    code: str
+    name: str
+    kind: str
+
+
+class InventoryBinOption(BaseModel):
+    id: int
+    warehouse_id: int
+    code: str
+
+
+class InventoryBatchOption(BaseModel):
+    id: int
+    batch_code: str
+    formula_name: str
+    actual_end_date: date | None
+
+
+class InventoryFormOptionsOut(BaseModel):
+    products: list[InventoryProductOption]
+    warehouses: list[InventoryWarehouseOption]
+    bins: list[InventoryBinOption]
+    batches: list[InventoryBatchOption]
