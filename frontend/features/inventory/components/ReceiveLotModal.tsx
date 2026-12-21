@@ -33,7 +33,7 @@ const PREFERRED_KIND_BY_TYPE: Record<string, string> = {
   substrate_material: "raw_material",
   spawn_supply: "packaging",
   finished_packaging: "packaging",
-  finished_good: "cold_finished",
+  finished_good: "finished_goods_cold",
 };
 
 function todayIso(): string {
@@ -189,7 +189,7 @@ export function ReceiveLotModal({ options, onSubmit, onClose }: ReceiveLotModalP
               setSourceType("batch");
               const firstFg = options.products.find((p) => p.productType === "finished_good");
               if (firstFg) setProductId(String(firstFg.id));
-              const coldWh = options.warehouses.find((w) => w.kind === "cold_finished");
+              const coldWh = options.warehouses.find((w) => w.kind === "finished_goods_cold");
               if (coldWh) {
                 setWarehouseId(String(coldWh.id));
                 setBinId("");

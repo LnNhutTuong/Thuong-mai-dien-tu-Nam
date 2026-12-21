@@ -31,6 +31,8 @@ import { FefoActionModal } from "./FefoActionModal";
 import { ReceiveLotModal } from "./ReceiveLotModal";
 import { ReservedActionModal } from "./ReservedActionModal";
 
+const MOVEMENTS_PAGE_SIZE = 10;
+
 type Tab = "lots" | "movements";
 
 export interface InventoryViewProps {
@@ -71,6 +73,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
   } = useInventory();
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [movementsPage, setMovementsPage] = useState(1);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [fefoMode, setFefoMode] = useState<"issue" | "reserve" | null>(null);
   const [reservedAction, setReservedAction] = useState<{
@@ -80,6 +83,13 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
   const [editing, setEditing] = useState<InventoryLot | null>(null);
   const [deleting, setDeleting] = useState<InventoryLot | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+
+  const movementsTotalPages = Math.max(1, Math.ceil(movements.length / MOVEMENTS_PAGE_SIZE));
+  const currentMovementsPage = Math.min(movementsPage, movementsTotalPages);
+  const paginatedMovements = useMemo(() => {
+    const start = (currentMovementsPage - 1) * MOVEMENTS_PAGE_SIZE;
+    return movements.slice(start, start + MOVEMENTS_PAGE_SIZE);
+  }, [movements, currentMovementsPage]);
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -184,7 +194,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
             }`}
           >
             <History className="h-4 w-4" />
-            Sổ cái nhập / xuất ({movements.length})
+            Lịch sử nhập / xuất ({movements.length})
           </button>
         </div>
 
@@ -404,7 +414,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {movements.map((mv) => (
+                  {paginatedMovements.map((mv) => (
                     <tr key={mv.id} className="hover:bg-slate-50/60">
                       <td className="px-5 py-3 text-xs tabular-nums text-slate-600">
                         {new Date(mv.createdAt).toLocaleString("vi-VN")}
@@ -455,6 +465,41 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {movements.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">
+              <span>
+                Hiển thị {(currentMovementsPage - 1) * MOVEMENTS_PAGE_SIZE + 1}–
+                {Math.min(currentMovementsPage * MOVEMENTS_PAGE_SIZE, movements.length)} /{" "}
+                {movements.length} dòng
+              </span>
+              {movementsTotalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={currentMovementsPage <= 1}
+                    onClick={() => setMovementsPage((p) => Math.max(1, p - 1))}
+                  >
+                    Trước
+                  </Button>
+                  <span className="tabular-nums">
+                    Trang {currentMovementsPage} / {movementsTotalPages}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={currentMovementsPage >= movementsTotalPages}
+                    onClick={() => setMovementsPage((p) => Math.min(movementsTotalPages, p + 1))}
+                  >
+                    Sau
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
