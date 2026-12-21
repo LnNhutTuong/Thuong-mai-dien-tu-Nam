@@ -3,6 +3,7 @@
 import {
   BarChart3,
   Boxes,
+  ClipboardList,
   LayoutDashboard,
   Layers,
   Package,
@@ -21,6 +22,7 @@ import type { NavItem } from "../types";
 const NAV_ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
   ecom: ShoppingBag,
+  orders: ClipboardList,
   batch: Layers,
   warehouse: Warehouse,
   inventory: Boxes,
