@@ -22,6 +22,7 @@ export interface BatchDetailModalProps {
   canUpdate: boolean;
   onUpdate: (id: number, input: BatchUpdateInput) => Promise<ActionResult>;
   onAdvance: (id: number, input: BatchAdvanceInput) => Promise<ActionResult>;
+  onIssueMaterials: (id: number) => Promise<ActionResult>;
   onClose: () => void;
 }
 
@@ -43,6 +44,7 @@ export function BatchDetailModal({
   canUpdate,
   onUpdate,
   onAdvance,
+  onIssueMaterials,
   onClose,
 }: BatchDetailModalProps) {
   const currentIdx = BATCH_STAGES.findIndex((s) => s.code === batch.status);
@@ -61,6 +63,7 @@ export function BatchDetailModal({
   const [stageNote, setStageNote] = useState("");
   const [savingInfo, setSavingInfo] = useState(false);
   const [advancing, setAdvancing] = useState(false);
+  const [issuingBom, setIssuingBom] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<DetailFieldErrors>({});
 
   const warehouseOptions: SelectOption[] = [
@@ -326,7 +329,30 @@ export function BatchDetailModal({
         </form>
 
         <div>
-          <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Định mức BOM đã chốt</div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase text-slate-500">
+              Định mức BOM đã chốt
+            </span>
+            {batch.materialsIssued ? (
+              <Badge variant="success">Đã xuất kho nguyên liệu (FEFO)</Badge>
+            ) : (
+              canUpdate && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={issuingBom}
+                  onClick={async () => {
+                    setIssuingBom(true);
+                    await onIssueMaterials(batch.id);
+                    setIssuingBom(false);
+                  }}
+                >
+                  {issuingBom ? "Đang xuất kho..." : "Xuất kho nguyên liệu (FEFO)"}
+                </Button>
+              )
+            )}
+          </div>
           <div className="overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500">

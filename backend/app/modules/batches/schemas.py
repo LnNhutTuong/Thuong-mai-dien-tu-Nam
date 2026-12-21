@@ -136,6 +136,7 @@ class ProductionBatchOut(BaseModel):
     fresh_yield_kg: Decimal | None
     dry_yield_kg: Decimal | None
     note: str | None
+    materials_issued: bool = False
     created_by_id: int
     created_at: datetime
     updated_at: datetime

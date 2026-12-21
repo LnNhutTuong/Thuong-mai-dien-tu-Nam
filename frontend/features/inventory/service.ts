@@ -1,9 +1,12 @@
 import { apiRequest } from "@/shared/http";
 import type {
+  FefoActionInput,
+  FefoOperationDto,
   InventoryFormOptions,
   InventoryFormOptionsDto,
   InventoryLot,
   InventoryLotDto,
+  LotReservationInput,
   ReceiveLotInput,
   StockMovement,
   StockMovementDto,
@@ -126,4 +129,46 @@ export async function updateInventoryLot(id: number, input: UpdateLotInput): Pro
 
 export async function deleteInventoryLot(id: number): Promise<void> {
   await apiRequest<void>("DELETE", `/inventory/lots/${id}`);
+}
+
+export async function issueInventoryFefo(input: FefoActionInput): Promise<FefoOperationDto> {
+  return apiRequest<FefoOperationDto>("POST", "/inventory/issue-fefo", {
+    product_id: input.productId,
+    quantity: input.quantity,
+    warehouse_id: input.warehouseId,
+    note: input.note,
+  });
+}
+
+export async function reserveInventoryFefo(input: FefoActionInput): Promise<FefoOperationDto> {
+  return apiRequest<FefoOperationDto>("POST", "/inventory/reserve-fefo", {
+    product_id: input.productId,
+    quantity: input.quantity,
+    warehouse_id: input.warehouseId,
+    note: input.note,
+  });
+}
+
+export async function releaseLotReservation(
+  lotId: number,
+  input: LotReservationInput,
+): Promise<InventoryLot> {
+  return toLot(
+    await apiRequest<InventoryLotDto>("POST", `/inventory/lots/${lotId}/release-reservation`, {
+      quantity: input.quantity,
+      note: input.note,
+    }),
+  );
+}
+
+export async function consumeLotReserved(
+  lotId: number,
+  input: LotReservationInput,
+): Promise<InventoryLot> {
+  return toLot(
+    await apiRequest<InventoryLotDto>("POST", `/inventory/lots/${lotId}/consume-reserved`, {
+      quantity: input.quantity,
+      note: input.note,
+    }),
+  );
 }

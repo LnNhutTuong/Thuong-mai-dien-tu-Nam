@@ -288,3 +288,141 @@ async def test_receive_finished_good_from_batch_and_permissions(client):
             },
         )
     ).status_code == 403
+
+
+async def test_fefo_issue_reservation_and_batch_bom_issue(client):
+    admin_h = await auth_headers(client, ADMIN[0], ADMIN[1])
+    raw_id, bag_id, _, wid, _ = await _seed_base(client, admin_h)
+    thukho_h = await auth_headers(client, THUKHO)
+    quanly_h = await auth_headers(client, QUANLY)
+
+    # Nhập 2 lô nguyên liệu HSD khác nhau: 40kg (HSD sớm) + 60kg (HSD muộn)
+    l_early = (
+        await client.post(
+            "/api/v1/inventory/lots/receive",
+            headers=thukho_h,
+            json={
+                "product_id": raw_id,
+                "warehouse_id": wid,
+                "lot_code": "CAM-SOM",
+                "quantity": "40",
+                "received_date": "2026-12-21",
+                "expiry_date": "2027-02-01",
+            },
+        )
+    ).json()
+    l_late = (
+        await client.post(
+            "/api/v1/inventory/lots/receive",
+            headers=thukho_h,
+            json={
+                "product_id": raw_id,
+                "warehouse_id": wid,
+                "lot_code": "CAM-MUON",
+                "quantity": "60",
+                "received_date": "2026-12-21",
+                "expiry_date": "2027-06-01",
+            },
+        )
+    ).json()
+
+    # Giữ chỗ 30kg -> lấy từ CAM-SOM (HSD sớm nhất)
+    res_r = await client.post(
+        "/api/v1/inventory/reserve-fefo",
+        headers=thukho_h,
+        json={"product_id": raw_id, "quantity": "30", "note": "Giữ chỗ đơn #1"},
+    )
+    assert res_r.status_code == 200
+    assert res_r.json()["allocations"][0]["lot_code"] == "CAM-SOM"
+
+    # Hủy giữ chỗ 10kg trên CAM-SOM -> CAM-SOM còn giữ 20kg, khả dụng 20kg
+    rel_r = await client.post(
+        f"/api/v1/inventory/lots/{l_early['id']}/release-reservation",
+        headers=thukho_h,
+        json={"quantity": "10", "note": "Giảm giữ chỗ"},
+    )
+    assert rel_r.status_code == 200
+    assert Decimal(rel_r.json()["reserved_quantity"]) == Decimal("20")
+    assert Decimal(rel_r.json()["available_quantity"]) == Decimal("20")
+
+    # Xuất từ phần giữ chỗ 20kg trên CAM-SOM -> CAM-SOM còn 20kg on_hand, 0 reserved
+    cons_r = await client.post(
+        f"/api/v1/inventory/lots/{l_early['id']}/consume-reserved",
+        headers=thukho_h,
+        json={"quantity": "20", "note": "Giao hàng từ giữ chỗ"},
+    )
+    assert cons_r.status_code == 200
+    assert Decimal(cons_r.json()["quantity_on_hand"]) == Decimal("20")
+    assert Decimal(cons_r.json()["reserved_quantity"]) == Decimal("0")
+
+    # Xuất kho FEFO 35kg -> lấy hết 20kg ở CAM-SOM + 15kg ở CAM-MUON
+    iss_r = await client.post(
+        "/api/v1/inventory/issue-fefo",
+        headers=thukho_h,
+        json={"product_id": raw_id, "quantity": "35"},
+    )
+    assert iss_r.status_code == 200
+    allocs = iss_r.json()["allocations"]
+    assert [(a["lot_code"], Decimal(a["quantity"])) for a in allocs] == [
+        ("CAM-SOM", Decimal("20")),
+        ("CAM-MUON", Decimal("15")),
+    ]
+
+    # Tồn còn lại là 45kg ở CAM-MUON; xuất 50kg phải báo lỗi 422
+    over_r = await client.post(
+        "/api/v1/inventory/issue-fefo",
+        headers=thukho_h,
+        json={"product_id": raw_id, "quantity": "50"},
+    )
+    assert over_r.status_code == 422
+
+    # Nhập thêm 500 túi PP và tạo Lô sản xuất dùng 30kg cám + 200 túi PP -> xuất BOM theo lô
+    assert (
+        await client.post(
+            "/api/v1/inventory/lots/receive",
+            headers=thukho_h,
+            json={"product_id": bag_id, "warehouse_id": wid, "quantity": "500", "received_date": "2026-12-21"},
+        )
+    ).status_code == 201
+
+    f = await client.post(
+        "/api/v1/batches/formulas",
+        headers=quanly_h,
+        json={
+            "name": "CT BOM",
+            "base_bag_count": 1000,
+            "items": [
+                {"product_id": raw_id, "quantity": "30"},
+                {"product_id": bag_id, "quantity": "200"},
+            ],
+        },
+    )
+    b = await client.post(
+        "/api/v1/batches",
+        headers=quanly_h,
+        json={"formula_id": f.json()["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+    )
+    bid = b.json()["id"]
+    assert b.json()["materials_issued"] is False
+
+    bom_iss = await client.post(
+        f"/api/v1/inventory/issue-batch/{bid}",
+        headers=thukho_h,
+        json={},
+    )
+    assert bom_iss.status_code == 200
+    assert (await client.get(f"/api/v1/batches/{bid}", headers=quanly_h)).json()["materials_issued"] is True
+
+    # Không cho xuất trùng lần 2 -> 409
+    dup_bom = await client.post(
+        f"/api/v1/inventory/issue-batch/{bid}",
+        headers=thukho_h,
+        json={},
+    )
+    assert dup_bom.status_code == 409
+
+    # Kiểm tra CAM-MUON còn 15kg (45 - 30)
+    lots = (await client.get("/api/v1/inventory/lots", headers=thukho_h)).json()
+    late_after = next(l for l in lots if l["id"] == l_late["id"])
+    assert Decimal(late_after["quantity_on_hand"]) == Decimal("15")
+

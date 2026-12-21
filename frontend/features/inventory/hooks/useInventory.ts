@@ -4,17 +4,23 @@ import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
 import {
+  consumeLotReserved,
   deleteInventoryLot,
   getInventoryFormOptions,
+  issueInventoryFefo,
   listInventoryLots,
   listStockMovements,
   receiveInventoryLot,
+  releaseLotReservation,
+  reserveInventoryFefo,
   updateInventoryLot,
 } from "../service";
 import type {
   ActionResult,
+  FefoActionInput,
   InventoryFormOptions,
   InventoryLot,
+  LotReservationInput,
   ReceiveLotInput,
   StockMovement,
   UpdateLotInput,
@@ -99,6 +105,26 @@ export function useInventory() {
       run(() => deleteInventoryLot(id), {
         success: "Xóa lô kho thành công",
         error: "Xóa lô kho thất bại",
+      }),
+    issueFefo: (input: FefoActionInput) =>
+      run(() => issueInventoryFefo(input), {
+        success: "Xuất kho FEFO thành công",
+        error: "Xuất kho FEFO thất bại",
+      }),
+    reserveFefo: (input: FefoActionInput) =>
+      run(() => reserveInventoryFefo(input), {
+        success: "Giữ chỗ tồn kho (FEFO) thành công",
+        error: "Giữ chỗ tồn kho thất bại",
+      }),
+    releaseReservation: (lotId: number, input: LotReservationInput) =>
+      run(() => releaseLotReservation(lotId, input), {
+        success: "Hủy giữ chỗ thành công",
+        error: "Hủy giữ chỗ thất bại",
+      }),
+    consumeReserved: (lotId: number, input: LotReservationInput) =>
+      run(() => consumeLotReserved(lotId, input), {
+        success: "Xuất kho từ phần giữ chỗ thành công",
+        error: "Xuất từ giữ chỗ thất bại",
       }),
   };
 }

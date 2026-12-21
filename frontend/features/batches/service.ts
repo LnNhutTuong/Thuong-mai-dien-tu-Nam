@@ -91,6 +91,7 @@ function toBatch(dto: ProductionBatchDto): ProductionBatch {
     freshYieldKg: dto.fresh_yield_kg !== null ? Number(dto.fresh_yield_kg) : null,
     dryYieldKg: dto.dry_yield_kg !== null ? Number(dto.dry_yield_kg) : null,
     note: dto.note,
+    materialsIssued: Boolean(dto.materials_issued),
     createdById: dto.created_by_id,
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,
@@ -175,4 +176,8 @@ export async function advanceBatchStage(id: number, input: BatchAdvanceInput): P
 
 export async function deleteBatch(id: number): Promise<void> {
   await apiRequest<void>("DELETE", `/batches/${id}`);
+}
+
+export async function issueBatchMaterialsFefo(batchId: number): Promise<void> {
+  await apiRequest<unknown>("POST", `/inventory/issue-batch/${batchId}`, {});
 }

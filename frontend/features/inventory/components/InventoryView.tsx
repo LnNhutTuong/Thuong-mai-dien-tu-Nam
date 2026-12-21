@@ -1,6 +1,17 @@
 "use client";
 
-import { ArrowDownToLine, Boxes, Clock, History, MoreHorizontal, PackageCheck, Plus, Search } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Bookmark,
+  Boxes,
+  Clock,
+  History,
+  MoreHorizontal,
+  PackageCheck,
+  Plus,
+  Search,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
@@ -16,7 +27,9 @@ import { Skeleton } from "@/shared/ui/Skeleton";
 import { useInventory } from "../hooks/useInventory";
 import type { InventoryLot } from "../types";
 import { EditLotModal } from "./EditLotModal";
+import { FefoActionModal } from "./FefoActionModal";
 import { ReceiveLotModal } from "./ReceiveLotModal";
+import { ReservedActionModal } from "./ReservedActionModal";
 
 type Tab = "lots" | "movements";
 
@@ -42,10 +55,28 @@ function daysUntil(isoDate: string | null): number | null {
 
 export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryViewProps) {
   const [tab, setTab] = useState<Tab>("lots");
-  const { lots, movements, options, loading, error, receive, update, remove } = useInventory();
+  const {
+    lots,
+    movements,
+    options,
+    loading,
+    error,
+    receive,
+    update,
+    remove,
+    issueFefo,
+    reserveFefo,
+    releaseReservation,
+    consumeReserved,
+  } = useInventory();
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const [search, setSearch] = useState("");
   const [receiveOpen, setReceiveOpen] = useState(false);
+  const [fefoMode, setFefoMode] = useState<"issue" | "reserve" | null>(null);
+  const [reservedAction, setReservedAction] = useState<{
+    mode: "consume" | "release";
+    lot: InventoryLot;
+  } | null>(null);
   const [editing, setEditing] = useState<InventoryLot | null>(null);
   const [deleting, setDeleting] = useState<InventoryLot | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -157,12 +188,26 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
           </button>
         </div>
 
-        {canCreate && (
-          <Button onClick={() => setReceiveOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Nhập kho theo lô
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canUpdate && (
+            <>
+              <Button variant="secondary" onClick={() => setFefoMode("reserve")}>
+                <Bookmark className="h-4 w-4" />
+                Giữ chỗ FEFO
+              </Button>
+              <Button variant="secondary" onClick={() => setFefoMode("issue")}>
+                <ArrowUpFromLine className="h-4 w-4" />
+                Xuất kho FEFO
+              </Button>
+            </>
+          )}
+          {canCreate && (
+            <Button onClick={() => setReceiveOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Nhập kho theo lô
+            </Button>
+          )}
+        </div>
       </div>
 
       {error && <Alert message={error} />}
@@ -286,6 +331,20 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                                     Sửa thông tin lô
                                   </DropdownMenuItem>
                                 )}
+                                {canUpdate && lot.reservedQuantity > 0 && (
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() => setReservedAction({ mode: "consume", lot })}
+                                    >
+                                      Xuất từ giữ chỗ
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => setReservedAction({ mode: "release", lot })}
+                                    >
+                                      Hủy giữ chỗ
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
                                 {canDelete &&
                                   lot.reservedQuantity === 0 &&
                                   lot.quantityOnHand === lot.initialQuantity && (
@@ -351,8 +410,24 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                         {new Date(mv.createdAt).toLocaleString("vi-VN")}
                       </td>
                       <td className="px-4 py-3">
-                        <Badge variant={mv.movementType === "IN" ? "success" : "default"}>
-                          {mv.movementType === "IN" ? "Nhập kho" : mv.movementType}
+                        <Badge
+                          variant={
+                            mv.movementType === "IN"
+                              ? "success"
+                              : mv.movementType === "RESERVE"
+                                ? "brand"
+                                : "default"
+                          }
+                        >
+                          {mv.movementType === "IN"
+                            ? "Nhập kho"
+                            : mv.movementType === "OUT"
+                              ? "Xuất kho"
+                              : mv.movementType === "RESERVE"
+                                ? "Giữ chỗ"
+                                : mv.movementType === "RELEASE"
+                                  ? "Hủy giữ chỗ"
+                                  : mv.movementType}
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
@@ -364,8 +439,13 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                         </div>
                       </td>
                       <td className="px-4 py-3 text-slate-700">{mv.warehouseName}</td>
-                      <td className="px-4 py-3 font-semibold tabular-nums text-emerald-700">
-                        +{mv.quantity.toLocaleString("vi-VN")} {mv.unit}
+                      <td
+                        className={`px-4 py-3 font-semibold tabular-nums ${
+                          mv.movementType === "OUT" ? "text-red-600" : "text-emerald-700"
+                        }`}
+                      >
+                        {mv.movementType === "OUT" ? "-" : mv.movementType === "IN" ? "+" : ""}
+                        {mv.quantity.toLocaleString("vi-VN")} {mv.unit}
                       </td>
                       <td className="px-4 py-3 tabular-nums text-slate-700">
                         {mv.balanceAfter.toLocaleString("vi-VN")} {mv.unit}
@@ -385,6 +465,25 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
           options={options}
           onSubmit={receive}
           onClose={() => setReceiveOpen(false)}
+        />
+      )}
+
+      {fefoMode && (
+        <FefoActionModal
+          mode={fefoMode}
+          lots={lots}
+          options={options}
+          onSubmit={fefoMode === "issue" ? issueFefo : reserveFefo}
+          onClose={() => setFefoMode(null)}
+        />
+      )}
+
+      {reservedAction && (
+        <ReservedActionModal
+          mode={reservedAction.mode}
+          lot={reservedAction.lot}
+          onSubmit={reservedAction.mode === "consume" ? consumeReserved : releaseReservation}
+          onClose={() => setReservedAction(null)}
         />
       )}
 
