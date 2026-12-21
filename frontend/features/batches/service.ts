@@ -1,7 +1,14 @@
 import { apiRequest } from "@/shared/http";
 import type {
+  BatchAdvanceInput,
+  BatchCreateInput,
+  BatchFormOptions,
+  BatchFormOptionsDto,
+  BatchUpdateInput,
   FormulaProduct,
   FormulaProductDto,
+  ProductionBatch,
+  ProductionBatchDto,
   SubstrateFormula,
   SubstrateFormulaDto,
   SubstrateFormulaInput,
@@ -59,4 +66,113 @@ export async function updateSubstrateFormula(
 
 export async function deleteSubstrateFormula(id: number): Promise<void> {
   await apiRequest<void>("DELETE", `/batches/formulas/${id}`);
+}
+
+function toBatch(dto: ProductionBatchDto): ProductionBatch {
+  return {
+    id: dto.id,
+    batchCode: dto.batch_code,
+    formulaId: dto.formula_id,
+    formulaName: dto.formula_name,
+    bagCount: dto.bag_count,
+    rejectedBagCount: dto.rejected_bag_count,
+    activeBagCount: dto.active_bag_count,
+    status: dto.status,
+    statusLabel: dto.status_label,
+    warehouseId: dto.warehouse_id,
+    warehouseName: dto.warehouse_name,
+    binId: dto.bin_id,
+    binCode: dto.bin_code,
+    assigneeId: dto.assignee_id,
+    assigneeName: dto.assignee_name,
+    startDate: dto.start_date,
+    expectedEndDate: dto.expected_end_date,
+    actualEndDate: dto.actual_end_date,
+    freshYieldKg: dto.fresh_yield_kg !== null ? Number(dto.fresh_yield_kg) : null,
+    dryYieldKg: dto.dry_yield_kg !== null ? Number(dto.dry_yield_kg) : null,
+    note: dto.note,
+    createdById: dto.created_by_id,
+    createdAt: dto.created_at,
+    updatedAt: dto.updated_at,
+    items: dto.items.map((item) => ({
+      id: item.id,
+      productId: item.product_id,
+      sku: item.sku,
+      productName: item.product_name,
+      unit: item.unit,
+      baseQuantity: Number(item.base_quantity),
+      requiredQuantity: Number(item.required_quantity),
+      position: item.position,
+    })),
+    stageLogs: dto.stage_logs.map((log) => ({
+      id: log.id,
+      fromStatus: log.from_status,
+      toStatus: log.to_status,
+      changedById: log.changed_by_id,
+      changedByName: log.changed_by_name,
+      changedAt: log.changed_at,
+      rejectedBags: log.rejected_bags,
+      note: log.note,
+    })),
+  };
+}
+
+export async function getBatchFormOptions(): Promise<BatchFormOptions> {
+  const dto = await apiRequest<BatchFormOptionsDto>("GET", "/batches/form-options");
+  return {
+    warehouses: dto.warehouses,
+    bins: dto.bins.map((b) => ({ id: b.id, warehouseId: b.warehouse_id, code: b.code })),
+    assignees: dto.assignees.map((a) => ({ id: a.id, fullName: a.full_name, email: a.email })),
+  };
+}
+
+export async function listBatches(): Promise<ProductionBatch[]> {
+  return (await apiRequest<ProductionBatchDto[]>("GET", "/batches")).map(toBatch);
+}
+
+export async function createBatch(input: BatchCreateInput): Promise<ProductionBatch> {
+  return toBatch(
+    await apiRequest<ProductionBatchDto>("POST", "/batches", {
+      formula_id: input.formulaId,
+      bag_count: input.bagCount,
+      warehouse_id: input.warehouseId,
+      bin_id: input.binId,
+      assignee_id: input.assigneeId,
+      start_date: input.startDate || null,
+      expected_end_date: input.expectedEndDate || null,
+      note: input.note,
+    }),
+  );
+}
+
+export async function updateBatch(id: number, input: BatchUpdateInput): Promise<ProductionBatch> {
+  return toBatch(
+    await apiRequest<ProductionBatchDto>("PUT", `/batches/${id}`, {
+      warehouse_id: input.warehouseId,
+      bin_id: input.binId,
+      assignee_id: input.assigneeId,
+      expected_end_date: input.expectedEndDate || null,
+      actual_end_date: input.actualEndDate || null,
+      fresh_yield_kg: input.freshYieldKg,
+      dry_yield_kg: input.dryYieldKg,
+      note: input.note,
+    }),
+  );
+}
+
+export async function advanceBatchStage(id: number, input: BatchAdvanceInput): Promise<ProductionBatch> {
+  return toBatch(
+    await apiRequest<ProductionBatchDto>("POST", `/batches/${id}/advance`, {
+      to_status: input.toStatus,
+      rejected_bags: input.rejectedBags,
+      fresh_yield_kg: input.freshYieldKg,
+      dry_yield_kg: input.dryYieldKg,
+      actual_end_date: input.actualEndDate || null,
+      note: input.note,
+    }),
+  );
+}
+
+export async function deleteBatch(id: number): Promise<void> {
+  await apiRequest<void>("DELETE", `/batches/${id}`);
 }

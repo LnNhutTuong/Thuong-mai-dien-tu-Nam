@@ -5,7 +5,16 @@ from app.core.database import get_db
 from app.core.request import client_ip
 from app.modules.auth.deps import require_permission
 from app.modules.batches import service
-from app.modules.batches.schemas import FormulaProductOut, SubstrateFormulaIn, SubstrateFormulaOut
+from app.modules.batches.schemas import (
+    BatchAdvanceIn,
+    BatchCreateIn,
+    BatchFormOptionsOut,
+    BatchUpdateIn,
+    FormulaProductOut,
+    ProductionBatchOut,
+    SubstrateFormulaIn,
+    SubstrateFormulaOut,
+)
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/batches", tags=["batches"])
@@ -64,3 +73,71 @@ async def delete_formula(
     db: AsyncSession = Depends(get_db),
 ):
     await service.delete_formula(db, actor, formula_id, client_ip(request))
+
+
+@router.get("/form-options", response_model=BatchFormOptionsOut)
+async def get_batch_form_options(
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.get_batch_form_options(db)
+
+
+@router.get("", response_model=list[ProductionBatchOut])
+async def list_batches(
+    status: str | None = None,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.list_batches(db, status=status)
+
+
+@router.get("/{batch_id}", response_model=ProductionBatchOut)
+async def get_batch(
+    batch_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.get_batch(db, batch_id)
+
+
+@router.post("", response_model=ProductionBatchOut, status_code=201)
+async def create_batch(
+    body: BatchCreateIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "create")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.create_batch(db, actor, body, client_ip(request))
+
+
+@router.put("/{batch_id}", response_model=ProductionBatchOut)
+async def update_batch(
+    batch_id: int,
+    body: BatchUpdateIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.update_batch(db, actor, batch_id, body, client_ip(request))
+
+
+@router.post("/{batch_id}/advance", response_model=ProductionBatchOut)
+async def advance_batch_stage(
+    batch_id: int,
+    body: BatchAdvanceIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.advance_batch_stage(db, actor, batch_id, body, client_ip(request))
+
+
+@router.delete("/{batch_id}", status_code=204)
+async def delete_batch(
+    batch_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    await service.delete_batch(db, actor, batch_id, client_ip(request))

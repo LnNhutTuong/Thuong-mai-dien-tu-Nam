@@ -1,0 +1,376 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { notify } from "@/shared/toast";
+import { Badge } from "@/shared/ui/Badge";
+import { Button } from "@/shared/ui/Button";
+import { Modal } from "@/shared/ui/Modal";
+import { SelectField, type SelectOption } from "@/shared/ui/SelectField";
+import { TextField } from "@/shared/ui/TextField";
+import {
+  BATCH_STAGES,
+  type ActionResult,
+  type BatchAdvanceInput,
+  type BatchFormOptions,
+  type BatchUpdateInput,
+  type ProductionBatch,
+} from "../types";
+
+export interface BatchDetailModalProps {
+  batch: ProductionBatch;
+  options: BatchFormOptions;
+  canUpdate: boolean;
+  onUpdate: (id: number, input: BatchUpdateInput) => Promise<ActionResult>;
+  onAdvance: (id: number, input: BatchAdvanceInput) => Promise<ActionResult>;
+  onClose: () => void;
+}
+
+type DetailFieldErrors = Partial<
+  Record<"rejectedBags" | "freshYieldKg" | "dryYieldKg" | "expectedEndDate" | "actualEndDate", string>
+>;
+
+export function BatchDetailModal({
+  batch,
+  options,
+  canUpdate,
+  onUpdate,
+  onAdvance,
+  onClose,
+}: BatchDetailModalProps) {
+  const currentIdx = BATCH_STAGES.findIndex((s) => s.code === batch.status);
+  const nextStage = currentIdx >= 0 && currentIdx < BATCH_STAGES.length - 1 ? BATCH_STAGES[currentIdx + 1] : null;
+
+  const [warehouseId, setWarehouseId] = useState(batch.warehouseId ? String(batch.warehouseId) : "");
+  const [binId, setBinId] = useState(batch.binId ? String(batch.binId) : "");
+  const [assigneeId, setAssigneeId] = useState(batch.assigneeId ? String(batch.assigneeId) : "");
+  const [expectedEndDate, setExpectedEndDate] = useState(batch.expectedEndDate ?? "");
+  const [actualEndDate, setActualEndDate] = useState(batch.actualEndDate ?? "");
+  const [freshYieldKg, setFreshYieldKg] = useState(batch.freshYieldKg !== null ? String(batch.freshYieldKg) : "");
+  const [dryYieldKg, setDryYieldKg] = useState(batch.dryYieldKg !== null ? String(batch.dryYieldKg) : "");
+  const [note, setNote] = useState(batch.note ?? "");
+
+  const [rejectedBags, setRejectedBags] = useState("0");
+  const [stageNote, setStageNote] = useState("");
+  const [savingInfo, setSavingInfo] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<DetailFieldErrors>({});
+
+  const warehouseOptions: SelectOption[] = [
+    { value: "", label: "-- Chưa gán kho --" },
+    ...options.warehouses.map((w) => ({ value: String(w.id), label: `${w.code} · ${w.name}` })),
+  ];
+  const binOptions: SelectOption[] = [
+    { value: "", label: "-- Chưa gán kệ --" },
+    ...options.bins
+      .filter((b) => warehouseId && String(b.warehouseId) === warehouseId)
+      .map((b) => ({ value: String(b.id), label: b.code })),
+  ];
+  const assigneeOptions: SelectOption[] = [
+    { value: "", label: "-- Chưa phân công --" },
+    ...options.assignees.map((a) => ({ value: String(a.id), label: `${a.fullName} (${a.email})` })),
+  ];
+
+  async function handleSaveInfo(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const nextErrors: DetailFieldErrors = {};
+    if (expectedEndDate && expectedEndDate < batch.startDate) {
+      nextErrors.expectedEndDate = "Ngày dự kiến hoàn thành không được nhỏ hơn ngày bắt đầu";
+    }
+    if (actualEndDate && actualEndDate < batch.startDate) {
+      nextErrors.actualEndDate = "Ngày hoàn thành thực tế không được nhỏ hơn ngày bắt đầu";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      notify.error("Thông tin chưa hợp lệ", Object.values(nextErrors)[0]);
+      return;
+    }
+
+    setFieldErrors({});
+    setSavingInfo(true);
+    await onUpdate(batch.id, {
+      warehouseId: warehouseId ? Number(warehouseId) : null,
+      binId: binId ? Number(binId) : null,
+      assigneeId: assigneeId ? Number(assigneeId) : null,
+      expectedEndDate: expectedEndDate || null,
+      actualEndDate: actualEndDate || null,
+      freshYieldKg: freshYieldKg !== "" ? Number(freshYieldKg) : null,
+      dryYieldKg: dryYieldKg !== "" ? Number(dryYieldKg) : null,
+      note: note.trim() || null,
+    });
+    setSavingInfo(false);
+  }
+
+  async function handleAdvance(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!nextStage) return;
+
+    const nextErrors: DetailFieldErrors = {};
+    const rej = rejectedBags.trim() === "" ? 0 : Number(rejectedBags);
+    if (!Number.isInteger(rej) || rej < 0) {
+      nextErrors.rejectedBags = "Số bịch nhiễm/loại phải là số nguyên không âm";
+    } else if (batch.rejectedBagCount + rej > batch.bagCount) {
+      nextErrors.rejectedBags = `Tổng số bịch loại không được vượt quá ${batch.bagCount.toLocaleString("vi-VN")} bịch (còn lại tối đa ${batch.activeBagCount.toLocaleString("vi-VN")} bịch)`;
+    }
+    if (freshYieldKg !== "" && (!Number.isFinite(Number(freshYieldKg)) || Number(freshYieldKg) < 0)) {
+      nextErrors.freshYieldKg = "Sản lượng tươi không được âm";
+    }
+    if (dryYieldKg !== "" && (!Number.isFinite(Number(dryYieldKg)) || Number(dryYieldKg) < 0)) {
+      nextErrors.dryYieldKg = "Sản lượng khô không được âm";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      notify.error("Thông tin chuyển chặng chưa hợp lệ", Object.values(nextErrors)[0]);
+      return;
+    }
+
+    setFieldErrors({});
+    setAdvancing(true);
+    const result = await onAdvance(batch.id, {
+      toStatus: nextStage.code,
+      rejectedBags: rej,
+      freshYieldKg: freshYieldKg !== "" ? Number(freshYieldKg) : null,
+      dryYieldKg: dryYieldKg !== "" ? Number(dryYieldKg) : null,
+      actualEndDate: actualEndDate || null,
+      note: stageNote.trim() || null,
+    });
+    setAdvancing(false);
+    if (result.ok) {
+      setRejectedBags("0");
+      setStageNote("");
+    }
+  }
+
+  return (
+    <Modal title={`Chi tiết Lô ${batch.batchCode}`} onClose={onClose} className="max-w-3xl">
+      <div className="space-y-5">
+        <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-4">
+          <div>
+            <div className="text-xs text-slate-500">Công thức</div>
+            <div className="font-medium text-slate-900">{batch.formulaName}</div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500">Số bịch đạt / tổng</div>
+            <div className="font-semibold tabular-nums text-slate-900">
+              {batch.activeBagCount.toLocaleString("vi-VN")} / {batch.bagCount.toLocaleString("vi-VN")}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500">Bịch nhiễm / loại</div>
+            <div className="font-semibold tabular-nums text-amber-700">
+              {batch.rejectedBagCount.toLocaleString("vi-VN")}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500">Ngày bắt đầu</div>
+            <div className="font-medium text-slate-900">{batch.startDate}</div>
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Tiến trình 6 chặng</div>
+          <div className="flex flex-wrap gap-1.5">
+            {BATCH_STAGES.map((stage, idx) => {
+              const done = idx < currentIdx;
+              const active = idx === currentIdx;
+              return (
+                <Badge key={stage.code} variant={active ? "brand" : done ? "success" : "muted"}>
+                  {idx + 1}. {stage.label}
+                </Badge>
+              );
+            })}
+          </div>
+        </div>
+
+        {canUpdate && nextStage && (
+          <form
+            noValidate
+            onSubmit={handleAdvance}
+            className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3"
+          >
+            <div className="text-sm font-semibold text-emerald-900">
+              Chuyển sang chặng tiếp theo: {nextStage.label}
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <TextField
+                label="Số bịch nhiễm/loại ở chặng này"
+                type="number"
+                min={0}
+                step={1}
+                value={rejectedBags}
+                error={fieldErrors.rejectedBags}
+                onChange={(e) => {
+                  setRejectedBags(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, rejectedBags: undefined }));
+                }}
+              />
+              <TextField
+                label="Sản lượng tươi (kg)"
+                type="number"
+                min={0}
+                step="0.001"
+                value={freshYieldKg}
+                error={fieldErrors.freshYieldKg}
+                onChange={(e) => {
+                  setFreshYieldKg(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, freshYieldKg: undefined }));
+                }}
+              />
+              <TextField
+                label="Sản lượng khô (kg)"
+                type="number"
+                min={0}
+                step="0.001"
+                value={dryYieldKg}
+                error={fieldErrors.dryYieldKg}
+                onChange={(e) => {
+                  setDryYieldKg(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, dryYieldKg: undefined }));
+                }}
+              />
+            </div>
+            <TextField
+              label="Ghi chú chuyển chặng"
+              placeholder="Nhật ký hấp, tình trạng sợi, kiểm tra nhiễm..."
+              value={stageNote}
+              onChange={(e) => setStageNote(e.target.value)}
+            />
+            <div className="flex justify-end">
+              <Button type="submit" disabled={advancing}>
+                {advancing ? "Đang chuyển..." : `Xác nhận chuyển → ${nextStage.label}`}
+              </Button>
+            </div>
+          </form>
+        )}
+
+        <form noValidate onSubmit={handleSaveInfo} className="space-y-3 rounded-lg border border-slate-200 p-3">
+          <div className="text-sm font-semibold text-slate-800">Thông tin theo dõi &amp; sản lượng</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <SelectField
+              label="Kho / Nhà trồng"
+              options={warehouseOptions}
+              value={warehouseId}
+              disabled={!canUpdate}
+              onChange={(e) => {
+                setWarehouseId(e.target.value);
+                setBinId("");
+              }}
+            />
+            <SelectField
+              label="Vị trí kệ"
+              options={binOptions}
+              value={binId}
+              disabled={!canUpdate || !warehouseId}
+              onChange={(e) => setBinId(e.target.value)}
+            />
+            <SelectField
+              label="KTV phụ trách"
+              options={assigneeOptions}
+              value={assigneeId}
+              disabled={!canUpdate}
+              onChange={(e) => setAssigneeId(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <TextField
+              label="Ngày dự kiến hoàn thành"
+              type="date"
+              disabled={!canUpdate}
+              value={expectedEndDate}
+              error={fieldErrors.expectedEndDate}
+              onChange={(e) => {
+                setExpectedEndDate(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, expectedEndDate: undefined }));
+              }}
+            />
+            <TextField
+              label="Ngày hoàn thành thực tế"
+              type="date"
+              disabled={!canUpdate}
+              value={actualEndDate}
+              error={fieldErrors.actualEndDate}
+              onChange={(e) => {
+                setActualEndDate(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, actualEndDate: undefined }));
+              }}
+            />
+          </div>
+          <TextField
+            label="Ghi chú lô"
+            disabled={!canUpdate}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          {canUpdate && (
+            <div className="flex justify-end">
+              <Button type="submit" variant="secondary" disabled={savingInfo}>
+                {savingInfo ? "Đang lưu..." : "Lưu thông tin"}
+              </Button>
+            </div>
+          )}
+        </form>
+
+        <div>
+          <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Định mức BOM đã chốt</div>
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500">
+                <tr>
+                  <th className="px-3 py-2">SKU</th>
+                  <th className="px-3 py-2">Nguyên liệu</th>
+                  <th className="px-3 py-2 text-right">Định mức lô</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {batch.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="px-3 py-2 font-mono text-slate-600">{item.sku}</td>
+                    <td className="px-3 py-2 text-slate-800">{item.productName}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                      {item.requiredQuantity.toLocaleString("vi-VN")} {item.unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Lịch sử chuyển chặng</div>
+          <div className="space-y-1.5 text-xs">
+            {batch.stageLogs.map((log) => (
+              <div key={log.id} className="rounded border border-slate-100 bg-slate-50 px-3 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-slate-800">
+                    {log.fromStatus
+                      ? `${BATCH_STAGES.find((s) => s.code === log.fromStatus)?.label ?? log.fromStatus} → `
+                      : "Khởi tạo: "}
+                    {BATCH_STAGES.find((s) => s.code === log.toStatus)?.label ?? log.toStatus}
+                  </span>
+                  <span className="text-slate-500">
+                    {log.changedByName} · {new Date(log.changedAt).toLocaleString("vi-VN")}
+                  </span>
+                </div>
+                {(log.rejectedBags > 0 || log.note) && (
+                  <div className="mt-1 text-slate-600">
+                    {log.rejectedBags > 0 && (
+                      <span className="mr-2 text-amber-700">Loại {log.rejectedBags} bịch.</span>
+                    )}
+                    {log.note}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Đóng
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

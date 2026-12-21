@@ -50,6 +50,12 @@ function getBreadcrumbs(pathname: string): Crumb[] {
       { label: "Danh mục & Sản phẩm" },
     ];
   }
+  if (pathname.startsWith("/admin/batches")) {
+    return [
+      { label: "Sản xuất", href: "/admin/batches" },
+      { label: "Sản xuất lô & Công thức phôi" },
+    ];
+  }
   if (pathname.startsWith("/admin/dashboard")) {
     return [{ label: "Tổng quan" }];
   }
@@ -62,8 +68,8 @@ export function AdminShell({ userName, roleName, permissions, onLogout, children
   const crumbs = getBreadcrumbs(pathname);
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <div className="flex h-screen overflow-hidden bg-slate-50">
+      <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
         <div className="flex h-14 items-center gap-2.5 border-b border-slate-200 px-4">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/10 text-brand">
             <Sprout className="h-4 w-4" />
@@ -84,8 +90,8 @@ export function AdminShell({ userName, roleName, permissions, onLogout, children
           </div>
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-6">
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6">
           <Breadcrumb>
             <BreadcrumbList>
               {crumbs.map((crumb, index) => {
@@ -140,7 +146,9 @@ export function AdminShell({ userName, roleName, permissions, onLogout, children
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main className="mx-auto w-full max-w-[1400px] flex-1 p-6">{children}</main>
+        <div className="flex-1 overflow-y-auto">
+          <main className="mx-auto w-full max-w-[1400px] p-6">{children}</main>
+        </div>
       </div>
     </div>
   );

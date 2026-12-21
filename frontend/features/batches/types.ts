@@ -60,3 +60,165 @@ export interface SubstrateFormulaInput {
 }
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
+
+export type BatchStatus =
+  | "phoi_tron"
+  | "hap_121"
+  | "uom_soi"
+  | "ra_qua_the"
+  | "thu_hoach"
+  | "say_lanh_dong_goi";
+
+export const BATCH_STAGES: readonly { code: BatchStatus; label: string }[] = [
+  { code: "phoi_tron", label: "Phối trộn" },
+  { code: "hap_121", label: "Hấp 121°C" },
+  { code: "uom_soi", label: "Ươm sợi" },
+  { code: "ra_qua_the", label: "Ra quả thể" },
+  { code: "thu_hoach", label: "Thu hoạch" },
+  { code: "say_lanh_dong_goi", label: "Sấy lạnh & Đóng gói" },
+];
+
+export interface BatchItemDto {
+  id: number;
+  product_id: number;
+  sku: string;
+  product_name: string;
+  unit: string;
+  base_quantity: string | number;
+  required_quantity: string | number;
+  position: number;
+}
+
+export interface BatchStageLogDto {
+  id: number;
+  from_status: BatchStatus | null;
+  to_status: BatchStatus;
+  changed_by_id: number;
+  changed_by_name: string;
+  changed_at: string;
+  rejected_bags: number;
+  note: string | null;
+}
+
+export interface ProductionBatchDto {
+  id: number;
+  batch_code: string;
+  formula_id: number;
+  formula_name: string;
+  bag_count: number;
+  rejected_bag_count: number;
+  active_bag_count: number;
+  status: BatchStatus;
+  status_label: string;
+  warehouse_id: number | null;
+  warehouse_name: string | null;
+  bin_id: number | null;
+  bin_code: string | null;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  start_date: string;
+  expected_end_date: string | null;
+  actual_end_date: string | null;
+  fresh_yield_kg: string | number | null;
+  dry_yield_kg: string | number | null;
+  note: string | null;
+  created_by_id: number;
+  created_at: string;
+  updated_at: string;
+  items: BatchItemDto[];
+  stage_logs: BatchStageLogDto[];
+}
+
+export interface BatchItem {
+  id: number;
+  productId: number;
+  sku: string;
+  productName: string;
+  unit: string;
+  baseQuantity: number;
+  requiredQuantity: number;
+  position: number;
+}
+
+export interface BatchStageLog {
+  id: number;
+  fromStatus: BatchStatus | null;
+  toStatus: BatchStatus;
+  changedById: number;
+  changedByName: string;
+  changedAt: string;
+  rejectedBags: number;
+  note: string | null;
+}
+
+export interface ProductionBatch {
+  id: number;
+  batchCode: string;
+  formulaId: number;
+  formulaName: string;
+  bagCount: number;
+  rejectedBagCount: number;
+  activeBagCount: number;
+  status: BatchStatus;
+  statusLabel: string;
+  warehouseId: number | null;
+  warehouseName: string | null;
+  binId: number | null;
+  binCode: string | null;
+  assigneeId: number | null;
+  assigneeName: string | null;
+  startDate: string;
+  expectedEndDate: string | null;
+  actualEndDate: string | null;
+  freshYieldKg: number | null;
+  dryYieldKg: number | null;
+  note: string | null;
+  createdById: number;
+  createdAt: string;
+  updatedAt: string;
+  items: BatchItem[];
+  stageLogs: BatchStageLog[];
+}
+
+export interface BatchCreateInput {
+  formulaId: number;
+  bagCount: number;
+  warehouseId: number | null;
+  binId: number | null;
+  assigneeId: number | null;
+  startDate: string;
+  expectedEndDate: string | null;
+  note: string | null;
+}
+
+export interface BatchUpdateInput {
+  warehouseId: number | null;
+  binId: number | null;
+  assigneeId: number | null;
+  expectedEndDate: string | null;
+  actualEndDate: string | null;
+  freshYieldKg: number | null;
+  dryYieldKg: number | null;
+  note: string | null;
+}
+
+export interface BatchAdvanceInput {
+  toStatus: BatchStatus;
+  rejectedBags: number;
+  freshYieldKg: number | null;
+  dryYieldKg: number | null;
+  actualEndDate: string | null;
+  note: string | null;
+}
+
+export interface BatchFormOptionsDto {
+  warehouses: { id: number; code: string; name: string }[];
+  bins: { id: number; warehouse_id: number; code: string }[];
+  assignees: { id: number; full_name: string; email: string }[];
+}
+
+export interface BatchFormOptions {
+  warehouses: { id: number; code: string; name: string }[];
+  bins: { id: number; warehouseId: number; code: string }[];
+  assignees: { id: number; fullName: string; email: string }[];
+}

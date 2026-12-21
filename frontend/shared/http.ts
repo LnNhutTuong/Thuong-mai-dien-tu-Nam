@@ -14,6 +14,11 @@ export class ApiError extends Error {
 
 // Access token chỉ giữ trong bộ nhớ (không localStorage). Refresh token nằm trong cookie HttpOnly.
 let accessToken: string | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
+
+export function getAccessToken(): string | null {
+  return accessToken;
+}
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
@@ -48,18 +53,29 @@ async function send(method: HttpMethod, path: string, body?: unknown): Promise<R
   }
 }
 
-/** Xin access token mới từ refresh token trong cookie. Trả true nếu thành công. */
+/** Xin access token mới từ refresh token trong cookie (gộp nhiều request 401 đồng thời). */
 export async function refreshAccessToken(): Promise<boolean> {
-  const res = await send("POST", "/auth/refresh").catch(() => null);
-  if (!res || !res.ok) return false;
-  const data = (await res.json()) as { access_token: string };
-  accessToken = data.access_token;
-  return true;
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    const res = await send("POST", "/auth/refresh").catch(() => null);
+    if (!res || !res.ok) {
+      accessToken = null;
+      return false;
+    }
+    const data = (await res.json()) as { access_token: string };
+    accessToken = data.access_token;
+    return true;
+  })().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
 }
+
+const NO_REFRESH_PATHS = new Set(["/auth/login", "/auth/refresh", "/auth/logout"]);
 
 export async function apiRequest<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
   let res = await send(method, path, body);
-  if (res.status === 401 && !path.startsWith("/auth/") && (await refreshAccessToken())) {
+  if (res.status === 401 && !NO_REFRESH_PATHS.has(path) && (await refreshAccessToken())) {
     res = await send(method, path, body);
   }
   if (!res.ok) {
