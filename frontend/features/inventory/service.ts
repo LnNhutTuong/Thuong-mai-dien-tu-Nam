@@ -1,0 +1,129 @@
+import { apiRequest } from "@/shared/http";
+import type {
+  InventoryFormOptions,
+  InventoryFormOptionsDto,
+  InventoryLot,
+  InventoryLotDto,
+  ReceiveLotInput,
+  StockMovement,
+  StockMovementDto,
+  UpdateLotInput,
+} from "./types";
+
+function toLot(dto: InventoryLotDto): InventoryLot {
+  return {
+    id: dto.id,
+    lotCode: dto.lot_code,
+    productId: dto.product_id,
+    sku: dto.sku,
+    productName: dto.product_name,
+    productType: dto.product_type,
+    unit: dto.unit,
+    warehouseId: dto.warehouse_id,
+    warehouseCode: dto.warehouse_code,
+    warehouseName: dto.warehouse_name,
+    warehouseKind: dto.warehouse_kind,
+    binId: dto.bin_id,
+    binCode: dto.bin_code,
+    productionBatchId: dto.production_batch_id,
+    productionBatchCode: dto.production_batch_code,
+    initialQuantity: Number(dto.initial_quantity),
+    quantityOnHand: Number(dto.quantity_on_hand),
+    reservedQuantity: Number(dto.reserved_quantity),
+    availableQuantity: Number(dto.available_quantity),
+    receivedDate: dto.received_date,
+    mfgDate: dto.mfg_date,
+    expiryDate: dto.expiry_date,
+    supplierName: dto.supplier_name,
+    note: dto.note,
+    createdById: dto.created_by_id,
+    createdAt: dto.created_at,
+  };
+}
+
+function toMovement(dto: StockMovementDto): StockMovement {
+  return {
+    id: dto.id,
+    lotId: dto.lot_id,
+    lotCode: dto.lot_code,
+    productId: dto.product_id,
+    sku: dto.sku,
+    productName: dto.product_name,
+    unit: dto.unit,
+    warehouseName: dto.warehouse_name,
+    movementType: dto.movement_type,
+    quantity: Number(dto.quantity),
+    balanceAfter: Number(dto.balance_after),
+    referenceType: dto.reference_type,
+    referenceId: dto.reference_id,
+    note: dto.note,
+    createdById: dto.created_by_id,
+    createdByName: dto.created_by_name,
+    createdAt: dto.created_at,
+  };
+}
+
+export async function getInventoryFormOptions(): Promise<InventoryFormOptions> {
+  const dto = await apiRequest<InventoryFormOptionsDto>("GET", "/inventory/form-options");
+  return {
+    products: dto.products.map((p) => ({
+      id: p.id,
+      sku: p.sku,
+      name: p.name,
+      unit: p.unit,
+      productType: p.product_type,
+    })),
+    warehouses: dto.warehouses,
+    bins: dto.bins.map((b) => ({ id: b.id, warehouseId: b.warehouse_id, code: b.code })),
+    batches: dto.batches.map((b) => ({
+      id: b.id,
+      batchCode: b.batch_code,
+      formulaName: b.formula_name,
+      actualEndDate: b.actual_end_date,
+    })),
+  };
+}
+
+export async function listInventoryLots(): Promise<InventoryLot[]> {
+  return (await apiRequest<InventoryLotDto[]>("GET", "/inventory/lots")).map(toLot);
+}
+
+export async function listStockMovements(): Promise<StockMovement[]> {
+  return (await apiRequest<StockMovementDto[]>("GET", "/inventory/movements")).map(toMovement);
+}
+
+export async function receiveInventoryLot(input: ReceiveLotInput): Promise<InventoryLot> {
+  return toLot(
+    await apiRequest<InventoryLotDto>("POST", "/inventory/lots/receive", {
+      product_id: input.productId,
+      warehouse_id: input.warehouseId,
+      bin_id: input.binId,
+      production_batch_id: input.productionBatchId,
+      lot_code: input.lotCode,
+      quantity: input.quantity,
+      received_date: input.receivedDate || null,
+      mfg_date: input.mfgDate || null,
+      expiry_date: input.expiryDate || null,
+      supplier_name: input.supplierName,
+      note: input.note,
+    }),
+  );
+}
+
+export async function updateInventoryLot(id: number, input: UpdateLotInput): Promise<InventoryLot> {
+  return toLot(
+    await apiRequest<InventoryLotDto>("PUT", `/inventory/lots/${id}`, {
+      warehouse_id: input.warehouseId,
+      bin_id: input.binId,
+      quantity: input.quantity ?? null,
+      mfg_date: input.mfgDate || null,
+      expiry_date: input.expiryDate || null,
+      supplier_name: input.supplierName,
+      note: input.note,
+    }),
+  );
+}
+
+export async function deleteInventoryLot(id: number): Promise<void> {
+  await apiRequest<void>("DELETE", `/inventory/lots/${id}`);
+}

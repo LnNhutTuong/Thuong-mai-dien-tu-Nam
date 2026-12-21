@@ -88,6 +88,11 @@ async def delete_warehouse(db: AsyncSession, actor: User, warehouse_id: int, ip:
         raise ConflictError(f"Kho còn {n} vị trí kệ, hãy xóa các kệ trước")
     before = _snapshot(w)
     await db.delete(w)
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise ConflictError("Kho đang có lô tồn kho hoặc dữ liệu liên quan, hãy ngưng sử dụng thay vì xóa")
     await write_audit(db, user_id=actor.id, action="delete_warehouse", entity="warehouse",
                       entity_id=str(warehouse_id), before=before, ip=ip)
     await db.commit()
@@ -136,6 +141,11 @@ async def delete_bin(db: AsyncSession, actor: User, warehouse_id: int, bin_id: i
     b = await _get_bin(db, warehouse_id, bin_id)
     before = _snapshot(b)
     await db.delete(b)
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise ConflictError("Vị trí kệ đang có lô tồn kho hoặc dữ liệu liên quan, hãy ngưng sử dụng thay vì xóa")
     await write_audit(db, user_id=actor.id, action="delete_bin", entity="bin",
                       entity_id=str(bin_id), before=before, ip=ip)
     await db.commit()

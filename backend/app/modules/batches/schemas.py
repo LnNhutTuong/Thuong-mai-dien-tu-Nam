@@ -67,8 +67,8 @@ class BatchCreateIn(BaseModel):
 
     @model_validator(mode="after")
     def validate_dates(self):
-        if self.start_date and self.expected_end_date and self.expected_end_date < self.start_date:
-            raise ValueError("Ngày dự kiến hoàn thành không được nhỏ hơn ngày bắt đầu")
+        if self.start_date and self.expected_end_date and self.expected_end_date <= self.start_date:
+            raise ValueError("Ngày dự kiến hoàn thành phải sau ngày bắt đầu")
         return self
 
 

@@ -1,0 +1,137 @@
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+export interface InventoryLotDto {
+  id: number;
+  lot_code: string;
+  product_id: number;
+  sku: string;
+  product_name: string;
+  product_type: string;
+  unit: string;
+  warehouse_id: number;
+  warehouse_code: string;
+  warehouse_name: string;
+  warehouse_kind: string;
+  bin_id: number | null;
+  bin_code: string | null;
+  production_batch_id: number | null;
+  production_batch_code: string | null;
+  initial_quantity: string | number;
+  quantity_on_hand: string | number;
+  reserved_quantity: string | number;
+  available_quantity: string | number;
+  received_date: string;
+  mfg_date: string | null;
+  expiry_date: string | null;
+  supplier_name: string | null;
+  note: string | null;
+  created_by_id: number;
+  created_at: string;
+}
+
+export interface InventoryLot {
+  id: number;
+  lotCode: string;
+  productId: number;
+  sku: string;
+  productName: string;
+  productType: string;
+  unit: string;
+  warehouseId: number;
+  warehouseCode: string;
+  warehouseName: string;
+  warehouseKind: string;
+  binId: number | null;
+  binCode: string | null;
+  productionBatchId: number | null;
+  productionBatchCode: string | null;
+  initialQuantity: number;
+  quantityOnHand: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  receivedDate: string;
+  mfgDate: string | null;
+  expiryDate: string | null;
+  supplierName: string | null;
+  note: string | null;
+  createdById: number;
+  createdAt: string;
+}
+
+export interface StockMovementDto {
+  id: number;
+  lot_id: number;
+  lot_code: string;
+  product_id: number;
+  sku: string;
+  product_name: string;
+  unit: string;
+  warehouse_name: string;
+  movement_type: string;
+  quantity: string | number;
+  balance_after: string | number;
+  reference_type: string | null;
+  reference_id: string | null;
+  note: string | null;
+  created_by_id: number;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface StockMovement {
+  id: number;
+  lotId: number;
+  lotCode: string;
+  productId: number;
+  sku: string;
+  productName: string;
+  unit: string;
+  warehouseName: string;
+  movementType: string;
+  quantity: number;
+  balanceAfter: number;
+  referenceType: string | null;
+  referenceId: string | null;
+  note: string | null;
+  createdById: number;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface InventoryFormOptionsDto {
+  products: { id: number; sku: string; name: string; unit: string; product_type: string }[];
+  warehouses: { id: number; code: string; name: string; kind: string }[];
+  bins: { id: number; warehouse_id: number; code: string }[];
+  batches: { id: number; batch_code: string; formula_name: string; actual_end_date: string | null }[];
+}
+
+export interface InventoryFormOptions {
+  products: { id: number; sku: string; name: string; unit: string; productType: string }[];
+  warehouses: { id: number; code: string; name: string; kind: string }[];
+  bins: { id: number; warehouseId: number; code: string }[];
+  batches: { id: number; batchCode: string; formulaName: string; actualEndDate: string | null }[];
+}
+
+export interface ReceiveLotInput {
+  productId: number;
+  warehouseId: number;
+  binId: number | null;
+  productionBatchId: number | null;
+  lotCode: string | null;
+  quantity: number;
+  receivedDate: string;
+  mfgDate: string | null;
+  expiryDate: string | null;
+  supplierName: string | null;
+  note: string | null;
+}
+
+export interface UpdateLotInput {
+  warehouseId: number;
+  binId: number | null;
+  quantity?: number;
+  mfgDate: string | null;
+  expiryDate: string | null;
+  supplierName: string | null;
+  note: string | null;
+}
