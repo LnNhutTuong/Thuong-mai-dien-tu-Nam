@@ -1,9 +1,10 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AdminShell } from "@/features/admin-shell/components/AdminShell";
 import { NAV_ITEMS } from "@/features/admin-shell/navigation";
+import { MfaSetupModal } from "@/features/auth/components/MfaSetupModal";
 import { SessionProvider } from "@/features/auth/components/SessionProvider";
 import { useSession } from "@/features/auth/hooks/useSession";
 import { Skeleton } from "@/shared/ui/Skeleton";
@@ -21,7 +22,8 @@ function hasRouteAccess(pathname: string, permissions: readonly string[]): boole
 function AdminGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { status, user, logout } = useSession();
+  const { status, user, logout, refreshUser } = useSession();
+  const [mfaOpen, setMfaOpen] = useState(false);
 
   const allowed = user ? hasRouteAccess(pathname, user.permissions) : true;
 
@@ -53,14 +55,25 @@ function AdminGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AdminShell
-      userName={user.fullName}
-      roleName={user.roleName}
-      permissions={user.permissions}
-      onLogout={() => void logout()}
-    >
-      {children}
-    </AdminShell>
+    <>
+      <AdminShell
+        userName={user.fullName}
+        roleName={user.roleName}
+        mfaEnabled={user.mfaEnabled}
+        permissions={user.permissions}
+        onOpenMfa={() => setMfaOpen(true)}
+        onLogout={() => void logout()}
+      >
+        {children}
+      </AdminShell>
+      {mfaOpen && (
+        <MfaSetupModal
+          mfaEnabled={user.mfaEnabled}
+          onUpdated={refreshUser}
+          onClose={() => setMfaOpen(false)}
+        />
+      )}
+    </>
   );
 }
 

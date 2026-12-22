@@ -1,5 +1,6 @@
 from sqlalchemy import update
 
+from app.core.totp import current_totp
 from app.modules.audit.models import AuditLog
 from app.modules.audit.service import verify_chain
 from tests.conftest import ADMIN, KTV, auth_headers, login
@@ -68,3 +69,64 @@ async def test_audit_chain_valid_then_tamper_detected(client, session_factory):
         await s.commit()
     async with session_factory() as s:
         assert await verify_chain(s) is False
+
+
+async def test_totp_2fa_setup_login_and_disable(client):
+    h = await auth_headers(client, ADMIN[0], ADMIN[1])
+    me_before = (await client.get("/api/v1/auth/me", headers=h)).json()
+    assert me_before["mfa_enabled"] is False
+
+    # Setup TOTP -> trả secret & otpauth_uri
+    setup_res = await client.post("/api/v1/auth/mfa/setup", headers=h)
+    assert setup_res.status_code == 200
+    secret = setup_res.json()["secret"]
+    assert setup_res.json()["otpauth_uri"].startswith("otpauth://totp/")
+
+    # Nhập sai OTP khi bật -> 422
+    bad_enable = await client.post("/api/v1/auth/mfa/enable", headers=h, json={"code": "000000"})
+    assert bad_enable.status_code == 422
+
+    # Nhập đúng OTP -> bật thành công
+    ok_enable = await client.post("/api/v1/auth/mfa/enable", headers=h, json={"code": current_totp(secret)})
+    assert ok_enable.status_code == 200
+    assert ok_enable.json()["mfa_enabled"] is True
+
+    # Đăng nhập lại -> yêu cầu OTP 2FA, chưa cấp access_token
+    login_res = await login(client, *ADMIN)
+    assert login_res.status_code == 200
+    login_data = login_res.json()
+    assert login_data["mfa_required"] is True
+    assert login_data["access_token"] is None
+    mfa_token = login_data["mfa_token"]
+
+    # Xác thực OTP sai -> 422
+    bad_verify = await client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={"mfa_token": mfa_token, "code": "000000"},
+    )
+    assert bad_verify.status_code == 422
+
+    # Xác thực OTP đúng -> cấp access_token + refresh cookie
+    ok_verify = await client.post(
+        "/api/v1/auth/mfa/verify-login",
+        json={"mfa_token": mfa_token, "code": current_totp(secret)},
+    )
+    assert ok_verify.status_code == 200
+    new_h = {"Authorization": f"Bearer {ok_verify.json()['access_token']}"}
+    assert (await client.get("/api/v1/auth/me", headers=new_h)).json()["mfa_enabled"] is True
+
+    # Tắt 2FA (sai mật khẩu -> 401; đúng mật khẩu + OTP -> 200)
+    bad_pwd = await client.post(
+        "/api/v1/auth/mfa/disable",
+        headers=new_h,
+        json={"password": "sai", "code": current_totp(secret)},
+    )
+    assert bad_pwd.status_code == 401
+
+    ok_dis = await client.post(
+        "/api/v1/auth/mfa/disable",
+        headers=new_h,
+        json={"password": ADMIN[1], "code": current_totp(secret)},
+    )
+    assert ok_dis.status_code == 200
+    assert ok_dis.json()["mfa_enabled"] is False
