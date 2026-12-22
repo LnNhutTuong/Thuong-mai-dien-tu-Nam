@@ -8,3 +8,66 @@
     font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   }
 }
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1deg);
+  }
+}
+
+@keyframes kenBurns {
+  0% {
+    transform: scale(1.12) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-float-3d {
+  animation: floatSlow 6s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+.animate-ken-burns {
+  animation: kenBurns 7s ease-out forwards;
+}
+
+.animate-hero-in {
+  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card-3d {
+  transform-style: preserve-3d;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease, border-color 320ms ease;
+}
+
+.card-3d:hover {
+  transform: perspective(900px) rotateX(2deg) rotateY(-2deg) translateY(-6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-3d,
+  .animate-ken-burns,
+  .animate-hero-in {
+    animation: none;
+  }
+  .card-3d:hover {
+    transform: none;
+  }
+}
