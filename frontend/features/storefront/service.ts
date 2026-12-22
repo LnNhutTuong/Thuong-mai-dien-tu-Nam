@@ -1,0 +1,117 @@
+import { apiRequest } from "@/shared/http";
+import type {
+  StoreB2bTier,
+  StoreB2bTierDto,
+  StoreCatalogFilter,
+  StoreCategory,
+  StoreCategoryDto,
+  StoreComboItem,
+  StoreComboItemDto,
+  StoreProduct,
+  StoreProductDto,
+  StoreVariant,
+  StoreVariantDto,
+} from "./types";
+
+function toCategory(d: StoreCategoryDto): StoreCategory {
+  return {
+    id: d.id,
+    code: d.code,
+    name: d.name,
+    description: d.description ?? "",
+    productCount: d.product_count,
+  };
+}
+
+function toTier(d: StoreB2bTierDto): StoreB2bTier {
+  return {
+    minQty: d.min_qty,
+    tier1: Number(d.tier_1),
+    tier2: d.tier_2 !== null ? Number(d.tier_2) : null,
+    tier3: d.tier_3 !== null ? Number(d.tier_3) : null,
+  };
+}
+
+function toVariant(d: StoreVariantDto): StoreVariant {
+  return {
+    id: d.id,
+    ecomProductId: d.ecom_product_id,
+    productId: d.product_id,
+    sku: d.sku,
+    gtin: d.gtin ?? "",
+    unit: d.unit,
+    packLabel: d.pack_label,
+    weightGrams: d.weight_grams,
+    retailPrice: Number(d.retail_price),
+    compareAtPrice: d.compare_at_price !== null ? Number(d.compare_at_price) : null,
+    b2bTiers: (d.b2b_tiers ?? []).map(toTier),
+    isActive: d.is_active,
+  };
+}
+
+function toComboItem(d: StoreComboItemDto): StoreComboItem {
+  return {
+    id: d.id,
+    comboProductId: d.combo_product_id,
+    componentVariantId: d.component_variant_id,
+    componentSku: d.component_sku,
+    componentName: d.component_name,
+    packLabel: d.pack_label,
+    quantity: d.quantity,
+  };
+}
+
+function toProduct(d: StoreProductDto): StoreProduct {
+  return {
+    id: d.id,
+    categoryId: d.category_id,
+    categoryCode: d.category_code,
+    categoryName: d.category_name,
+    name: d.name,
+    slug: d.slug,
+    shortDesc: d.short_desc ?? "",
+    description: d.description ?? "",
+    uses: d.uses ?? "",
+    usageGuide: d.usage_guide ?? "",
+    certifications: d.certifications ?? [],
+    images: d.images ?? [],
+    isCombo: d.is_combo,
+    defaultBatchCode: d.default_batch_code ?? "",
+    seoTitle: d.seo_title ?? "",
+    seoDesc: d.seo_desc ?? "",
+    sortOrder: d.sort_order,
+    variants: (d.variants ?? []).map(toVariant),
+    comboItems: (d.combo_items ?? []).map(toComboItem),
+  };
+}
+
+export async function listPublicCategories(): Promise<StoreCategory[]> {
+  const rows = await apiRequest<StoreCategoryDto[]>("GET", "/ecom/categories");
+  return rows.map(toCategory);
+}
+
+export async function listPublicProducts(filter: Partial<StoreCatalogFilter> = {}): Promise<StoreProduct[]> {
+  const params = new URLSearchParams();
+  if (filter.categoryCode?.trim()) params.set("category_code", filter.categoryCode.trim());
+  if (filter.uses?.trim()) params.set("uses", filter.uses.trim());
+  if (filter.certification?.trim()) params.set("certification", filter.certification.trim());
+  if (filter.weightGrams !== undefined && filter.weightGrams !== null) {
+    params.set("weight_grams", String(filter.weightGrams));
+  }
+  if (filter.minPrice !== undefined && filter.minPrice !== null) {
+    params.set("min_price", String(filter.minPrice));
+  }
+  if (filter.maxPrice !== undefined && filter.maxPrice !== null) {
+    params.set("max_price", String(filter.maxPrice));
+  }
+  if (filter.inStockOnly) params.set("in_stock_only", "true");
+  if (filter.search?.trim()) params.set("search", filter.search.trim());
+  const qs = params.toString();
+  const rows = await apiRequest<StoreProductDto[]>("GET", `/ecom/products${qs ? `?${qs}` : ""}`);
+  return rows.map(toProduct);
+}
+
+export async function getPublicProductBySlug(slug: string): Promise<StoreProduct> {
+  const row = await apiRequest<StoreProductDto>("GET", `/ecom/products/${encodeURIComponent(slug)}`);
+  return toProduct(row);
+}

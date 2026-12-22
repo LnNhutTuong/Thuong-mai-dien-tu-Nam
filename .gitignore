@@ -8,6 +8,8 @@ node_modules/
 .pytest_cache/
 
 .agent/
+.agents/
+skills-lock.json
 design-system/
 frontend/tsconfig.tsbuildinfo
 

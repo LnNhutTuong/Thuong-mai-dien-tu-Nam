@@ -1,6 +1,6 @@
 import "./globals.css";
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
 import { Toaster } from "sonner";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -10,14 +10,21 @@ const beVietnamPro = Be_Vietnam_Pro({
   display: "swap",
 });
 
+const playfairDisplay = Playfair_Display({
+  subsets: ["vietnamese", "latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-serif",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Mekong Green AI — Admin",
-  description: "ERP / WMS Nấm Vân Chi Đỏ",
+  title: "Mộc Chi Thảo — Linh chi tự nhiên (mocchithao.com)",
+  description: "mocchithao.com — Thương mại Điện tử Nấm Vân Chi Đỏ & Linh chi tự nhiên",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" className={beVietnamPro.variable}>
+    <html lang="vi" className={`${beVietnamPro.variable} ${playfairDisplay.variable}`}>
       <body className={`${beVietnamPro.className} min-h-screen bg-slate-50 text-sm text-slate-900 antialiased`}>
         {children}
         <Toaster
