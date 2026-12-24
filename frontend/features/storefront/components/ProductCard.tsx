@@ -35,9 +35,9 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <Link
       href={`/shop/products/${product.slug}`}
-      className="card-3d group flex flex-col overflow-hidden rounded-2xl border border-stone-200/80 bg-white hover:border-mushroom/40 hover:shadow-[0_20px_40px_-14px_rgba(92,24,18,0.24)]"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200/80 bg-white transition-all duration-200 hover:-translate-y-1 hover:border-[#9E3F35]/40 hover:shadow-lg"
     >
-      <div className="relative h-72 overflow-hidden bg-cream-deep">
+      <div className="relative h-64 overflow-hidden bg-cream-deep sm:h-72">
         <img
           src={imgSrc}
           alt={product.name}
@@ -49,14 +49,14 @@ export function ProductCard({ product }: ProductCardProps) {
           </span>
         )}
         {product.isCombo && (
-          <span className="absolute right-3 top-3 rounded-full bg-mushroom px-2.5 py-1 text-[11px] font-medium text-amber-50">
+          <span className="absolute right-3 top-3 rounded-full bg-[#9E3F35] px-2.5 py-1 text-[11px] font-medium text-white">
             Combo
           </span>
         )}
 
         {/* Thanh nổi Mua ngay / Thêm vào giỏ — chỉ hiện khi rê chuột vào sản phẩm */}
         <div className="absolute inset-x-3 bottom-3 flex translate-y-3 items-center gap-2 opacity-0 transition-all duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100">
-          <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-mushroom px-3 py-2 text-xs font-semibold text-amber-50 shadow-lg">
+          <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9E3F35] px-3 py-2 text-xs font-semibold text-white shadow-md">
             <Zap className="h-3.5 w-3.5" /> Mua ngay
           </span>
           {firstVariant && (
@@ -79,29 +79,29 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div className="space-y-1">
-          <h3 className="line-clamp-2 font-serif text-lg font-semibold leading-snug text-stone-900 group-hover:text-mushroom">
+      <div className="flex flex-1 flex-col justify-between p-5">
+        <div className="space-y-1.5">
+          <h3 className="line-clamp-2 font-serif text-lg font-semibold leading-snug text-stone-900 [text-wrap:balance] group-hover:text-[#9E3F35]">
             {product.name}
           </h3>
           {product.shortDesc && (
-            <p className="line-clamp-2 text-xs leading-relaxed text-stone-600">{product.shortDesc}</p>
+            <p className="line-clamp-2 text-sm leading-relaxed text-stone-600 [text-wrap:pretty]">{product.shortDesc}</p>
           )}
         </div>
 
-        <div className="mt-4 flex items-baseline justify-between gap-2 border-t border-stone-100 pt-3">
+        <div className="mt-4 flex items-baseline justify-between gap-2 border-t border-stone-100 pt-3.5">
           <div>
             {minPrice !== null ? (
               <div className="flex items-baseline gap-2 tabular-nums">
-                <span className="text-base font-bold text-mushroom">{formatVnd(minPrice)}</span>
+                <span className="text-lg font-bold text-[#9E3F35]">{formatVnd(minPrice)}</span>
                 {firstVariant?.compareAtPrice && (
-                  <span className="text-xs text-stone-400 line-through">
+                  <span className="text-xs text-stone-600 line-through">
                     {formatVnd(firstVariant.compareAtPrice)}
                   </span>
                 )}
               </div>
             ) : (
-              <span className="text-xs text-slate-400">Liên hệ báo giá</span>
+              <span className="text-xs text-stone-600">Liên hệ báo giá</span>
             )}
           </div>
           <span className="text-xs font-medium text-stone-500 tabular-nums">

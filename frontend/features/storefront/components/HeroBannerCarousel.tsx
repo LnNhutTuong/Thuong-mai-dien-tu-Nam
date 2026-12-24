@@ -85,7 +85,7 @@ export function HeroBannerCarousel() {
           <span className="inline-flex items-center rounded-full border border-amber-200/40 bg-black/30 px-4 py-1 text-xs font-medium text-amber-100 backdrop-blur-sm">
             {current.tag}
           </span>
-          <h1 className="font-serif text-4xl font-bold leading-[1.12] tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.5)] sm:text-6xl">
+          <h1 className="font-sans text-3xl font-bold uppercase leading-[1.18] tracking-wide text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.5)] sm:text-5xl">
             {current.title}
           </h1>
           <p className="mx-auto max-w-2xl text-sm leading-relaxed text-amber-50/95 drop-shadow sm:text-lg">

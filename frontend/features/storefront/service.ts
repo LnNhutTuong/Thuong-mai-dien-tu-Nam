@@ -1,5 +1,11 @@
 import { apiRequest } from "@/shared/http";
 import type {
+  BatchIotSummary,
+  BatchIotSummaryDto,
+  LiveTicker,
+  LiveTickerDto,
+  StageSummary,
+  StageSummaryDto,
   StoreB2bTier,
   StoreB2bTierDto,
   StoreCatalogFilter,
@@ -9,6 +15,8 @@ import type {
   StoreComboItemDto,
   StoreProduct,
   StoreProductDto,
+  StoreTraceability,
+  StoreTraceabilityDto,
   StoreVariant,
   StoreVariantDto,
 } from "./types";
@@ -61,6 +69,21 @@ function toComboItem(d: StoreComboItemDto): StoreComboItem {
   };
 }
 
+function toTraceability(d: StoreTraceabilityDto | null | undefined): StoreTraceability | null {
+  if (!d) return null;
+  return {
+    batchCode: d.batch_code,
+    source: d.source,
+    lotCode: d.lot_code,
+    expiryDate: d.expiry_date,
+    availableQuantity:
+      d.available_quantity !== null && d.available_quantity !== undefined
+        ? Number(d.available_quantity)
+        : null,
+    traceUrl: d.trace_url,
+  };
+}
+
 function toProduct(d: StoreProductDto): StoreProduct {
   return {
     id: d.id,
@@ -82,6 +105,25 @@ function toProduct(d: StoreProductDto): StoreProduct {
     sortOrder: d.sort_order,
     variants: (d.variants ?? []).map(toVariant),
     comboItems: (d.combo_items ?? []).map(toComboItem),
+    traceability: toTraceability(d.traceability),
+  };
+}
+
+function toStage(d: StageSummaryDto): StageSummary {
+  return {
+    stage: d.stage,
+    label: d.label,
+    status: d.status,
+    final: d.final,
+    windowStart: d.window_start,
+    windowEnd: d.window_end,
+    targetCelsius: d.target_celsius,
+    minutesAtTarget: d.minutes_at_target,
+    series: d.series ?? [],
+    sha256: d.sha256,
+    verified: d.verified,
+    source: d.source,
+    message: d.message,
   };
 }
 
@@ -114,4 +156,33 @@ export async function listPublicProducts(filter: Partial<StoreCatalogFilter> = {
 export async function getPublicProductBySlug(slug: string): Promise<StoreProduct> {
   const row = await apiRequest<StoreProductDto>("GET", `/ecom/products/${encodeURIComponent(slug)}`);
   return toProduct(row);
+}
+
+export async function getLiveIotTicker(): Promise<LiveTicker> {
+  const d = await apiRequest<LiveTickerDto>("GET", "/iot/live-ticker");
+  return {
+    status: d.status,
+    updatedAt: d.updated_at,
+    message: d.message,
+    temperature: d.temperature,
+    humidity: d.humidity,
+    co2: d.co2,
+    hepaPressure: d.hepa_pressure,
+    aiCleanMold: d.ai_clean_mold,
+  };
+}
+
+export async function getBatchIotSummary(batchCode: string): Promise<BatchIotSummary> {
+  const d = await apiRequest<BatchIotSummaryDto>(
+    "GET",
+    `/iot/batches/${encodeURIComponent(batchCode)}/summary`,
+  );
+  return {
+    batchCode: d.batch_code,
+    generatedAt: d.generated_at,
+    complete: d.complete,
+    sha256: d.sha256,
+    traceUrl: d.trace_url,
+    stages: (d.stages ?? []).map(toStage),
+  };
 }

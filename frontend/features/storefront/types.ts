@@ -60,6 +60,74 @@ export interface StoreProductDto {
   is_published: boolean;
   variants: StoreVariantDto[];
   combo_items: StoreComboItemDto[];
+  traceability?: StoreTraceabilityDto | null;
+}
+
+export interface StoreTraceabilityDto {
+  batch_code: string;
+  source: "fefo" | "default";
+  lot_code: string | null;
+  expiry_date: string | null;
+  available_quantity: string | number | null;
+  trace_url: string;
+}
+
+export interface TickerMetricDto {
+  label: string;
+  unit: string;
+  value: number | null;
+  ts: string | null;
+}
+
+export interface LiveTickerDto {
+  status: "live" | "cached" | "stale" | "unavailable";
+  updated_at: string | null;
+  message: string | null;
+  temperature: TickerMetricDto;
+  humidity: TickerMetricDto;
+  co2: TickerMetricDto;
+  hepa_pressure: TickerMetricDto;
+  ai_clean_mold: TickerMetricDto;
+}
+
+export interface SeriesPointDto {
+  ts: string;
+  value: number;
+}
+
+export interface MetricSeriesDto {
+  key: string;
+  label: string;
+  unit: string;
+  min: number | null;
+  max: number | null;
+  avg: number | null;
+  points: SeriesPointDto[];
+}
+
+export interface StageSummaryDto {
+  stage: string;
+  label: string;
+  status: "completed" | "in_progress" | "not_started" | "unavailable";
+  final: boolean;
+  window_start: string | null;
+  window_end: string | null;
+  target_celsius: number | null;
+  minutes_at_target: number | null;
+  series: MetricSeriesDto[];
+  sha256: string | null;
+  verified: boolean | null;
+  source: "snapshot" | "thingsboard" | null;
+  message: string | null;
+}
+
+export interface BatchIotSummaryDto {
+  batch_code: string;
+  generated_at: string;
+  complete: boolean;
+  sha256: string | null;
+  trace_url: string;
+  stages: StageSummaryDto[];
 }
 
 // --- Type dùng trong UI (camelCase) ---
@@ -123,6 +191,74 @@ export interface StoreProduct {
   sortOrder: number;
   variants: StoreVariant[];
   comboItems: StoreComboItem[];
+  traceability: StoreTraceability | null;
+}
+
+export interface StoreTraceability {
+  batchCode: string;
+  source: "fefo" | "default";
+  lotCode: string | null;
+  expiryDate: string | null;
+  availableQuantity: number | null;
+  traceUrl: string;
+}
+
+export interface TickerMetric {
+  label: string;
+  unit: string;
+  value: number | null;
+  ts: string | null;
+}
+
+export interface LiveTicker {
+  status: "live" | "cached" | "stale" | "unavailable";
+  updatedAt: string | null;
+  message: string | null;
+  temperature: TickerMetric;
+  humidity: TickerMetric;
+  co2: TickerMetric;
+  hepaPressure: TickerMetric;
+  aiCleanMold: TickerMetric;
+}
+
+export interface SeriesPoint {
+  ts: string;
+  value: number;
+}
+
+export interface MetricSeries {
+  key: string;
+  label: string;
+  unit: string;
+  min: number | null;
+  max: number | null;
+  avg: number | null;
+  points: SeriesPoint[];
+}
+
+export interface StageSummary {
+  stage: string;
+  label: string;
+  status: "completed" | "in_progress" | "not_started" | "unavailable";
+  final: boolean;
+  windowStart: string | null;
+  windowEnd: string | null;
+  targetCelsius: number | null;
+  minutesAtTarget: number | null;
+  series: MetricSeries[];
+  sha256: string | null;
+  verified: boolean | null;
+  source: "snapshot" | "thingsboard" | null;
+  message: string | null;
+}
+
+export interface BatchIotSummary {
+  batchCode: string;
+  generatedAt: string;
+  complete: boolean;
+  sha256: string | null;
+  traceUrl: string;
+  stages: StageSummary[];
 }
 
 export interface StoreCatalogFilter {

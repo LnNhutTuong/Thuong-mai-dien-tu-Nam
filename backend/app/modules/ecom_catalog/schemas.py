@@ -1,5 +1,7 @@
 import re
+from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -148,6 +150,17 @@ class EcomProductUpdate(BaseModel):
         return slug
 
 
+class TraceabilityOut(BaseModel):
+    """Lô đang xuất ưu tiên theo FEFO + đường dẫn hồ sơ TXNG (FR-EC-03)."""
+
+    batch_code: str
+    source: Literal["fefo", "default"]  # fefo: tra từ inventory_lots | default: lô mặc định khi hết tồn
+    lot_code: str | None = None
+    expiry_date: date | None = None
+    available_quantity: Decimal | None = None  # tồn khả dụng (đang giữ - đã đặt) của các SKU thuộc sản phẩm
+    trace_url: str
+
+
 class EcomProductOut(BaseModel):
     id: int
     category_id: int
@@ -169,6 +182,7 @@ class EcomProductOut(BaseModel):
     is_published: bool
     variants: list[VariantOut] = Field(default_factory=list)
     combo_items: list[ComboItemOut] = Field(default_factory=list)
+    traceability: TraceabilityOut | None = None  # chỉ điền ở API chi tiết public
 
 
 class EcomProductFilter(BaseModel):

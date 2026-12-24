@@ -5,8 +5,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "-apple-system", "sans-serif"],
-        serif: ["var(--font-serif)", "Georgia", "serif"],
+        sans: ["Tahoma", "Geneva", "sans-serif"],
+        serif: ["Tahoma", "Geneva", "sans-serif"],
       },
       colors: {
         brand: { DEFAULT: "#15803d", dark: "#166534" },

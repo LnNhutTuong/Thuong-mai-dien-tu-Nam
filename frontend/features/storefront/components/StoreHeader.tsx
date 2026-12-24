@@ -114,7 +114,7 @@ export function StoreHeader({
       }`}
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-2 sm:px-6">
-        <Link href="/shop" className="group flex items-center transition-transform duration-200 hover:scale-[1.03]">
+        <Link href="/" className="group flex items-center transition-transform duration-200 hover:scale-[1.03]">
           <BrandLogo className="h-[70px] w-auto sm:h-[76px]" darkText={isOverlay} />
         </Link>
 
@@ -123,11 +123,18 @@ export function StoreHeader({
             isOverlay ? "text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" : "text-amber-50/95"
           }`}
         >
+          <Link href="/" className="transition-colors hover:text-amber-200">
+            Trang chủ
+          </Link>
           <Link href="/shop" className="transition-colors hover:text-amber-200">
             Sản phẩm
           </Link>
-          <span className="cursor-default text-amber-100/70">Trại nấm IoT Live</span>
-          <span className="cursor-default text-amber-100/70">Hợp tác B2B/HTX</span>
+          <Link
+            href="/shop?category=PHOI-GIONG#catalog-section"
+            className="transition-colors hover:text-amber-200"
+          >
+            Hợp tác B2B/HTX
+          </Link>
           <a
             href="https://iot.megatechaiag.com/"
             target="_blank"

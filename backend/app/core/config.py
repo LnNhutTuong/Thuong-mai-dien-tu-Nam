@@ -19,6 +19,27 @@ class Settings(BaseSettings):
     seed_dev_users: bool
     dev_user_password: str
 
+    # --- IoT bridge (T05): ThingsBoard SCADA + Redis cache ---
+    # Mọi biến bên dưới đều có mặc định an toàn: không cấu hình thì iot_bridge tự trả
+    # "unavailable" thay vì làm sập Storefront.
+    thingsboard_url: str = ""  # vd: https://thingsboard.mekonggreenai.vn
+    thingsboard_token: str = ""  # JWT dài hạn của tài khoản đọc telemetry (ưu tiên hơn user/pass)
+    thingsboard_username: str = ""  # hoặc dùng credentials, service tự login và làm mới JWT
+    thingsboard_password: str = ""
+    thingsboard_device_id: str = ""  # UUID thiết bị/Asset tổng hợp telemetry nhà nấm
+    thingsboard_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    redis_url: str = ""  # vd: redis://redis:6379/0 ; để trống -> cache trong bộ nhớ tiến trình
+    iot_cache_ttl_seconds: int = Field(default=45, ge=30, le=60)  # SRS: cache ticker 30–60s
+    trace_base_url: str = "https://trace.mekonggreenai.vn"  # URL TXNG (Dự án 3)
+
+    @field_validator("trace_base_url", mode="before")
+    @classmethod
+    def _default_trace_base_url(cls, v):
+        # .env.example để trống -> dùng URL TXNG mặc định thay vì chuỗi rỗng
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return "https://trace.mekonggreenai.vn"
+        return v
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors(cls, v):

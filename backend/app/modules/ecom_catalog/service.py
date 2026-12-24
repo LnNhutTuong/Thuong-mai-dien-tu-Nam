@@ -1,11 +1,13 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.modules.audit.service import write_audit
+from app.modules.batches.models import ProductionBatch
 from app.modules.ecom_catalog.models import ComboItem, EcomProduct, ProductVariant
 from app.modules.ecom_catalog.schemas import (
     B2bTierOut,
@@ -16,10 +18,13 @@ from app.modules.ecom_catalog.schemas import (
     EcomProductIn,
     EcomProductOut,
     EcomProductUpdate,
+    TraceabilityOut,
     VariantIn,
     VariantOut,
     VariantUpdate,
 )
+from app.modules.inventory.models import InventoryLot
+from app.modules.iot_bridge.service import build_trace_url
 from app.modules.products.models import Product, ProductCategory
 from app.modules.users.models import User
 
@@ -485,4 +490,48 @@ async def get_public_product_by_slug(db: AsyncSession, slug: str) -> EcomProduct
     row = (await db.execute(stmt)).first()
     if not row:
         raise NotFoundError("Không tìm thấy sản phẩm")
-    return (await _hydrate_products(db, [row], active_variants_only=True))[0]
+    item = (await _hydrate_products(db, [row], active_variants_only=True))[0]
+    item.traceability = await _resolve_traceability(db, item)
+    return item
+
+
+# ---------------- T05.5: Gắn lô FEFO + URL TXNG vào Chi tiết SP ----------------
+async def _resolve_traceability(db: AsyncSession, item: EcomProductOut) -> TraceabilityOut | None:
+    """Chọn lô còn tồn khả dụng có HSD gần nhất (FEFO). Không có -> dùng default_batch_code (nếu có)."""
+    product_ids = {v.product_id for v in item.variants}
+    if item.combo_items:  # Combo: tồn nằm ở các SKU thành phần
+        comp_ids = [c.component_variant_id for c in item.combo_items]
+        product_ids |= set(
+            (await db.scalars(select(ProductVariant.product_id).where(ProductVariant.id.in_(comp_ids)))).all()
+        )
+
+    if product_ids:
+        today = datetime.now(UTC).date()
+        available = InventoryLot.quantity_on_hand - InventoryLot.reserved_quantity
+        usable = (
+            InventoryLot.product_id.in_(product_ids),
+            available > 0,
+            or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date >= today),
+        )
+        fefo = (
+            await db.execute(
+                select(InventoryLot, ProductionBatch.batch_code)
+                .join(ProductionBatch, ProductionBatch.id == InventoryLot.production_batch_id)
+                .where(*usable)
+                .order_by(InventoryLot.expiry_date.asc().nulls_last(), InventoryLot.received_date, InventoryLot.id)
+                .limit(1)
+            )
+        ).first()
+        if fefo:
+            lot, batch_code = fefo
+            total = await db.scalar(select(func.coalesce(func.sum(available), 0)).where(*usable))
+            return TraceabilityOut(
+                batch_code=batch_code, source="fefo", lot_code=lot.lot_code, expiry_date=lot.expiry_date,
+                available_quantity=Decimal(str(total)), trace_url=build_trace_url(batch_code),
+            )
+
+    if item.default_batch_code:
+        return TraceabilityOut(
+            batch_code=item.default_batch_code, source="default", trace_url=build_trace_url(item.default_batch_code)
+        )
+    return None
