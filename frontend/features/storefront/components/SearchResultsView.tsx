@@ -35,7 +35,7 @@ export function SearchResultsView({ query }: SearchResultsViewProps) {
     <div className="flex min-h-screen flex-col bg-cream">
       <StoreHeader search={trimmed} />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-10 sm:px-6">
+      <main className="mx-auto w-full max-w-[1560px] flex-1 space-y-8 px-6 py-12 sm:px-10">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/80 pb-5">
           <div className="space-y-1.5">
             <Link
@@ -75,8 +75,8 @@ export function SearchResultsView({ query }: SearchResultsViewProps) {
         {error && <Alert message={error} />}
 
         {loading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((n) => (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
               <div key={n} className="h-80 animate-pulse rounded-2xl border border-stone-200 bg-white" />
             ))}
           </div>
@@ -98,7 +98,7 @@ export function SearchResultsView({ query }: SearchResultsViewProps) {
             </div>
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {products.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

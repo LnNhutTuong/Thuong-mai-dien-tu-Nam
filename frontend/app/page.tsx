@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { StorefrontHomeView } from "@/features/storefront/components/StorefrontHomeView";
 
 export default function Home() {
-  redirect("/login");
+  return <StorefrontHomeView />;
 }

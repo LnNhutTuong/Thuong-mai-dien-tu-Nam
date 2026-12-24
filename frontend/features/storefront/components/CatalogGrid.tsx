@@ -1,12 +1,12 @@
 "use client";
 
-import { RotateCcw, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { ArrowDown, RotateCcw, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
+import { useBannerWheelGlide } from "../hooks/useBannerWheelGlide";
 import { useStorefrontCatalog } from "../hooks/useStorefrontCatalog";
 import type { StoreCatalogFilter } from "../types";
 import { CatalogFilterBar } from "./CatalogFilterBar";
-import { HeroBannerCarousel } from "./HeroBannerCarousel";
 import { ProductCard } from "./ProductCard";
 import { StoreFooter } from "./StoreFooter";
 import { StoreHeader } from "./StoreHeader";
@@ -33,6 +33,14 @@ export function CatalogGrid({ initialCategoryCode = "" }: CatalogGridProps) {
   });
   const [showFilters, setShowFilters] = useState(false);
 
+  useBannerWheelGlide("catalog-section");
+
+  useEffect(() => {
+    if (initialCategoryCode) {
+      document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [initialCategoryCode]);
+
   const { categories, products, loading, error } = useStorefrontCatalog(filter);
 
   const detailedFilterCount = [
@@ -52,13 +60,46 @@ export function CatalogGrid({ initialCategoryCode = "" }: CatalogGridProps) {
         onSearchSubmit={(search) => setFilter((prev) => ({ ...prev, search }))}
       />
 
-      <HeroBannerCarousel />
+      {/* Banner full-screen riêng cho Trang Sản phẩm: ảnh trưng bày bộ sản phẩm cao cấp + hiệu ứng zoom nhẹ tinh tế */}
+      <section className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#2B0907] text-amber-50">
+        <img
+          src="/images/prod-combo.jpg"
+          alt="Bộ sản phẩm dược liệu Nấm Vân Chi Đỏ Mộc Chi Thảo"
+          className="animate-ken-burns absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(43,9,7,0.72)_0%,rgba(43,9,7,0.42)_60%,rgba(20,5,4,0.68)_100%)]" />
+        <div className="relative z-10 mx-auto max-w-4xl px-4 py-24 text-center sm:px-6">
+          <div className="animate-hero-in space-y-5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-[#2A0A07]/80 px-4 py-1.5 text-xs font-semibold text-amber-100 backdrop-blur-sm">
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
+              <span>GACP-WHO · Kiểm nghiệm Viện Pasteur · Tem truy xuất GS1</span>
+            </div>
+            <h1 className="text-3xl font-bold uppercase leading-[1.18] tracking-wide text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.55)] sm:text-5xl">
+              Cửa hàng dược liệu Mộc Chi Thảo
+            </h1>
+            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-amber-100 [text-wrap:pretty] sm:text-base">
+              Khám phá trọn bộ Nấm Vân Chi Đỏ sấy lạnh 25°C, trà túi lọc thảo dược, cao chiết, viên nang Beta-Glucan và combo quà biếu sức khỏe.
+            </p>
+            <div className="pt-3">
+              <button
+                type="button"
+                onClick={() =>
+                  document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="inline-flex items-center gap-2 rounded-full bg-mushroom px-7 py-3.5 text-sm font-bold uppercase tracking-wide text-amber-50 shadow-xl transition-all hover:-translate-y-0.5 hover:bg-mushroom-dark"
+              >
+                Xem tất cả sản phẩm <ArrowDown className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <main id="catalog-section" className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-14 sm:px-6">
+      <main id="catalog-section" className="mx-auto w-full max-w-[1560px] flex-1 space-y-8 px-6 py-14 sm:px-10 sm:py-16">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-stone-200/80 pb-5">
           <div>
-            <h2 className="font-serif text-2xl font-bold text-stone-900 sm:text-3xl">
-              Sản phẩm nổi bật
+            <h2 className="text-2xl font-bold uppercase text-stone-900 sm:text-3xl">
+              Tất cả sản phẩm
             </h2>
             <p className="mt-1 text-sm text-stone-600">
               Chọn danh mục hoặc bấm vào từng sản phẩm để xem quy cách và đặt mua
@@ -145,8 +186,8 @@ export function CatalogGrid({ initialCategoryCode = "" }: CatalogGridProps) {
         {error && <Alert message={error} />}
 
         {loading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((n) => (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
               <div key={n} className="h-80 animate-pulse rounded-2xl border border-stone-200 bg-white" />
             ))}
           </div>
@@ -155,7 +196,7 @@ export function CatalogGrid({ initialCategoryCode = "" }: CatalogGridProps) {
             Không tìm thấy sản phẩm nào khớp với bộ lọc hiện tại.
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {products.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

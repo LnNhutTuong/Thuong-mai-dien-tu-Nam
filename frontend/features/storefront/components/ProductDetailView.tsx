@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, Cpu, Package, ShieldCheck, ShoppingBag, Sparkles, Truck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Package, ShieldCheck, ShoppingBag, Sparkles, Truck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui/Button";
 import { useProductDetail } from "../hooks/useProductDetail";
 import { useStoreCart } from "../hooks/useStoreCart";
 import { resolveProductImage } from "../productImage";
+import { BatchIotCertificateCard } from "./BatchIotCertificateCard";
 import { StoreFooter } from "./StoreFooter";
 import { StoreHeader } from "./StoreHeader";
 
@@ -36,7 +37,7 @@ export function ProductDetailView({ slug }: ProductDetailViewProps) {
     <div className="flex min-h-screen flex-col bg-cream">
       <StoreHeader />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-6 px-6 py-8 sm:px-10">
         <Link href="/shop" className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-700 hover:text-mushroom">
           <ArrowLeft className="h-4 w-4" /> Quay lại Cửa hàng
         </Link>
@@ -50,7 +51,7 @@ export function ProductDetailView({ slug }: ProductDetailViewProps) {
             {/* Cột trái: Ảnh sản phẩm 3D & Chứng nhận lô */}
             <div className="space-y-4 lg:col-span-5">
               <div className="card-3d overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-4">
-                <div className="h-80 overflow-hidden rounded-xl bg-cream-deep">
+                <div className="h-96 overflow-hidden rounded-xl bg-cream-deep sm:h-[430px]">
                   <img
                     src={resolveProductImage(product, activeImage)}
                     alt={product.name}
@@ -76,33 +77,8 @@ export function ProductDetailView({ slug }: ProductDetailViewProps) {
                 )}
               </div>
 
-              {/* Hồ sơ Lô sản xuất */}
-              <div className="space-y-2.5 rounded-2xl border border-stone-200/80 bg-mushroom-soft/60 p-4 text-xs text-stone-800">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 font-serif text-sm font-semibold text-mushroom">
-                    <Cpu className="h-4 w-4" /> Hồ sơ Lô sản xuất
-                  </span>
-                  {product.defaultBatchCode && (
-                    <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-mushroom">
-                      {product.defaultBatchCode}
-                    </span>
-                  )}
-                </div>
-                <ul className="space-y-1.5 text-stone-700">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-mushroom" />
-                    <span>Nuôi trồng nhà nấm IoT chuẩn GACP-WHO</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-mushroom" />
-                    <span>Sấy lạnh 25°C bảo toàn Cinnabarin &amp; Beta-Glucan</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-mushroom" />
-                    <span>Có tem QR chống giả GS1 trên từng hộp</span>
-                  </li>
-                </ul>
-              </div>
+              {/* Hồ sơ Lô sản xuất IoT (T06.4 + T06.5 — bám tiêu chí [P1-02]) */}
+              <BatchIotCertificateCard product={product} />
             </div>
 
             {/* Cột phải: Thông tin, Giá, Chọn quy cách */}
