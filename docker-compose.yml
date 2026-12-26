@@ -28,6 +28,15 @@ services:
              python -m app.seed &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
+  celery:
+    build: ./backend
+    env_file: .env
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    volumes: ["./backend:/app"]
+    command: celery -A app.core.celery_app worker -B --loglevel=info
+
   frontend:
     build: ./frontend
     env_file: .env

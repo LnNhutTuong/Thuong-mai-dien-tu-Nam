@@ -272,7 +272,50 @@ export interface StoreCatalogFilter {
   search: string;
 }
 
+export interface StoreCartItemDto {
+  id: number;
+  variant_id: number;
+  product_id: number;
+  ecom_product_id: number;
+  slug: string;
+  name: string;
+  pack_label: string;
+  sku: string;
+  image: string | null;
+  is_combo: boolean;
+  unit_price: string | number;
+  quantity: number;
+  line_total: string | number;
+}
+
+export interface StoreCartDto {
+  session_id: string | null;
+  customer_id: number | null;
+  total_items: number;
+  subtotal: string | number;
+  items: StoreCartItemDto[];
+}
+
+export interface StoreReservedAllocationDto {
+  id: number;
+  variant_id: number;
+  product_id: number;
+  sku: string;
+  lot_id: number;
+  lot_code: string;
+  quantity: string | number;
+  expires_at: string;
+}
+
+export interface StoreCartReserveDto {
+  reservation_token: string;
+  expires_at: string;
+  ttl_seconds: number;
+  allocations: StoreReservedAllocationDto[];
+}
+
 export interface StoreCartItem {
+  itemId?: number;
   productId: number;
   slug: string;
   name: string;
@@ -282,4 +325,11 @@ export interface StoreCartItem {
   sku: string;
   unitPrice: number;
   quantity: number;
+}
+
+export interface StoreCartReservation {
+  reservationToken: string;
+  expiresAt: string;
+  ttlSeconds: number;
+  lotCodes: string[];
 }

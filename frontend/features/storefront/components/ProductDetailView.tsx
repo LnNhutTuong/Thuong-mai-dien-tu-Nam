@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { useProductDetail } from "../hooks/useProductDetail";
-import { useStoreCart } from "../hooks/useStoreCart";
 import { resolveProductImage } from "../productImage";
 import { BatchIotCertificateCard } from "./BatchIotCertificateCard";
 import { StoreFooter } from "./StoreFooter";
@@ -21,7 +20,6 @@ export interface ProductDetailViewProps {
 export function ProductDetailView({ slug }: ProductDetailViewProps) {
   const { product, selectedVariant, setSelectedVariantId, loading, error } =
     useProductDetail(slug);
-  const { addItem } = useStoreCart();
   const [activeImage, setActiveImage] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -182,8 +180,11 @@ export function ProductDetailView({ slug }: ProductDetailViewProps) {
                   disabled={!selectedVariant}
                   onClick={() => {
                     if (!selectedVariant) return;
-                    addItem(product, selectedVariant, 1);
-                    window.dispatchEvent(new Event("mct-open-cart"));
+                    window.dispatchEvent(
+                      new CustomEvent("mct-cart-add", {
+                        detail: { variantId: selectedVariant.id, quantity: 1, buyNow: true },
+                      }),
+                    );
                   }}
                 >
                   <ShoppingBag className="h-4 w-4" /> MUA NGAY
@@ -194,7 +195,11 @@ export function ProductDetailView({ slug }: ProductDetailViewProps) {
                   disabled={!selectedVariant}
                   onClick={() => {
                     if (!selectedVariant) return;
-                    addItem(product, selectedVariant, 1);
+                    window.dispatchEvent(
+                      new CustomEvent("mct-cart-add", {
+                        detail: { variantId: selectedVariant.id, quantity: 1, openDrawer: false },
+                      }),
+                    );
                     setNotice(`Đã thêm "${product.name} - ${selectedVariant.packLabel}" vào giỏ hàng!`);
                   }}
                 >

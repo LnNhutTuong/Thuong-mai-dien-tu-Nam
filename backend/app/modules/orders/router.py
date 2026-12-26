@@ -1,18 +1,138 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Body, Depends, Header, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.request import client_ip
-from app.modules.auth.deps import require_permission
+from app.modules.auth.deps import get_optional_user, require_permission
+from app.modules.cart.service import CartOwner
 from app.modules.orders import service
-from app.modules.orders.schemas import OrderActionIn, OrderIn, OrderOut, OrderProductOption
+from app.modules.orders.schemas import (
+    EcomOrderCreateIn,
+    OrderActionIn,
+    OrderIn,
+    OrderOut,
+    OrderProductOption,
+)
 from app.modules.users.models import User
 
-router = APIRouter(prefix="/orders", tags=["orders"])
+router = APIRouter()
 M = "ecom"
 
 
-@router.get("/products", response_model=list[OrderProductOption])
+def _resolve_owner(
+    user: User | None,
+    x_cart_session: str | None,
+    session_id: str | None,
+) -> CartOwner:
+    if user is not None:
+        return CartOwner(customer_id=user.id)
+    sid = (x_cart_session or session_id or "").strip()
+    return CartOwner(session_id=sid or None)
+
+
+# ---------------- T08.2: Storefront Đặt hàng từ Giỏ đã giữ chỗ (/api/v1/ecom/orders) ----------------
+@router.post("/ecom/orders", response_model=OrderOut, status_code=201, tags=["ecom-orders"])
+async def create_ecom_order(
+    body: EcomOrderCreateIn,
+    request: Request,
+    x_cart_session: str | None = Header(default=None, alias="X-Cart-Session"),
+    session_id: str | None = Query(default=None),
+    user: User | None = Depends(get_optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    owner = _resolve_owner(user, x_cart_session, session_id)
+    return await service.create_ecom_order(db, owner, body, client_ip(request))
+
+
+@router.get("/ecom/orders/{order_code}", response_model=OrderOut, tags=["ecom-orders"])
+async def get_ecom_order(
+    order_code: str,
+    x_cart_session: str | None = Header(default=None, alias="X-Cart-Session"),
+    session_id: str | None = Query(default=None),
+    user: User | None = Depends(get_optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    owner = _resolve_owner(user, x_cart_session, session_id)
+    return await service.get_ecom_order_by_code(db, order_code, owner)
+
+
+# ---------------- T08.3: Admin Quản trị Đơn hàng TMĐT (/api/v1/admin/orders) ----------------
+@router.get("/admin/orders", response_model=list[OrderOut], tags=["admin-orders"])
+async def list_admin_orders(
+    status: str | None = None,
+    channel: str | None = None,
+    payment_status: str | None = None,
+    payment_method: str | None = None,
+    source: str | None = None,
+    search: str | None = None,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.list_orders(
+        db,
+        status=status,
+        channel=channel,
+        payment_status=payment_status,
+        payment_method=payment_method,
+        source=source,
+        search=search,
+    )
+
+
+@router.get("/admin/orders/{order_id}", response_model=OrderOut, tags=["admin-orders"])
+async def get_admin_order(
+    order_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.get_order(db, order_id)
+
+
+@router.post("/admin/orders/{order_id}/confirm", response_model=OrderOut, tags=["admin-orders"])
+async def confirm_admin_order(
+    order_id: int,
+    request: Request,
+    body: OrderActionIn = Body(default_factory=OrderActionIn),
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.confirm_order(db, actor, order_id, body, client_ip(request))
+
+
+@router.post("/admin/orders/{order_id}/ship", response_model=OrderOut, tags=["admin-orders"])
+async def ship_admin_order(
+    order_id: int,
+    request: Request,
+    body: OrderActionIn = Body(default_factory=OrderActionIn),
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.ship_order(db, actor, order_id, body, client_ip(request))
+
+
+@router.post("/admin/orders/{order_id}/complete", response_model=OrderOut, tags=["admin-orders"])
+async def complete_admin_order(
+    order_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.complete_order(db, actor, order_id, client_ip(request))
+
+
+@router.post("/admin/orders/{order_id}/cancel", response_model=OrderOut, tags=["admin-orders"])
+async def cancel_admin_order(
+    order_id: int,
+    request: Request,
+    body: OrderActionIn = Body(default_factory=OrderActionIn),
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.cancel_order(db, actor, order_id, body, client_ip(request))
+
+
+# ---------------- Dự án 2 ERP (/api/v1/orders — giữ tương thích ngược 100%) ----------------
+@router.get("/orders/products", response_model=list[OrderProductOption], tags=["orders"])
 async def list_order_products(
     _: User = Depends(require_permission(M, "view")),
     db: AsyncSession = Depends(get_db),
@@ -20,7 +140,7 @@ async def list_order_products(
     return await service.list_order_products(db)
 
 
-@router.get("", response_model=list[OrderOut])
+@router.get("/orders", response_model=list[OrderOut], tags=["orders"])
 async def list_orders(
     status: str | None = None,
     _: User = Depends(require_permission(M, "view")),
@@ -29,7 +149,7 @@ async def list_orders(
     return await service.list_orders(db, status=status)
 
 
-@router.get("/{order_id}", response_model=OrderOut)
+@router.get("/orders/{order_id}", response_model=OrderOut, tags=["orders"])
 async def get_order(
     order_id: int,
     _: User = Depends(require_permission(M, "view")),
@@ -38,7 +158,7 @@ async def get_order(
     return await service.get_order(db, order_id)
 
 
-@router.post("", response_model=OrderOut, status_code=201)
+@router.post("/orders", response_model=OrderOut, status_code=201, tags=["orders"])
 async def create_order(
     body: OrderIn,
     request: Request,
@@ -48,7 +168,7 @@ async def create_order(
     return await service.create_order(db, actor, body, client_ip(request))
 
 
-@router.post("/{order_id}/confirm", response_model=OrderOut)
+@router.post("/orders/{order_id}/confirm", response_model=OrderOut, tags=["orders"])
 async def confirm_order(
     order_id: int,
     body: OrderActionIn,
@@ -59,7 +179,7 @@ async def confirm_order(
     return await service.confirm_order(db, actor, order_id, body, client_ip(request))
 
 
-@router.post("/{order_id}/ship", response_model=OrderOut)
+@router.post("/orders/{order_id}/ship", response_model=OrderOut, tags=["orders"])
 async def ship_order(
     order_id: int,
     body: OrderActionIn,
@@ -70,7 +190,7 @@ async def ship_order(
     return await service.ship_order(db, actor, order_id, body, client_ip(request))
 
 
-@router.post("/{order_id}/complete", response_model=OrderOut)
+@router.post("/orders/{order_id}/complete", response_model=OrderOut, tags=["orders"])
 async def complete_order(
     order_id: int,
     request: Request,
@@ -80,7 +200,7 @@ async def complete_order(
     return await service.complete_order(db, actor, order_id, client_ip(request))
 
 
-@router.post("/{order_id}/cancel", response_model=OrderOut)
+@router.post("/orders/{order_id}/cancel", response_model=OrderOut, tags=["orders"])
 async def cancel_order(
     order_id: int,
     body: OrderActionIn,
@@ -91,7 +211,7 @@ async def cancel_order(
     return await service.cancel_order(db, actor, order_id, body, client_ip(request))
 
 
-@router.delete("/{order_id}", status_code=204)
+@router.delete("/orders/{order_id}", status_code=204, tags=["orders"])
 async def delete_order(
     order_id: int,
     request: Request,

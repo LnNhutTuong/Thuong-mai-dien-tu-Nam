@@ -31,6 +31,48 @@ class Settings(BaseSettings):
     redis_url: str = ""  # vd: redis://redis:6379/0 ; để trống -> cache trong bộ nhớ tiến trình
     iot_cache_ttl_seconds: int = Field(default=45, ge=30, le=60)  # SRS: cache ticker 30–60s
     trace_base_url: str = "https://trace.mekonggreenai.vn"  # URL TXNG (Dự án 3)
+    cart_reservation_minutes: int = Field(default=15, ge=1, le=120)  # FR-EC-05: giữ chỗ tồn kho 15 phút
+
+    # --- Thanh toán đa kênh (T08): VietQR / VNPay / MoMo ---
+    vietqr_bank_bin: str = "970436"  # Vietcombank BIN (NAPAS 247)
+    vietqr_bank_code: str = "VCB"
+    vietqr_account_no: str = "0123456789"
+    vietqr_account_name: str = "CONG TY TNHH MOC CHI THAO"
+    vietqr_webhook_secret: str = "dev-vietqr-webhook-secret-2026"
+
+    vnpay_tmn_code: str = "MCTDEMO1"
+    vnpay_hash_secret: str = "dev-vnpay-hmac-sha512-secret-key-2026"
+    vnpay_payment_url: str = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
+    vnpay_return_url: str = "http://localhost:3000/shop/checkout/result"
+
+    momo_partner_code: str = "MCTMOMO"
+    momo_access_key: str = "dev-momo-access-key"
+    momo_secret_key: str = "dev-momo-hmac-sha256-secret-key-2026"
+    momo_endpoint_url: str = "https://test-payment.momo.vn/v2/gateway/api/create"
+    momo_redirect_url: str = "http://localhost:3000/shop/checkout/result"
+    momo_ipn_url: str = "http://localhost:8000/api/v1/ecom/payments/webhooks/momo"
+
+    # --- Vận chuyển 3PL (T09): GHTK / GHN / Viettel Post ---
+    # Để trống token -> chạy chế độ ước tính/sandbox cục bộ an toàn; cấu hình token trong .env -> gọi API thật
+    shipping_origin_province: str = "Cần Thơ"
+    shipping_origin_district: str = "Ninh Kiều"
+    shipping_origin_address: str = "Khu Nông nghiệp Công nghệ cao, Ninh Kiều, Cần Thơ"
+    shipping_origin_phone: str = "0901234567"
+    shipping_origin_name: str = "Mộc Chi Thảo - Mekong Green AI"
+    shipping_timeout_seconds: float = Field(default=8.0, gt=0, le=30)
+
+    ghtk_api_url: str = "https://services.giaohangtietkiem.vn"
+    ghtk_api_token: str = ""
+    ghtk_webhook_secret: str = "dev-ghtk-webhook-secret-2026"
+
+    ghn_api_url: str = "https://online-gateway.ghn.vn/shiip/public-api"
+    ghn_api_token: str = ""
+    ghn_shop_id: str = ""
+    ghn_webhook_secret: str = "dev-ghn-webhook-secret-2026"
+
+    viettelpost_api_url: str = "https://partner.viettelpost.vn"
+    viettelpost_token: str = ""
+    viettelpost_webhook_secret: str = "dev-vtp-webhook-secret-2026"
 
     @field_validator("trace_base_url", mode="before")
     @classmethod

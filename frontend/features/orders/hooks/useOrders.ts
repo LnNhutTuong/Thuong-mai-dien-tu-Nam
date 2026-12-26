@@ -8,13 +8,21 @@ import {
   completeOrder,
   confirmOrder,
   createOrder,
+  createOrderShipment,
   deleteOrder,
   listOrderPriceMap,
   listOrderProducts,
   listOrders,
   shipOrder,
 } from "../service";
-import type { ActionResult, Order, OrderCreateInput, OrderProductOption, OrderProductPrice } from "../types";
+import type {
+  ActionResult,
+  Order,
+  OrderCreateInput,
+  OrderProductOption,
+  OrderProductPrice,
+  ShippingProviderCode,
+} from "../types";
 
 export function useOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -84,6 +92,11 @@ export function useOrders() {
         success: "Đã xác nhận đơn hàng & giữ chỗ kho (FEFO)",
         error: "Xác nhận đơn hàng thất bại",
       }),
+    createShipment: (id: number, provider: ShippingProviderCode) =>
+      run(() => createOrderShipment(id, provider), {
+        success: `Đã tạo vận đơn ${provider.toUpperCase()} 1 chạm & xuất kho`,
+        error: "Tạo vận đơn 3PL thất bại",
+      }),
     ship: (id: number) =>
       run(() => shipOrder(id), {
         success: "Đã xuất kho giao hàng (FEFO)",
@@ -96,7 +109,7 @@ export function useOrders() {
       }),
     cancel: (id: number) =>
       run(() => cancelOrder(id), {
-        success: "Đã hủy đơn hàng & giải phóng giữ chỗ",
+        success: "Đã hủy đơn hàng & hoàn tồn kho",
         error: "Hủy đơn hàng thất bại",
       }),
     remove: (id: number) =>
