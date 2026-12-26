@@ -1,4 +1,5 @@
 import { apiRequest } from "@/shared/http";
+import { resolveProductImage } from "./productImage";
 import type {
   BatchIotSummary,
   BatchIotSummaryDto,
@@ -8,6 +9,10 @@ import type {
   StageSummaryDto,
   StoreB2bTier,
   StoreB2bTierDto,
+  StoreCartDto,
+  StoreCartItem,
+  StoreCartReservation,
+  StoreCartReserveDto,
   StoreCatalogFilter,
   StoreCategory,
   StoreCategoryDto,
@@ -184,5 +189,91 @@ export async function getBatchIotSummary(batchCode: string): Promise<BatchIotSum
     sha256: d.sha256,
     traceUrl: d.trace_url,
     stages: (d.stages ?? []).map(toStage),
+  };
+}
+
+// ---------------- Giỏ hàng & Giữ chỗ 15 phút (T07) ----------------
+function mapCartDto(d: StoreCartDto): { sessionId: string | null; items: StoreCartItem[] } {
+  return {
+    sessionId: d.session_id,
+    items: (d.items ?? []).map((it) => ({
+      itemId: it.id,
+      productId: it.product_id,
+      slug: it.slug,
+      name: it.name,
+      image: resolveProductImage({
+        slug: it.slug,
+        images: it.image ? [it.image] : [],
+      }),
+      variantId: it.variant_id,
+      packLabel: it.pack_label,
+      sku: it.sku,
+      unitPrice: Number(it.unit_price),
+      quantity: it.quantity,
+    })),
+  };
+}
+
+function cartHeaders(sessionId: string): Record<string, string> {
+  return sessionId ? { "X-Cart-Session": sessionId } : {};
+}
+
+export async function fetchServerCart(sessionId: string) {
+  const d = await apiRequest<StoreCartDto>("GET", "/ecom/cart", undefined, cartHeaders(sessionId));
+  return mapCartDto(d);
+}
+
+export async function addServerCartItem(sessionId: string, variantId: number, quantity = 1) {
+  const d = await apiRequest<StoreCartDto>(
+    "POST",
+    "/ecom/cart/items",
+    { variant_id: variantId, quantity },
+    cartHeaders(sessionId),
+  );
+  return mapCartDto(d);
+}
+
+export async function updateServerCartItem(sessionId: string, itemId: number, quantity: number) {
+  const d = await apiRequest<StoreCartDto>(
+    "PATCH",
+    `/ecom/cart/items/${itemId}`,
+    { quantity },
+    cartHeaders(sessionId),
+  );
+  return mapCartDto(d);
+}
+
+export async function deleteServerCartItem(sessionId: string, itemId: number) {
+  const d = await apiRequest<StoreCartDto>(
+    "DELETE",
+    `/ecom/cart/items/${itemId}`,
+    undefined,
+    cartHeaders(sessionId),
+  );
+  return mapCartDto(d);
+}
+
+export async function clearServerCart(sessionId: string) {
+  const d = await apiRequest<StoreCartDto>("DELETE", "/ecom/cart", undefined, cartHeaders(sessionId));
+  return mapCartDto(d);
+}
+
+export async function mergeServerCart(sessionId: string) {
+  const d = await apiRequest<StoreCartDto>("POST", "/ecom/cart/merge", { session_id: sessionId });
+  return mapCartDto(d);
+}
+
+export async function reserveServerCart(sessionId: string): Promise<StoreCartReservation> {
+  const d = await apiRequest<StoreCartReserveDto>(
+    "POST",
+    "/ecom/cart/reserve",
+    undefined,
+    cartHeaders(sessionId),
+  );
+  return {
+    reservationToken: d.reservation_token,
+    expiresAt: d.expires_at,
+    ttlSeconds: d.ttl_seconds,
+    lotCodes: Array.from(new Set((d.allocations ?? []).map((a) => a.lot_code))),
   };
 }

@@ -16,10 +16,13 @@ const FALLBACK_BY_CATEGORY: Record<string, string> = {
   COMBO: "/images/prod-combo.jpg",
 };
 
-export function resolveProductImage(product: StoreProduct, index = 0): string {
+export function resolveProductImage(
+  product: Pick<StoreProduct, "slug" | "images"> & { categoryCode?: string },
+  index = 0,
+): string {
   if (product.images[index]) return product.images[index];
   for (const [hint, path] of IMAGE_BY_SLUG_HINT) {
     if (product.slug.includes(hint)) return path;
   }
-  return FALLBACK_BY_CATEGORY[product.categoryCode] ?? "/images/prod-say-lanh.jpg";
+  return (product.categoryCode ? FALLBACK_BY_CATEGORY[product.categoryCode] : undefined) ?? "/images/prod-say-lanh.jpg";
 }

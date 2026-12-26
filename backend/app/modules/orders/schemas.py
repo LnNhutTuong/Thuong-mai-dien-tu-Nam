@@ -4,6 +4,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+PaymentMethodLiteral = Literal["vietqr", "vnpay", "momo", "cod"]
+OrderChannelLiteral = Literal["b2c", "b2b"]
+
 
 class OrderItemIn(BaseModel):
     product_id: int = Field(gt=0)
@@ -12,7 +15,7 @@ class OrderItemIn(BaseModel):
 
 
 class OrderIn(BaseModel):
-    order_type: Literal["b2c", "b2b"] = "b2c"
+    order_type: OrderChannelLiteral = "b2c"
     customer_name: str = Field(min_length=1, max_length=255)
     customer_phone: str | None = Field(default=None, max_length=30)
     shipping_address: str | None = Field(default=None, max_length=500)
@@ -35,13 +38,56 @@ class OrderIn(BaseModel):
         return self
 
 
+class EcomOrderCreateIn(BaseModel):
+    """Dữ liệu đặt hàng từ Storefront TMĐT (T08.2 — tạo từ giỏ hàng đã giữ chỗ)."""
+
+    channel: OrderChannelLiteral = "b2c"
+    customer_name: str = Field(min_length=1, max_length=255)
+    customer_phone: str = Field(min_length=8, max_length=30)
+    customer_email: str | None = Field(default=None, max_length=255)
+    shipping_address: str = Field(min_length=5, max_length=500)
+    payment_method: PaymentMethodLiteral = "vietqr"
+    shipping_fee: Decimal = Field(default=Decimal("0"), ge=0, max_digits=18, decimal_places=2)
+    discount_amount: Decimal = Field(default=Decimal("0"), ge=0, max_digits=18, decimal_places=2)
+    reservation_token: str | None = Field(default=None, max_length=64)
+    item_ids: list[int] | None = Field(default=None)
+    return_url: str | None = Field(default=None, max_length=500)
+    note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("customer_name", "customer_phone", "shipping_address")
+    @classmethod
+    def not_blank_fields(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Thông tin người nhận không được để trống")
+        return cleaned
+
+
 class OrderActionIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
+
+
+class OrderPaymentSummaryOut(BaseModel):
+    id: int
+    transaction_code: str
+    provider: str
+    status: str
+    amount: Decimal
+    currency: str
+    transfer_content: str | None = None
+    qr_payload: str | None = None
+    qr_image_url: str | None = None
+    payment_url: str | None = None
+    bank_code: str | None = None
+    account_no: str | None = None
+    account_name: str | None = None
+    paid_at: datetime | None = None
 
 
 class OrderLotAllocationOut(BaseModel):
     id: int
     lot_id: int
+    batch_id: int | None = None
     lot_code: str
     quantity: Decimal
     status: str
@@ -50,6 +96,9 @@ class OrderLotAllocationOut(BaseModel):
 class OrderItemOut(BaseModel):
     id: int
     product_id: int
+    variant_id: int | None = None
+    batch_id: int | None = None
+    batch_code: str | None = None
     sku: str
     product_name: str
     unit: str
@@ -65,14 +114,32 @@ class OrderOut(BaseModel):
     order_code: str
     order_type: str
     order_type_label: str
+    channel: str
+    source: str
     status: str
     status_label: str
+    payment_method: str
+    payment_method_label: str
+    payment_status: str
+    payment_status_label: str
+    paid_at: datetime | None = None
+    customer_id: int | None = None
     customer_name: str
     customer_phone: str | None
+    customer_email: str | None = None
     shipping_address: str | None
+    subtotal_amount: Decimal
+    shipping_fee: Decimal
+    discount_amount: Decimal
     total_amount: Decimal
+    reservation_token: str | None = None
+    shipping_provider: str | None = None
+    tracking_no: str | None = None
+    shipping_status: str | None = None
+    shipping_status_label: str | None = None
+    shipping_events: list[dict] = Field(default_factory=list)
     note: str | None
-    created_by_id: int
+    created_by_id: int | None = None
     confirmed_by_id: int | None
     confirmed_at: datetime | None
     shipped_at: datetime | None
@@ -81,6 +148,7 @@ class OrderOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     items: list[OrderItemOut]
+    payment: OrderPaymentSummaryOut | None = None
 
 
 class OrderProductOption(BaseModel):

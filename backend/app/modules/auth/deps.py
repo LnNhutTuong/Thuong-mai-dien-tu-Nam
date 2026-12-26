@@ -30,6 +30,15 @@ async def get_current_user(
     return user
 
 
+async def get_optional_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: AsyncSession = Depends(get_db)
+) -> User | None:
+    """Trả về User nếu có Bearer token hợp lệ, trả None nếu khách vãng lai (không gửi token)."""
+    if not creds:
+        return None
+    return await get_current_user(creds, db)
+
+
 def require_permission(module: str, action: str):
     """Dùng: Depends(require_permission("warehouse", "create"))."""
 

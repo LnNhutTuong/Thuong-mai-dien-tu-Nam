@@ -6,6 +6,7 @@ node_modules/
 .next/
 *.db
 .pytest_cache/
+celerybeat-schedule*
 
 .agent/
 .agents/

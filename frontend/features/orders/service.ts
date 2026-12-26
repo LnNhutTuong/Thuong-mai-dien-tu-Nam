@@ -6,6 +6,8 @@ import type {
   OrderProductOption,
   OrderProductOptionDto,
   OrderProductPrice,
+  ShipmentCreatedDto,
+  ShippingProviderCode,
 } from "./types";
 
 function toOrder(dto: OrderDto): Order {
@@ -14,12 +16,27 @@ function toOrder(dto: OrderDto): Order {
     orderCode: dto.order_code,
     orderType: dto.order_type,
     orderTypeLabel: dto.order_type_label,
+    channel: dto.channel ?? dto.order_type,
+    source: dto.source ?? "erp",
     status: dto.status,
     statusLabel: dto.status_label,
+    paymentMethod: dto.payment_method ?? "cod",
+    paymentMethodLabel: dto.payment_method_label ?? (dto.payment_method ?? "COD"),
+    paymentStatus: dto.payment_status ?? "unpaid",
+    paymentStatusLabel: dto.payment_status_label ?? "Chưa thanh toán",
+    paidAt: dto.paid_at ?? null,
     customerName: dto.customer_name,
     customerPhone: dto.customer_phone,
+    customerEmail: dto.customer_email ?? null,
     shippingAddress: dto.shipping_address,
+    subtotalAmount: Number(dto.subtotal_amount ?? dto.total_amount),
+    shippingFee: Number(dto.shipping_fee ?? 0),
+    discountAmount: Number(dto.discount_amount ?? 0),
     totalAmount: Number(dto.total_amount),
+    shippingProvider: dto.shipping_provider ?? null,
+    trackingNo: dto.tracking_no ?? null,
+    shippingStatus: dto.shipping_status ?? null,
+    shippingStatusLabel: dto.shipping_status_label ?? null,
     note: dto.note,
     createdById: dto.created_by_id,
     confirmedById: dto.confirmed_by_id,
@@ -32,6 +49,9 @@ function toOrder(dto: OrderDto): Order {
     items: dto.items.map((it) => ({
       id: it.id,
       productId: it.product_id,
+      variantId: it.variant_id ?? null,
+      batchId: it.batch_id ?? null,
+      batchCode: it.batch_code ?? null,
       sku: it.sku,
       productName: it.product_name,
       unit: it.unit,
@@ -42,6 +62,7 @@ function toOrder(dto: OrderDto): Order {
       allocations: it.allocations.map((a) => ({
         id: a.id,
         lotId: a.lot_id,
+        batchId: a.batch_id ?? null,
         lotCode: a.lot_code,
         quantity: Number(a.quantity),
         status: a.status,
@@ -69,7 +90,6 @@ interface EcomCatalogProductDto {
   }[];
 }
 
-/** Lấy bảng giá tham chiếu từ API công khai của P1 (không tạo phụ thuộc backend P2 -> P1). */
 export async function listOrderPriceMap(): Promise<Record<number, OrderProductPrice>> {
   try {
     const ecomProducts = await apiRequest<EcomCatalogProductDto[]>("GET", "/ecom/products");
@@ -92,7 +112,7 @@ export async function listOrderPriceMap(): Promise<Record<number, OrderProductPr
 }
 
 export async function listOrders(): Promise<Order[]> {
-  return (await apiRequest<OrderDto[]>("GET", "/orders")).map(toOrder);
+  return (await apiRequest<OrderDto[]>("GET", "/admin/orders")).map(toOrder);
 }
 
 export async function createOrder(input: OrderCreateInput): Promise<Order> {
@@ -113,19 +133,28 @@ export async function createOrder(input: OrderCreateInput): Promise<Order> {
 }
 
 export async function confirmOrder(id: number): Promise<Order> {
-  return toOrder(await apiRequest<OrderDto>("POST", `/orders/${id}/confirm`, {}));
+  return toOrder(await apiRequest<OrderDto>("POST", `/admin/orders/${id}/confirm`, {}));
+}
+
+export async function createOrderShipment(
+  id: number,
+  provider: ShippingProviderCode,
+): Promise<ShipmentCreatedDto> {
+  return apiRequest<ShipmentCreatedDto>("POST", `/admin/orders/${id}/create-shipment`, {
+    provider,
+  });
 }
 
 export async function shipOrder(id: number): Promise<Order> {
-  return toOrder(await apiRequest<OrderDto>("POST", `/orders/${id}/ship`, {}));
+  return toOrder(await apiRequest<OrderDto>("POST", `/admin/orders/${id}/ship`, {}));
 }
 
 export async function completeOrder(id: number): Promise<Order> {
-  return toOrder(await apiRequest<OrderDto>("POST", `/orders/${id}/complete`));
+  return toOrder(await apiRequest<OrderDto>("POST", `/admin/orders/${id}/complete`));
 }
 
 export async function cancelOrder(id: number): Promise<Order> {
-  return toOrder(await apiRequest<OrderDto>("POST", `/orders/${id}/cancel`, {}));
+  return toOrder(await apiRequest<OrderDto>("POST", `/admin/orders/${id}/cancel`, {}));
 }
 
 export async function deleteOrder(id: number): Promise<void> {

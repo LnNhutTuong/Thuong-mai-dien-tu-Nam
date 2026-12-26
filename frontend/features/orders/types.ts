@@ -1,11 +1,13 @@
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 export type OrderType = "b2c" | "b2b";
-export type OrderStatus = "pending" | "confirmed" | "shipping" | "completed" | "cancelled";
+export type OrderStatus = "pending" | "paid" | "confirmed" | "shipping" | "completed" | "cancelled";
+export type ShippingProviderCode = "ghtk" | "ghn" | "viettelpost";
 
 export interface OrderLotAllocationDto {
   id: number;
   lot_id: number;
+  batch_id?: number | null;
   lot_code: string;
   quantity: string | number;
   status: string;
@@ -14,6 +16,9 @@ export interface OrderLotAllocationDto {
 export interface OrderItemDto {
   id: number;
   product_id: number;
+  variant_id?: number | null;
+  batch_id?: number | null;
+  batch_code?: string | null;
   sku: string;
   product_name: string;
   unit: string;
@@ -29,14 +34,29 @@ export interface OrderDto {
   order_code: string;
   order_type: OrderType;
   order_type_label: string;
+  channel?: OrderType;
+  source?: string;
   status: OrderStatus;
   status_label: string;
+  payment_method?: string;
+  payment_method_label?: string;
+  payment_status?: string;
+  payment_status_label?: string;
+  paid_at?: string | null;
   customer_name: string;
   customer_phone: string | null;
+  customer_email?: string | null;
   shipping_address: string | null;
+  subtotal_amount?: string | number;
+  shipping_fee?: string | number;
+  discount_amount?: string | number;
   total_amount: string | number;
+  shipping_provider?: string | null;
+  tracking_no?: string | null;
+  shipping_status?: string | null;
+  shipping_status_label?: string | null;
   note: string | null;
-  created_by_id: number;
+  created_by_id: number | null;
   confirmed_by_id: number | null;
   confirmed_at: string | null;
   shipped_at: string | null;
@@ -50,6 +70,7 @@ export interface OrderDto {
 export interface OrderLotAllocation {
   id: number;
   lotId: number;
+  batchId: number | null;
   lotCode: string;
   quantity: number;
   status: string;
@@ -58,6 +79,9 @@ export interface OrderLotAllocation {
 export interface OrderItem {
   id: number;
   productId: number;
+  variantId: number | null;
+  batchId: number | null;
+  batchCode: string | null;
   sku: string;
   productName: string;
   unit: string;
@@ -73,14 +97,29 @@ export interface Order {
   orderCode: string;
   orderType: OrderType;
   orderTypeLabel: string;
+  channel: OrderType;
+  source: string;
   status: OrderStatus;
   statusLabel: string;
+  paymentMethod: string;
+  paymentMethodLabel: string;
+  paymentStatus: string;
+  paymentStatusLabel: string;
+  paidAt: string | null;
   customerName: string;
   customerPhone: string | null;
+  customerEmail: string | null;
   shippingAddress: string | null;
+  subtotalAmount: number;
+  shippingFee: number;
+  discountAmount: number;
   totalAmount: number;
+  shippingProvider: string | null;
+  trackingNo: string | null;
+  shippingStatus: string | null;
+  shippingStatusLabel: string | null;
   note: string | null;
-  createdById: number;
+  createdById: number | null;
   confirmedById: number | null;
   confirmedAt: string | null;
   shippedAt: string | null;
@@ -89,6 +128,18 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
   items: OrderItem[];
+}
+
+export interface ShipmentCreatedDto {
+  order_id: number;
+  order_code: string;
+  order_status: string;
+  provider: string;
+  provider_name: string;
+  tracking_no: string;
+  shipping_status: string;
+  shipping_status_label: string;
+  fee: string | number;
 }
 
 export interface OrderProductOptionDto {

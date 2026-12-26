@@ -1,7 +1,7 @@
 // HTTP client dùng chung: gắn token, tự refresh khi 401, ném ApiError. Không chứa nghiệp vụ.
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -37,8 +37,13 @@ function formatDetail(detail: unknown): string {
   return "Có lỗi xảy ra";
 }
 
-async function send(method: HttpMethod, path: string, body?: unknown): Promise<Response> {
-  const headers = new Headers();
+async function send(
+  method: HttpMethod,
+  path: string,
+  body?: unknown,
+  extraHeaders?: Record<string, string>,
+): Promise<Response> {
+  const headers = new Headers(extraHeaders);
   if (body !== undefined) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   try {
@@ -73,10 +78,15 @@ export async function refreshAccessToken(): Promise<boolean> {
 
 const NO_REFRESH_PATHS = new Set(["/auth/login", "/auth/refresh", "/auth/logout"]);
 
-export async function apiRequest<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
-  let res = await send(method, path, body);
+export async function apiRequest<T>(
+  method: HttpMethod,
+  path: string,
+  body?: unknown,
+  extraHeaders?: Record<string, string>,
+): Promise<T> {
+  let res = await send(method, path, body, extraHeaders);
   if (res.status === 401 && !NO_REFRESH_PATHS.has(path) && (await refreshAccessToken())) {
-    res = await send(method, path, body);
+    res = await send(method, path, body, extraHeaders);
   }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { detail?: unknown } | null;
