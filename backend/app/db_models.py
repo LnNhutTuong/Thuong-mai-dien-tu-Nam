@@ -14,6 +14,7 @@ from app.modules.batches.models import (
 )
 from app.modules.cart.models import CartItem, InventoryReservation
 from app.modules.ecom_catalog.models import ComboItem, EcomProduct, ProductVariant
+from app.modules.hr.models import Employee, EmployeeCertificate
 from app.modules.inventory.models import InventoryLot, LotCarton, StockMovement
 from app.modules.iot_bridge.models import IotBatchSnapshot
 from app.modules.orders.models import Order, OrderItem, OrderLotAllocation
@@ -46,6 +47,7 @@ __all__ = [
     "ProductVariant",
     "ComboItem",
     "InventoryLot", "LotCarton",
+    "Employee", "EmployeeCertificate",
     "StockMovement",
     "IotBatchSnapshot",
     "Order",
