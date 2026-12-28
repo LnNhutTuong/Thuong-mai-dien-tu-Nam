@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.request import client_ip
-from app.modules.auth.deps import require_permission
+from app.modules.auth.deps import has_permission, require_permission
 from app.modules.inventory import service
 from app.modules.inventory.schemas import (
     FefoOperationOut,
@@ -36,15 +36,21 @@ async def list_lots(
     product_id: int | None = None,
     q: str | None = None,
     include_empty: bool = False,
-    _: User = Depends(require_permission(M, "view")),
+    user: User = Depends(require_permission(M, "view")),
     db: AsyncSession = Depends(get_db),
 ):
+    # giá nhập chỉ cho người lập phiếu nhập, quản lý trại và kế toán.
+    # Sales có finance:view cho đơn hàng nên phải loại riêng (ma trận phân quyền trong đặc tả).
+    show_cost = await has_permission(db, user, M, "create") or (
+        user.role.code != "sales_cs" and await has_permission(db, user, "finance", "view")
+    )
     return await service.list_lots(
         db,
         warehouse_id=warehouse_id,
         product_id=product_id,
         q=q,
         include_empty=include_empty,
+        show_cost=show_cost,
     )
 
 

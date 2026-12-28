@@ -36,6 +36,9 @@ class InventoryLot(Base, TimestampMixin):
     expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     supplier_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # FR-ERP-08: chứng từ và đơn giá (VND / đơn vị tính) của phiếu nhập mua từ NCC
+    document_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
     created_by_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), index=True
     )

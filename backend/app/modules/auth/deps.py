@@ -49,20 +49,23 @@ async def get_optional_user(
     return None if mfa_setup_required(user) else user
 
 
+async def has_permission(db: AsyncSession, user: User, module: str, action: str) -> bool:
+    if user.role.code == "super_admin":
+        return True
+    return await db.scalar(
+        select(RolePermission.id).where(
+            RolePermission.role_id == user.role_id,
+            RolePermission.module == module,
+            RolePermission.action == action,
+        )
+    ) is not None
+
+
 def require_permission(module: str, action: str):
     """Dùng: Depends(require_permission("warehouse", "create"))."""
 
     async def checker(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> User:
-        if user.role.code == "super_admin":
-            return user
-        ok = await db.scalar(
-            select(RolePermission.id).where(
-                RolePermission.role_id == user.role_id,
-                RolePermission.module == module,
-                RolePermission.action == action,
-            )
-        )
-        if not ok:
+        if not await has_permission(db, user, module, action):
             raise ForbiddenError("Bạn không có quyền thực hiện thao tác này")
         return user
 

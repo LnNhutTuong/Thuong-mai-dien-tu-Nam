@@ -285,10 +285,24 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                           {lot.supplierName && (
                             <div className="text-xs text-slate-400">NCC: {lot.supplierName}</div>
                           )}
+                          {lot.documentNo && (
+                            <div className="text-xs text-slate-400">Chứng từ: {lot.documentNo}</div>
+                          )}
+                          {lot.unitCost !== null && (
+                            <div className="text-xs text-slate-500">
+                              Giá nhập: {lot.unitCost.toLocaleString("vi-VN")} đ/{lot.unit}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="font-medium text-slate-900">{lot.productName}</div>
                           <div className="font-mono text-xs text-slate-500">{lot.sku}</div>
+                          {lot.averageCost !== null && (
+                            <div className="text-xs text-slate-500">
+                              Giá vốn BQ: {lot.averageCost.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}{" "}
+                              đ/{lot.unit}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 text-slate-700">
                           {lot.warehouseName}

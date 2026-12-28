@@ -1,4 +1,6 @@
-from sqlalchemy import Boolean, ForeignKey, String
+from decimal import Decimal
+
+from sqlalchemy import Boolean, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import Base, TimestampMixin
@@ -31,3 +33,5 @@ class Product(Base, TimestampMixin):
     spec: Mapped[str | None] = mapped_column(String(100), nullable=True)  # quy cách: 100g, 20 hộp/thùng...
     product_type: Mapped[str] = mapped_column(String(30), default="other", server_default="other")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # giá vốn bình quân gia quyền (VND / đơn vị tính), do module tồn kho tính từ các phiếu nhập
+    average_cost: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)

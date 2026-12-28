@@ -39,6 +39,9 @@ function toLot(dto: InventoryLotDto): InventoryLot {
     expiryDate: dto.expiry_date,
     supplierName: dto.supplier_name,
     note: dto.note,
+    documentNo: dto.document_no,
+    unitCost: dto.unit_cost === null ? null : Number(dto.unit_cost),
+    averageCost: dto.average_cost === null ? null : Number(dto.average_cost),
     createdById: dto.created_by_id,
     createdAt: dto.created_at,
   };
@@ -109,6 +112,8 @@ export async function receiveInventoryLot(input: ReceiveLotInput): Promise<Inven
       expiry_date: input.expiryDate || null,
       supplier_name: input.supplierName,
       note: input.note,
+      document_no: input.documentNo,
+      unit_cost: input.unitCost,
     }),
   );
 }
@@ -123,6 +128,8 @@ export async function updateInventoryLot(id: number, input: UpdateLotInput): Pro
       expiry_date: input.expiryDate || null,
       supplier_name: input.supplierName,
       note: input.note,
+      document_no: input.documentNo,
+      unit_cost: input.unitCost,
     }),
   );
 }

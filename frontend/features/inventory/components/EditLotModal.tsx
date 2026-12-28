@@ -15,7 +15,9 @@ export interface EditLotModalProps {
   onClose: () => void;
 }
 
-type FieldErrors = Partial<Record<"warehouseId" | "quantity" | "mfgDate" | "expiryDate", string>>;
+type FieldErrors = Partial<
+  Record<"warehouseId" | "quantity" | "mfgDate" | "expiryDate" | "unitCost", string>
+>;
 
 const EXPIRY_REQUIRED_TYPES = new Set(["substrate_material", "finished_good"]);
 
@@ -38,6 +40,8 @@ export function EditLotModal({ lot, options, onSubmit, onClose }: EditLotModalPr
   const [expiryDate, setExpiryDate] = useState(lot.expiryDate ?? "");
   const [supplierName, setSupplierName] = useState(lot.supplierName ?? "");
   const [note, setNote] = useState(lot.note ?? "");
+  const [documentNo, setDocumentNo] = useState(lot.documentNo ?? "");
+  const [unitCost, setUnitCost] = useState(lot.unitCost === null ? "" : String(lot.unitCost));
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
@@ -82,6 +86,10 @@ export function EditLotModal({ lot, options, onSubmit, onClose }: EditLotModalPr
       }
     }
 
+    if (!lot.productionBatchId && unitCost.trim() && !(Number(unitCost) > 0)) {
+      nextErrors.unitCost = "Đơn giá nhập phải lớn hơn 0";
+    }
+
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       notify.error("Thông tin cập nhật chưa hợp lệ", Object.values(nextErrors)[0]);
@@ -98,6 +106,8 @@ export function EditLotModal({ lot, options, onSubmit, onClose }: EditLotModalPr
       expiryDate: expiryDate || null,
       supplierName: supplierName.trim() || null,
       note: note.trim() || null,
+      documentNo: documentNo.trim() || null,
+      unitCost: lot.productionBatchId ? undefined : unitCost.trim() ? Number(unitCost) : null,
     });
     setSaving(false);
     if (result.ok) onClose();
@@ -181,11 +191,34 @@ export function EditLotModal({ lot, options, onSubmit, onClose }: EditLotModalPr
         </div>
 
         {!lot.productionBatchId && (
-          <TextField
-            label="Nhà cung cấp"
-            value={supplierName}
-            onChange={(e) => setSupplierName(e.target.value)}
-          />
+          <>
+            <TextField
+              label="Nhà cung cấp"
+              value={supplierName}
+              onChange={(e) => setSupplierName(e.target.value)}
+            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <TextField
+                label="Số chứng từ"
+                maxLength={100}
+                value={documentNo}
+                onChange={(e) => setDocumentNo(e.target.value)}
+              />
+              <TextField
+                label={`Đơn giá nhập (đ / ${lot.unit})`}
+                type="number"
+                min="0"
+                step="0.01"
+                value={unitCost}
+                error={fieldErrors.unitCost}
+                hint="Sửa đơn giá thì giá vốn bình quân được tính lại"
+                onChange={(e) => {
+                  setUnitCost(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, unitCost: undefined }));
+                }}
+              />
+            </div>
+          </>
         )}
 
         <TextField
