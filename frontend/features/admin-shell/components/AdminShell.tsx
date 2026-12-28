@@ -70,6 +70,12 @@ function getBreadcrumbs(pathname: string): Crumb[] {
       { label: "Sản xuất lô & Công thức phôi" },
     ];
   }
+  if (pathname.startsWith("/admin/hr")) {
+    return [{ label: "Nhân sự", href: "/admin/hr" }, { label: "Hồ sơ & chứng chỉ" }];
+  }
+  if (pathname.startsWith("/admin/shifts")) {
+    return [{ label: "Nhân sự", href: "/admin/hr" }, { label: "Ca trực & chấm công" }];
+  }
   if (pathname.startsWith("/admin/dashboard")) {
     return [{ label: "Tổng quan" }];
   }

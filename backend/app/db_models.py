@@ -1,5 +1,6 @@
 """Import mọi model để Alembic và create_all nhìn thấy. Thêm module mới thì thêm 1 dòng ở đây."""
 from app.core.base import Base
+from app.modules.attendance.models import AttendanceRecord, AttendanceSetting, ShiftAssignment
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthThrottle, RevokedToken
 from app.modules.batches.models import (
@@ -48,6 +49,7 @@ __all__ = [
     "ComboItem",
     "InventoryLot", "LotCarton",
     "Employee", "EmployeeCertificate",
+    "AttendanceRecord", "AttendanceSetting", "ShiftAssignment",
     "StockMovement",
     "IotBatchSnapshot",
     "Order",

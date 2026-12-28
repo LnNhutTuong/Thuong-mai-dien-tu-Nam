@@ -4,7 +4,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Skeleton } from "@/shared/ui/Skeleton";
 import { usePickList } from "../hooks/usePickList";
 import type { PickList } from "../types";
-import { PrintModal } from "./PrintModal";
+import { PrintModal } from "@/shared/ui/PrintModal";
 
 const cell = "border border-slate-300 px-2 py-1.5 align-top";
 

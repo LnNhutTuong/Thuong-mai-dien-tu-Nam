@@ -3,8 +3,8 @@
 import { Printer } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@/shared/ui/Button";
-import { Modal } from "@/shared/ui/Modal";
+import { Button } from "./Button";
+import { Modal } from "./Modal";
 
 // Khi in chỉ còn lại phần #print-area, ẩn toàn bộ trang admin và hộp thoại
 const PRINT_CSS = `
