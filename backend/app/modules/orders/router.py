@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Body, Depends, Header, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.request import client_ip
 from app.modules.auth.deps import get_optional_user, require_permission
@@ -10,8 +11,13 @@ from app.modules.orders.schemas import (
     EcomOrderCreateIn,
     OrderActionIn,
     OrderIn,
+    OrderMergeIn,
     OrderOut,
     OrderProductOption,
+    OrderRecipientIn,
+    OrderReturnIn,
+    PickListOut,
+    SenderOut,
 )
 from app.modules.users.models import User
 
@@ -142,6 +148,67 @@ async def list_order_products(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.list_order_products(db)
+
+
+# Khai báo trước /orders/{order_id} để "sender", "pick-list" không bị hiểu là mã đơn
+@router.get("/orders/sender", response_model=SenderOut, tags=["orders"])
+async def get_sender(_: User = Depends(require_permission(M, "view"))):
+    return SenderOut(
+        name=settings.shipping_origin_name,
+        phone=settings.shipping_origin_phone,
+        address=settings.shipping_origin_address,
+    )
+
+
+@router.get("/orders/pick-list", response_model=PickListOut, tags=["orders"])
+async def get_pick_list(
+    ids: list[int] = Query(),
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.pick_list(db, ids)
+
+
+@router.post("/orders/merge", response_model=OrderOut, tags=["orders"])
+async def merge_orders(
+    body: OrderMergeIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.merge_orders(db, actor, body, client_ip(request))
+
+
+@router.patch("/orders/{order_id}/recipient", response_model=OrderOut, tags=["orders"])
+async def update_recipient(
+    order_id: int,
+    body: OrderRecipientIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.update_recipient(db, actor, order_id, body, client_ip(request))
+
+
+@router.post("/orders/{order_id}/return", response_model=OrderOut, tags=["orders"])
+async def return_order(
+    order_id: int,
+    body: OrderReturnIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.return_order(db, actor, order_id, body, client_ip(request))
+
+
+@router.post("/orders/{order_id}/refund", response_model=OrderOut, tags=["orders"])
+async def refund_returned_order(
+    order_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.refund_returned_order(db, actor, order_id, client_ip(request))
 
 
 @router.get("/orders", response_model=list[OrderOut], tags=["orders"])

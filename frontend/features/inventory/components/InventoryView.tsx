@@ -204,11 +204,11 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
         <div className="flex flex-wrap items-center gap-2">
           {canUpdate && (
             <>
-              <Button variant="secondary" onClick={() => setFefoMode("reserve")}>
+              <Button variant="tonal" onClick={() => setFefoMode("reserve")}>
                 <Bookmark className="h-4 w-4" />
                 Giữ chỗ FEFO
               </Button>
-              <Button variant="secondary" onClick={() => setFefoMode("issue")}>
+              <Button variant="tonal" onClick={() => setFefoMode("issue")}>
                 <ArrowUpFromLine className="h-4 w-4" />
                 Xuất kho FEFO
               </Button>
@@ -348,7 +348,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                                 <button
                                   type="button"
                                   aria-label="Tùy chọn"
-                                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                                  className="rounded-lg border border-slate-400 bg-slate-100 p-1.5 text-slate-800 shadow-sm hover:bg-slate-200"
                                 >
                                   <MoreHorizontal className="h-4 w-4" />
                                 </button>
@@ -504,7 +504,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                   <Button
                     type="button"
                     size="sm"
-                    variant="secondary"
+                    variant="neutral"
                     disabled={currentMovementsPage <= 1}
                     onClick={() => setMovementsPage((p) => Math.max(1, p - 1))}
                   >
@@ -516,7 +516,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                   <Button
                     type="button"
                     size="sm"
-                    variant="secondary"
+                    variant="neutral"
                     disabled={currentMovementsPage >= movementsTotalPages}
                     onClick={() => setMovementsPage((p) => Math.min(movementsTotalPages, p + 1))}
                   >
@@ -575,6 +575,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title="Xóa lô kho nhập nhầm?"
         description={

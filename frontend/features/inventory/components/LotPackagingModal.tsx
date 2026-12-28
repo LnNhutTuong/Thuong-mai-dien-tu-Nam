@@ -70,7 +70,7 @@ export function LotPackagingModal({ lot, canUpdate, onChanged, onClose }: LotPac
           <p className="text-sm text-amber-700">Cộng số bao bì trên trở lại đúng các lô đã trừ?</p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Đóng
           </Button>
           {canUpdate && data?.hasBom && !data.issued && (

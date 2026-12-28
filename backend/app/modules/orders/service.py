@@ -33,14 +33,22 @@ from app.modules.orders.schemas import (
     OrderIn,
     OrderItemOut,
     OrderLotAllocationOut,
+    OrderMergeIn,
     OrderOut,
     OrderPaymentSummaryOut,
     OrderProductOption,
+    OrderRecipientIn,
+    OrderReturnIn,
+    PickListLineOut,
+    PickListOrderOut,
+    PickListOut,
+    PickListShareOut,
 )
 from app.modules.payments.models import PaymentTransaction
 from app.modules.payments.providers import build_provider_initiation
 from app.modules.products.models import Product
 from app.modules.users.models import User
+from app.modules.warehouses.models import Bin, Warehouse
 
 
 def _order_snapshot(order: Order, items: list[OrderItem]) -> dict:
@@ -72,6 +80,16 @@ def _owner_cart_filter(model, owner: CartOwner):
     if owner.customer_id is not None:
         return model.customer_id == owner.customer_id
     return (model.session_id == owner.session_id) & (model.customer_id.is_(None))
+
+
+def _is_returned(order: Order) -> bool:
+    # Chỉ hoàn hàng mới hủy được đơn đã xuất kho, nên không cần thêm trạng thái riêng
+    return order.status == "cancelled" and order.shipped_at is not None
+
+
+def _add_note(current: str | None, extra: str) -> str:
+    """Nối ghi chú, phần mới đứng trước để không bị cắt mất khi vượt 1000 ký tự."""
+    return (f"{extra} | {current}" if current else extra)[:1000]
 
 
 async def _get_order(db: AsyncSession, order_id: int, *, lock: bool = False) -> Order:
@@ -182,7 +200,11 @@ def _order_out(
         channel=order.channel,
         source=order.source,
         status=order.status,
-        status_label=ORDER_STATUS_LABELS.get(order.status, order.status),
+        status_label=(
+            "Đã hoàn hàng" if _is_returned(order)
+            else ORDER_STATUS_LABELS.get(order.status, order.status)
+        ),
+        is_returned=_is_returned(order),
         payment_method=order.payment_method,
         payment_method_label=PAYMENT_METHOD_LABELS.get(order.payment_method, order.payment_method),
         payment_status=order.payment_status,
@@ -1181,3 +1203,314 @@ async def delete_order(db: AsyncSession, actor: User, order_id: int, ip: str | N
         ip=ip,
     )
     await db.commit()
+
+
+# ---------------- FR-ERP-01: gộp đơn, phiếu nhặt hàng, hoàn hàng ----------------
+def _recipient(order: Order) -> tuple[str, str, str]:
+    return tuple(
+        " ".join((value or "").split()).casefold()
+        for value in (order.customer_name, order.customer_phone, order.shipping_address)
+    )
+
+
+async def merge_orders(
+    db: AsyncSession, actor: User, body: OrderMergeIn, ip: str | None
+) -> OrderOut:
+    """Gộp đơn ERP cùng người nhận vào đơn cũ nhất; hàng đã giữ chỗ chuyển theo, tồn kho không đổi."""
+    ids = sorted(body.order_ids)
+    orders = [await _get_order(db, order_id, lock=True) for order_id in ids]  # khóa theo id tăng dần
+    target, others = orders[0], orders[1:]
+
+    for o in orders:
+        if o.source != "erp":
+            raise UnprocessableError(f"{o.order_code} là đơn từ web bán hàng nên không gộp được")
+        if o.status not in ("pending", "confirmed"):
+            raise UnprocessableError(f"{o.order_code} không còn ở trạng thái Mới tạo hoặc Đã xác nhận")
+        if o.payment_status != "unpaid":
+            raise UnprocessableError(f"{o.order_code} đã thu tiền nên không gộp được")
+        if o.tracking_no:
+            raise UnprocessableError(f"{o.order_code} đã có vận đơn nên không gộp được")
+        if (
+            _recipient(o) != _recipient(target)
+            or o.order_type != target.order_type
+            or o.payment_method != target.payment_method
+        ):
+            raise UnprocessableError(
+                "Chỉ gộp được các đơn cùng kênh, cùng tên khách, số điện thoại và địa chỉ giao"
+            )
+    if await db.scalar(select(PaymentTransaction.id).where(PaymentTransaction.order_id.in_(ids)).limit(1)):
+        raise UnprocessableError("Đơn đã có giao dịch thanh toán nên không gộp được")
+
+    items = list(
+        (
+            await db.scalars(
+                select(OrderItem)
+                .where(OrderItem.order_id.in_(ids))
+                .order_by(OrderItem.order_id, OrderItem.position)
+            )
+        ).all()
+    )
+    allocs = list(
+        (await db.scalars(select(OrderLotAllocation).where(OrderLotAllocation.order_id.in_(ids)))).all()
+    )
+    held: dict[int, Decimal] = {}
+    for a in allocs:
+        if a.status == "reserved":
+            held[a.order_item_id] = held.get(a.order_item_id, Decimal("0")) + a.quantity
+    codes = {o.id: o.order_code for o in orders}
+    for item in items:
+        if held.get(item.id, Decimal("0")) != item.quantity:
+            raise UnprocessableError(
+                f"Đơn {codes[item.order_id]} chưa giữ đủ hàng; hãy xác nhận đơn đó trước rồi gộp"
+            )
+
+    before = {
+        "orders": [_order_snapshot(o, [i for i in items if i.order_id == o.id]) for o in orders]
+    }
+    position = max((i.position for i in items if i.order_id == target.id), default=-1)
+    for item in items:
+        if item.order_id != target.id:
+            position += 1
+            item.order_id = target.id
+            item.position = position
+    for a in allocs:
+        a.order_id = target.id
+
+    for field in ("subtotal_amount", "shipping_fee", "discount_amount", "total_amount"):
+        setattr(target, field, sum((getattr(o, field) for o in orders), Decimal("0.00")))
+    if any(o.status == "pending" for o in orders):
+        target.status = "pending"
+        target.confirmed_by_id = None
+        target.confirmed_at = None
+    for o in others:
+        if o.note:
+            target.note = _add_note(o.note, target.note) if target.note else o.note[:1000]
+    merged_codes = ", ".join(o.order_code for o in others)
+    target.note = _add_note(target.note, f"Gộp từ {merged_codes}")
+
+    now = datetime.now(UTC)
+    for o in others:
+        o.status = "cancelled"
+        o.cancelled_at = now
+        o.subtotal_amount = o.shipping_fee = o.discount_amount = o.total_amount = Decimal("0.00")
+        o.note = _add_note(o.note, f"Đã gộp vào {target.order_code}")
+    await db.flush()
+
+    target_items = sorted(items, key=lambda i: i.position)
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="merge_orders",
+        entity="order",
+        entity_id=str(target.id),
+        before=before,
+        after={**_order_snapshot(target, target_items), "merged": [o.order_code for o in others]},
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(target)
+    return await _build_order_out(db, target)
+
+
+async def pick_list(db: AsyncSession, order_ids: list[int]) -> PickListOut:
+    """Phiếu nhặt hàng theo mã lô cho một hay nhiều đơn: cộng dồn theo lô, xếp theo kho và kệ."""
+    ids = sorted(set(order_ids))
+    if not ids or len(ids) > 100:
+        raise UnprocessableError("Chọn từ 1 đến 100 đơn để lập phiếu nhặt hàng")
+    orders = list((await db.scalars(select(Order).where(Order.id.in_(ids)).order_by(Order.id))).all())
+    if len(orders) != len(ids):
+        raise NotFoundError("Không tìm thấy đơn hàng")
+    blocked = [o.order_code for o in orders if o.status not in ("confirmed", "paid")]
+    if blocked:
+        raise UnprocessableError(
+            f"Chỉ lập phiếu nhặt cho đơn Đã xác nhận hoặc Đã thanh toán: {', '.join(blocked)}"
+        )
+
+    rows = (
+        await db.execute(
+            select(OrderLotAllocation, InventoryLot, Product, Warehouse.name, Bin.code, ProductionBatch.batch_code)
+            .join(InventoryLot, InventoryLot.id == OrderLotAllocation.lot_id)
+            .join(Product, Product.id == InventoryLot.product_id)
+            .join(Warehouse, Warehouse.id == InventoryLot.warehouse_id)
+            .outerjoin(Bin, Bin.id == InventoryLot.bin_id)
+            .outerjoin(ProductionBatch, ProductionBatch.id == InventoryLot.production_batch_id)
+            .where(
+                OrderLotAllocation.order_id.in_(ids),
+                OrderLotAllocation.status.in_(("reserved", "issued")),
+            )
+            .order_by(OrderLotAllocation.order_id, OrderLotAllocation.id)
+        )
+    ).all()
+
+    codes = {o.id: o.order_code for o in orders}
+    lines: dict[int, dict] = {}
+    for alloc, lot, product, warehouse_name, bin_code, batch_code in rows:
+        line = lines.setdefault(
+            lot.id,
+            {
+                "lot_id": lot.id,
+                "lot_code": lot.lot_code,
+                "batch_code": batch_code,
+                "expiry_date": lot.expiry_date,
+                "warehouse_name": warehouse_name,
+                "bin_code": bin_code,
+                "sku": product.sku,
+                "product_name": product.name,
+                "unit": product.unit,
+                "shares": {},
+            },
+        )
+        code = codes[alloc.order_id]
+        line["shares"][code] = line["shares"].get(code, Decimal("0")) + alloc.quantity
+
+    ordered = sorted(
+        lines.values(),
+        key=lambda x: (x["warehouse_name"], x["bin_code"] or "", x["sku"], x["expiry_date"] or date.max, x["lot_code"]),
+    )
+    return PickListOut(
+        orders=[PickListOrderOut(id=o.id, order_code=o.order_code, customer_name=o.customer_name) for o in orders],
+        lines=[
+            PickListLineOut(
+                **{k: v for k, v in line.items() if k != "shares"},
+                quantity=sum(line["shares"].values(), Decimal("0")),
+                orders=[PickListShareOut(order_code=c, quantity=q) for c, q in line["shares"].items()],
+            )
+            for line in ordered
+        ],
+    )
+
+
+async def _mark_refunded(db: AsyncSession, order: Order) -> None:
+    order.payment_status = "refunded"
+    for tx in await db.scalars(
+        select(PaymentTransaction).where(
+            PaymentTransaction.order_id == order.id, PaymentTransaction.status == "succeeded"
+        )
+    ):
+        tx.status = "refunded"
+
+
+async def update_recipient(
+    db: AsyncSession, actor: User, order_id: int, body: OrderRecipientIn, ip: str | None
+) -> OrderOut:
+    """Sửa SĐT, địa chỉ khi hàng còn trong kho và chưa có vận đơn."""
+    order = await _get_order(db, order_id, lock=True)
+    if order.status not in ("pending", "confirmed", "paid") or order.tracking_no:
+        raise UnprocessableError(
+            "Đơn đã xuất kho, đã hủy hoặc đã có vận đơn nên không sửa được nơi nhận"
+        )
+
+    before = {"customer_phone": order.customer_phone, "shipping_address": order.shipping_address}
+    order.customer_phone = body.customer_phone or order.customer_phone
+    order.shipping_address = body.shipping_address or order.shipping_address
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="update_order_recipient",
+        entity="order",
+        entity_id=str(order.id),
+        before=before,
+        after={"customer_phone": order.customer_phone, "shipping_address": order.shipping_address},
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(order)
+    return await _build_order_out(db, order)
+
+
+async def return_order(
+    db: AsyncSession, actor: User, order_id: int, body: OrderReturnIn, ip: str | None
+) -> OrderOut:
+    """Hoàn cả đơn đã xuất kho: nhập lại đúng lô đã xuất, hoặc bỏ nếu hàng hỏng."""
+    order = await _get_order(db, order_id, lock=True)
+    if order.status not in ("shipping", "completed"):
+        raise UnprocessableError("Chỉ ghi nhận hoàn hàng cho đơn đang giao hoặc đã hoàn thành")
+    if body.refunded and order.payment_status != "paid":
+        raise UnprocessableError("Đơn chưa thu tiền nên không có khoản nào để hoàn")
+
+    items = list((await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all())
+    before = _order_snapshot(order, items)
+    allocs = list(
+        (
+            await db.scalars(
+                select(OrderLotAllocation)
+                .where(OrderLotAllocation.order_id == order.id, OrderLotAllocation.status == "issued")
+                .order_by(OrderLotAllocation.lot_id, OrderLotAllocation.id)
+            )
+        ).all()
+    )
+    if body.restock and allocs:
+        lots = await db.scalars(
+            select(InventoryLot)
+            .where(InventoryLot.id.in_(sorted({a.lot_id for a in allocs})))
+            .order_by(InventoryLot.id)
+            .with_for_update()
+        )
+        lot_map = {lot.id: lot for lot in lots}
+        for a in allocs:
+            lot = lot_map[a.lot_id]
+            lot.quantity_on_hand += a.quantity
+            a.status = "restored"
+            db.add(
+                StockMovement(
+                    lot_id=lot.id,
+                    movement_type="IN",
+                    quantity=a.quantity,
+                    balance_after=lot.quantity_on_hand,
+                    reference_type="order_return",
+                    reference_id=order.order_code,
+                    note=f"Nhập lại kho do hoàn đơn {order.order_code}: {body.reason}"[:500],
+                    created_by_id=actor.id,
+                )
+            )
+    elif not body.restock:
+        for a in allocs:
+            a.status = "discarded"
+
+    if body.refunded:
+        await _mark_refunded(db, order)
+    order.status = "cancelled"
+    order.cancelled_at = datetime.now(UTC)
+    if order.tracking_no:
+        order.shipping_status = "returned"
+    how = "đã nhập lại kho" if body.restock else "không nhập lại kho"
+    order.note = _add_note(order.note, f"Hoàn hàng ({how}): {body.reason}")
+    await db.flush()
+
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="return_order",
+        entity="order",
+        entity_id=str(order.id),
+        before=before,
+        after={**_order_snapshot(order, items), "reason": body.reason, "restock": body.restock},
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(order)
+    return await _build_order_out(db, order)
+
+
+async def refund_returned_order(db: AsyncSession, actor: User, order_id: int, ip: str | None) -> OrderOut:
+    """Ghi nhận đã trả tiền cho khách sau, khi hàng hoàn về trước tiền."""
+    order = await _get_order(db, order_id, lock=True)
+    if not _is_returned(order) or order.payment_status != "paid":
+        raise UnprocessableError("Chỉ ghi nhận hoàn tiền cho đơn đã hoàn hàng mà chưa trả lại tiền")
+    items = list((await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all())
+    before = _order_snapshot(order, items)
+    await _mark_refunded(db, order)
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="refund_order",
+        entity="order",
+        entity_id=str(order.id),
+        before=before,
+        after=_order_snapshot(order, items),
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(order)
+    return await _build_order_out(db, order)

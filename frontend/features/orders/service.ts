@@ -6,8 +6,13 @@ import type {
   OrderProductOption,
   OrderProductOptionDto,
   OrderProductPrice,
+  OrderRecipientInput,
+  OrderReturnInput,
+  PickList,
+  PickListDto,
   ShipmentCreatedDto,
   ShippingProviderCode,
+  Sender,
 } from "./types";
 
 function toOrder(dto: OrderDto): Order {
@@ -20,6 +25,7 @@ function toOrder(dto: OrderDto): Order {
     source: dto.source ?? "erp",
     status: dto.status,
     statusLabel: dto.status_label,
+    isReturned: dto.is_returned ?? false,
     paymentMethod: dto.payment_method ?? "cod",
     paymentMethodLabel: dto.payment_method_label ?? (dto.payment_method ?? "COD"),
     paymentStatus: dto.payment_status ?? "unpaid",
@@ -159,4 +165,50 @@ export async function cancelOrder(id: number): Promise<Order> {
 
 export async function deleteOrder(id: number): Promise<void> {
   await apiRequest<void>("DELETE", `/orders/${id}`);
+}
+
+export async function mergeOrders(orderIds: number[]): Promise<Order> {
+  return toOrder(await apiRequest<OrderDto>("POST", "/orders/merge", { order_ids: orderIds }));
+}
+
+export async function updateRecipient(id: number, input: OrderRecipientInput): Promise<Order> {
+  return toOrder(
+    await apiRequest<OrderDto>("PATCH", `/orders/${id}/recipient`, {
+      customer_phone: input.customerPhone,
+      shipping_address: input.shippingAddress,
+    }),
+  );
+}
+
+export async function returnOrder(id: number, input: OrderReturnInput): Promise<Order> {
+  return toOrder(await apiRequest<OrderDto>("POST", `/orders/${id}/return`, input));
+}
+
+export async function refundOrder(id: number): Promise<Order> {
+  return toOrder(await apiRequest<OrderDto>("POST", `/orders/${id}/refund`, {}));
+}
+
+export async function getSender(): Promise<Sender> {
+  return apiRequest<Sender>("GET", "/orders/sender");
+}
+
+export async function getPickList(orderIds: number[]): Promise<PickList> {
+  const query = orderIds.map((id) => `ids=${id}`).join("&");
+  const dto = await apiRequest<PickListDto>("GET", `/orders/pick-list?${query}`);
+  return {
+    orders: dto.orders.map((o) => ({ id: o.id, orderCode: o.order_code, customerName: o.customer_name })),
+    lines: dto.lines.map((l) => ({
+      lotId: l.lot_id,
+      lotCode: l.lot_code,
+      batchCode: l.batch_code,
+      expiryDate: l.expiry_date,
+      warehouseName: l.warehouse_name,
+      binCode: l.bin_code,
+      sku: l.sku,
+      productName: l.product_name,
+      unit: l.unit,
+      quantity: Number(l.quantity),
+      orders: l.orders.map((s) => ({ orderCode: s.order_code, quantity: Number(s.quantity) })),
+    })),
+  };
 }

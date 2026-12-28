@@ -375,7 +375,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                               ) : (
                                 <Button
                                   size="sm"
-                                  variant="secondary"
+                                  variant="tonal"
                                   onClick={() => setSelectedId(batch.id)}
                                 >
                                   Chuyển chặng
@@ -388,7 +388,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                                   <button
                                     type="button"
                                     aria-label="Tùy chọn"
-                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                                    className="rounded-lg border border-slate-400 bg-slate-100 p-1.5 text-slate-800 shadow-sm hover:bg-slate-200"
                                   >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </button>
@@ -467,6 +467,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
           )}
 
           <ConfirmDialog
+            cancelVariant="neutral"
             open={deleting !== null}
             title="Xóa lô sản xuất?"
             description={

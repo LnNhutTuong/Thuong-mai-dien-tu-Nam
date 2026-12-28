@@ -157,7 +157,7 @@ export function FormulaForm({ editing, products, onSubmit, onClose }: FormulaFor
             <span className="text-sm font-medium text-slate-700">Nguyên liệu và vật tư phôi</span>
             <Button
               type="button"
-              variant="secondary"
+              variant="tonal"
               size="sm"
               onClick={() => setItems((current) => [...current, { productId: "", quantity: "" }])}
             >
@@ -217,7 +217,7 @@ export function FormulaForm({ editing, products, onSubmit, onClose }: FormulaFor
                   </label>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="dangerSoft"
                     size="icon"
                     aria-label="Xóa dòng"
                     className="mt-5"
@@ -231,7 +231,7 @@ export function FormulaForm({ editing, products, onSubmit, onClose }: FormulaFor
           )}
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+          <Button type="button" variant="neutral" onClick={onClose} disabled={saving}>
             Hủy
           </Button>
           <Button type="submit" disabled={saving || products.length === 0}>

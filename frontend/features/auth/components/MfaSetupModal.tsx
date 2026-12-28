@@ -164,7 +164,7 @@ export function MfaSetupModal({ mfaEnabled, onUpdated, onClose, required = false
               }}
             />
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="secondary" onClick={onClose}>
+              <Button type="button" variant="neutral" onClick={onClose}>
                 Đóng
               </Button>
               <Button type="submit" variant="danger" disabled={saving}>
@@ -228,7 +228,7 @@ export function MfaSetupModal({ mfaEnabled, onUpdated, onClose, required = false
             />
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="secondary" onClick={onClose}>
+              <Button type="button" variant="neutral" onClick={onClose}>
                 {required ? "Đăng xuất" : "Hủy"}
               </Button>
               <Button type="submit" disabled={saving || loadingSetup || !setupInfo}>

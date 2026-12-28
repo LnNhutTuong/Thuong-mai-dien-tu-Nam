@@ -84,7 +84,7 @@ export function ProductForm({ editing, categories, existingSkus, onSubmit, onClo
         </label>
         {error && <Alert message={error} />}
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="secondary" onClick={onClose}>Hủy</Button>
+          <Button variant="neutral" onClick={onClose}>Hủy</Button>
           <Button type="submit" disabled={saving}>{saving ? "Đang lưu..." : "Lưu"}</Button>
         </div>
       </form>

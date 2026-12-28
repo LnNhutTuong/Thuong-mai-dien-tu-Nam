@@ -242,6 +242,7 @@ export function BatchDiscardSection({
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title="Xóa phiếu hủy?"
         description={
@@ -254,6 +255,7 @@ export function BatchDiscardSection({
         onCancel={() => setDeleting(null)}
       />
       <ConfirmDialog
+        cancelVariant="neutral"
         open={reverting !== null}
         title="Trả lại bịch đã loại?"
         description={

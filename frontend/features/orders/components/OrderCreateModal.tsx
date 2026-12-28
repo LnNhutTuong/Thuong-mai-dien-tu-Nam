@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/Button";
 import { Modal } from "@/shared/ui/Modal";
 import { SelectField } from "@/shared/ui/SelectField";
 import { TextField } from "@/shared/ui/TextField";
+import { normalizeVnPhone } from "../phone";
 import type {
   ActionResult,
   OrderCreateInput,
@@ -54,6 +55,8 @@ function resolveP1Price(
   return String(info.retailPrice);
 }
 
+const PHONE_ERROR = "Số điện thoại Việt Nam không hợp lệ";
+
 function overStockMessage(p: OrderProductOption): string {
   return p.availableQuantity > 0 ? `Chỉ còn ${p.availableQuantity.toLocaleString("vi-VN")} ${p.unit}` : "Đã hết hàng";
 }
@@ -77,6 +80,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
   const [saving, setSaving] = useState(false);
   const [customerError, setCustomerError] = useState<string | undefined>();
   const [itemErrors, setItemErrors] = useState<ItemError[]>([]);
+  const [phoneError, setPhoneError] = useState<string | undefined>();
 
   const totalAmount = useMemo(() => {
     return items.reduce((sum, it) => {
@@ -125,6 +129,10 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
       firstError = nextCustomerErr;
     }
 
+    const phone = normalizeVnPhone(customerPhone);
+    const nextPhoneErr = customerPhone.trim() && !phone ? PHONE_ERROR : undefined;
+    firstError = firstError ?? nextPhoneErr;
+
     const seen = new Set<number>();
     const nextItemErrors: ItemError[] = items.map((it) => {
       const err: ItemError = {};
@@ -160,6 +168,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
 
     setCustomerError(nextCustomerErr);
     setItemErrors(nextItemErrors);
+    setPhoneError(nextPhoneErr);
     if (firstError) {
       notify.error("Thông tin đơn hàng chưa hợp lệ", firstError);
       return;
@@ -169,7 +178,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
     const result = await onSubmit({
       orderType,
       customerName: customerName.trim(),
-      customerPhone: customerPhone.trim() || null,
+      customerPhone: phone,
       shippingAddress: shippingAddress.trim() || null,
       note: note.trim() || null,
       items: items.map((it) => ({
@@ -217,9 +226,17 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
           />
           <TextField
             label="Số điện thoại"
-            placeholder="09xx..."
+            type="tel"
+            placeholder="VD: 0912 345 678"
             value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
+            error={phoneError}
+            onChange={(e) => {
+              setCustomerPhone(e.target.value);
+              setPhoneError(undefined);
+            }}
+            onBlur={() =>
+              setPhoneError(customerPhone.trim() && !normalizeVnPhone(customerPhone) ? PHONE_ERROR : undefined)
+            }
           />
         </div>
 
@@ -235,7 +252,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
             <Button
               type="button"
               size="sm"
-              variant="secondary"
+              variant="tonal"
               onClick={() =>
                 setItems((curr) => [
                   ...curr,
@@ -326,7 +343,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
                   </label>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="dangerSoft"
                     size="icon"
                     aria-label="Xóa dòng"
                     className="mt-5"
@@ -355,7 +372,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
         />
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Hủy
           </Button>
           <Button type="submit" disabled={saving || products.length === 0}>

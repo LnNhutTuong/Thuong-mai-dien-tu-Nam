@@ -10,6 +10,7 @@ export interface ConfirmDialogProps {
   description: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  cancelVariant?: "secondary" | "neutral";
   loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   description,
   confirmLabel = "Xóa",
   cancelLabel = "Hủy",
+  cancelVariant = "secondary",
   loading = false,
   onConfirm,
   onCancel,
@@ -41,7 +43,7 @@ export function ConfirmDialog({
           </div>
           <div className="mt-5 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>
-              <Button variant="secondary" disabled={loading} onClick={onCancel}>
+              <Button variant={cancelVariant} disabled={loading} onClick={onCancel}>
                 {cancelLabel}
               </Button>
             </AlertDialog.Cancel>

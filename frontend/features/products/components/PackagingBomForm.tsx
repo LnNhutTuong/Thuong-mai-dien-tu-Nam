@@ -120,7 +120,7 @@ export function PackagingBomForm({ bom, boms, products, onSubmit, onClose }: Pac
                 aria-label={`Bỏ dòng ${index + 1}`}
                 disabled={lines.length === 1}
                 onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-                className="mb-1 rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600 disabled:opacity-30"
+                className="mb-1 rounded-md border border-red-400 bg-red-50 p-2 text-red-700 hover:bg-red-100 disabled:opacity-30"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -132,7 +132,7 @@ export function PackagingBomForm({ bom, boms, products, onSubmit, onClose }: Pac
           <Button
             type="button"
             size="sm"
-            variant="secondary"
+            variant="tonal"
             onClick={() =>
               setLines((prev) => [...prev, { key: Math.max(...prev.map((l) => l.key)) + 1, productId: "", quantity: "" }])
             }
@@ -143,7 +143,7 @@ export function PackagingBomForm({ bom, boms, products, onSubmit, onClose }: Pac
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Hủy
           </Button>
           <Button type="submit" disabled={saving}>

@@ -355,6 +355,7 @@ export function BatchHarvestSection({
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title={deleting?.kind === "run" ? "Xóa mẻ sấy?" : "Xóa đợt hái?"}
         description={
