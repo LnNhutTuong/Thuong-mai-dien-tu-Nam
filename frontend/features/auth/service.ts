@@ -20,6 +20,7 @@ function toSessionUser(dto: UserDto): SessionUser {
     roleName: dto.role_name,
     isActive: dto.is_active,
     mfaEnabled: Boolean(dto.mfa_enabled),
+    mfaSetupRequired: Boolean(dto.mfa_setup_required),
     permissions: dto.permissions,
   };
 }

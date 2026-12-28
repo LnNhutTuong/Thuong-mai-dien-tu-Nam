@@ -5,7 +5,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.request import client_ip
 from app.modules.auth import service
-from app.modules.auth.deps import get_current_user
+from app.modules.auth.deps import get_authenticated_user
 from app.modules.auth.schemas import (
     LoginIn,
     MeOut,
@@ -66,18 +66,23 @@ async def refresh(
 
 
 @router.post("/logout", status_code=204)
-async def logout(response: Response):
+async def logout(
+    response: Response,
+    refresh_token: str | None = Cookie(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    await service.logout(db, refresh_token)
     response.delete_cookie(COOKIE, path="/")
     response.delete_cookie(COOKIE, path="/api/v1/auth")
 
 
 @router.get("/me", response_model=MeOut)
-async def me(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def me(user: User = Depends(get_authenticated_user), db: AsyncSession = Depends(get_db)):
     return await service.build_me(db, user)
 
 
 @router.post("/mfa/setup", response_model=MfaSetupOut)
-async def setup_mfa(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def setup_mfa(user: User = Depends(get_authenticated_user), db: AsyncSession = Depends(get_db)):
     return await service.setup_mfa(db, user)
 
 
@@ -85,17 +90,20 @@ async def setup_mfa(user: User = Depends(get_current_user), db: AsyncSession = D
 async def enable_mfa(
     body: MfaCodeIn,
     request: Request,
-    user: User = Depends(get_current_user),
+    response: Response,
+    user: User = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await service.enable_mfa(db, user, body.code, client_ip(request))
+    me_out, refresh_token = await service.enable_mfa(db, user, body.code, client_ip(request))
+    _set_refresh_cookie(response, refresh_token)
+    return me_out
 
 
 @router.post("/mfa/disable", response_model=MeOut)
 async def disable_mfa(
     body: MfaDisableIn,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     return await service.disable_mfa(db, user, body.password, body.code, client_ip(request))

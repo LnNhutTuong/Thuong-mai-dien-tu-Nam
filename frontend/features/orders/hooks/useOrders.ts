@@ -84,12 +84,12 @@ export function useOrders() {
     reload,
     create: (input: OrderCreateInput) =>
       run(() => createOrder(input), {
-        success: "Tạo đơn hàng thành công",
+        success: "Đã tạo đơn hàng và giữ hàng trong kho",
         error: "Tạo đơn hàng thất bại",
       }),
     confirm: (id: number) =>
       run(() => confirmOrder(id), {
-        success: "Đã xác nhận đơn hàng & giữ chỗ kho (FEFO)",
+        success: "Đã xác nhận đơn hàng",
         error: "Xác nhận đơn hàng thất bại",
       }),
     createShipment: (id: number, provider: ShippingProviderCode) =>

@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
+from app.core.locks import BATCH_CODE, get_for_update, xact_lock
 from app.modules.audit.service import write_audit
 from app.modules.batches.models import (
     BATCH_STAGE_LABELS,
@@ -16,7 +17,7 @@ from app.modules.batches.models import (
     SubstrateFormula,
     SubstrateFormulaItem,
 )
-from app.modules.inventory.models import StockMovement
+from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.batches.schemas import (
     BatchAdvanceIn,
     BatchAssigneeOption,
@@ -113,10 +114,16 @@ async def list_formulas(db: AsyncSession) -> list[SubstrateFormulaOut]:
     formulas = (
         await db.scalars(select(SubstrateFormula).order_by(SubstrateFormula.name, SubstrateFormula.id))
     ).all()
-    results: list[SubstrateFormulaOut] = []
-    for formula in formulas:
-        results.append(_formula_out(formula, await _formula_items(db, formula.id)))
-    return results
+    rows_by_formula: dict[int, list[tuple[SubstrateFormulaItem, Product]]] = {}
+    if formulas:
+        for item, product in await db.execute(
+            select(SubstrateFormulaItem, Product)
+            .join(Product, Product.id == SubstrateFormulaItem.product_id)
+            .where(SubstrateFormulaItem.formula_id.in_([f.id for f in formulas]))
+            .order_by(SubstrateFormulaItem.position)
+        ):
+            rows_by_formula.setdefault(item.formula_id, []).append((item, product))
+    return [_formula_out(f, rows_by_formula.get(f.id, [])) for f in formulas]
 
 
 async def list_formula_products(db: AsyncSession) -> list[FormulaProductOut]:
@@ -239,18 +246,32 @@ def _batch_snapshot(batch: ProductionBatch) -> dict:
     }
 
 
-async def _get_batch(db: AsyncSession, batch_id: int) -> ProductionBatch:
-    batch = await db.get(ProductionBatch, batch_id)
+async def _get_batch(db: AsyncSession, batch_id: int, *, lock: bool = False) -> ProductionBatch:
+    batch = await (
+        get_for_update(db, ProductionBatch, batch_id) if lock else db.get(ProductionBatch, batch_id)
+    )
     if not batch:
         raise NotFoundError("Không tìm thấy lô sản xuất")
     return batch
 
 
 async def _next_batch_code(db: AsyncSession, year: int) -> str:
+    await xact_lock(db, BATCH_CODE)
     prefix = f"VCD-{year}-"
-    codes = (
+    codes = list(
+        (
+            await db.scalars(
+                select(ProductionBatch.batch_code).where(ProductionBatch.batch_code.like(f"{prefix}%"))
+            )
+        ).all()
+    )
+    # Mã đã từng xuất kho (lô cũ đã bị xóa) không được cấp lại
+    codes += (
         await db.scalars(
-            select(ProductionBatch.batch_code).where(ProductionBatch.batch_code.like(f"{prefix}%"))
+            select(StockMovement.reference_id).where(
+                StockMovement.reference_type == "production_batch",
+                StockMovement.reference_id.like(f"{prefix}%"),
+            )
         )
     ).all()
     max_seq = 0
@@ -283,35 +304,71 @@ async def _validate_batch_refs(
             raise UnprocessableError("Người phụ trách không tồn tại hoặc đã ngưng sử dụng")
 
 
+_IN_CHUNK = 1000
+
+
 async def _build_batch_out(db: AsyncSession, batch: ProductionBatch) -> ProductionBatchOut:
-    items = (
-        await db.scalars(
+    return (await _build_batches_out(db, [batch]))[0]
+
+
+async def _by_id(db: AsyncSession, model, ids: set[int]) -> dict:
+    if not ids:
+        return {}
+    return {row.id: row for row in await db.scalars(select(model).where(model.id.in_(ids)))}
+
+
+async def _build_batches_out(
+    db: AsyncSession, batches: list[ProductionBatch]
+) -> list[ProductionBatchOut]:
+    """Nạp BOM, nhật ký chặng, kho, kệ, người phụ trách cho cả danh sách trong vài truy vấn."""
+    items: dict[int, list[ProductionBatchItem]] = {}
+    logs: dict[int, list[tuple[ProductionBatchStageLog, str]]] = {}
+    issued: set[str] = set()
+    for start in range(0, len(batches), _IN_CHUNK):
+        chunk = batches[start:start + _IN_CHUNK]
+        ids = [b.id for b in chunk]
+        for row in await db.scalars(
             select(ProductionBatchItem)
-            .where(ProductionBatchItem.batch_id == batch.id)
+            .where(ProductionBatchItem.batch_id.in_(ids))
             .order_by(ProductionBatchItem.position)
-        )
-    ).all()
-    log_rows = (
-        await db.execute(
+        ):
+            items.setdefault(row.batch_id, []).append(row)
+        for log, name in await db.execute(
             select(ProductionBatchStageLog, User.full_name)
             .join(User, User.id == ProductionBatchStageLog.changed_by_id)
-            .where(ProductionBatchStageLog.batch_id == batch.id)
+            .where(ProductionBatchStageLog.batch_id.in_(ids))
             .order_by(ProductionBatchStageLog.id)
+        ):
+            logs.setdefault(log.batch_id, []).append((log, name))
+        issued.update(
+            await db.scalars(
+                select(StockMovement.reference_id)
+                .where(
+                    StockMovement.reference_type == "production_batch",
+                    StockMovement.reference_id.in_([b.batch_code for b in chunk]),
+                    StockMovement.movement_type == "OUT",
+                )
+                .distinct()
+            )
         )
-    ).all()
-    wh = await db.get(Warehouse, batch.warehouse_id) if batch.warehouse_id else None
-    b = await db.get(Bin, batch.bin_id) if batch.bin_id else None
-    assignee = await db.get(User, batch.assignee_id) if batch.assignee_id else None
-    issued_mv_id = await db.scalar(
-        select(StockMovement.id)
-        .where(
-            StockMovement.reference_type == "production_batch",
-            StockMovement.reference_id == batch.batch_code,
-            StockMovement.movement_type == "OUT",
+    warehouses = await _by_id(db, Warehouse, {b.warehouse_id for b in batches if b.warehouse_id})
+    bins = await _by_id(db, Bin, {b.bin_id for b in batches if b.bin_id})
+    users = await _by_id(db, User, {b.assignee_id for b in batches if b.assignee_id})
+    return [
+        _batch_out(
+            batch,
+            items.get(batch.id, []),
+            logs.get(batch.id, []),
+            warehouses.get(batch.warehouse_id),
+            bins.get(batch.bin_id),
+            users.get(batch.assignee_id),
+            batch.batch_code in issued,
         )
-        .limit(1)
-    )
+        for batch in batches
+    ]
 
+
+def _batch_out(batch, items, log_rows, wh, b, assignee, materials_issued) -> ProductionBatchOut:
     return ProductionBatchOut(
         id=batch.id,
         batch_code=batch.batch_code,
@@ -334,7 +391,7 @@ async def _build_batch_out(db: AsyncSession, batch: ProductionBatch) -> Producti
         fresh_yield_kg=batch.fresh_yield_kg,
         dry_yield_kg=batch.dry_yield_kg,
         note=batch.note,
-        materials_issued=issued_mv_id is not None,
+        materials_issued=materials_issued,
         created_by_id=batch.created_by_id,
         created_at=batch.created_at,
         updated_at=batch.updated_at,
@@ -389,7 +446,7 @@ async def list_batches(db: AsyncSession, status: str | None = None) -> list[Prod
     if status:
         q = q.where(ProductionBatch.status == status)
     batches = (await db.scalars(q)).all()
-    return [await _build_batch_out(db, b) for b in batches]
+    return await _build_batches_out(db, list(batches))
 
 
 async def get_batch(db: AsyncSession, batch_id: int) -> ProductionBatchOut:
@@ -471,7 +528,7 @@ async def create_batch(
 async def update_batch(
     db: AsyncSession, actor: User, batch_id: int, body: BatchUpdateIn, ip: str | None
 ) -> ProductionBatchOut:
-    batch = await _get_batch(db, batch_id)
+    batch = await _get_batch(db, batch_id, lock=True)
     today = date.today()
     if body.expected_end_date and body.expected_end_date <= batch.start_date:
         raise UnprocessableError("Ngày dự kiến hoàn thành phải sau ngày bắt đầu")
@@ -506,7 +563,7 @@ async def update_batch(
 async def advance_batch_stage(
     db: AsyncSession, actor: User, batch_id: int, body: BatchAdvanceIn, ip: str | None
 ) -> ProductionBatchOut:
-    batch = await _get_batch(db, batch_id)
+    batch = await _get_batch(db, batch_id, lock=True)
     idx = BATCH_STAGE_ORDER.index(batch.status)
     if idx >= len(BATCH_STAGE_ORDER) - 1:
         raise UnprocessableError("Lô đã hoàn thành chặng cuối")
@@ -555,10 +612,34 @@ async def advance_batch_stage(
 
 
 async def delete_batch(db: AsyncSession, actor: User, batch_id: int, ip: str | None) -> None:
-    batch = await _get_batch(db, batch_id)
+    batch = await _get_batch(db, batch_id, lock=True)
+    issued = await db.scalar(
+        select(StockMovement.id)
+        .where(
+            StockMovement.reference_type == "production_batch",
+            StockMovement.reference_id == batch.batch_code,
+            StockMovement.movement_type == "OUT",
+        )
+        .limit(1)
+    )
+    if issued is not None:
+        raise ConflictError(
+            f"Lô {batch.batch_code} đã xuất kho nguyên liệu nên không thể xóa"
+        )
+    received = await db.scalar(
+        select(InventoryLot.id).where(InventoryLot.production_batch_id == batch.id).limit(1)
+    )
+    if received is not None:
+        raise ConflictError(
+            f"Lô {batch.batch_code} đã có thành phẩm nhập kho nên không thể xóa"
+        )
     before = _batch_snapshot(batch)
-    await db.delete(batch)
-    await db.flush()
+    try:
+        await db.delete(batch)
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise ConflictError("Lô sản xuất đang được dữ liệu khác tham chiếu nên không thể xóa")
     await write_audit(
         db, user_id=actor.id, action="delete_production_batch", entity="production_batch",
         entity_id=str(batch_id), before=before, ip=ip,

@@ -1,6 +1,7 @@
 """Import mọi model để Alembic và create_all nhìn thấy. Thêm module mới thì thêm 1 dòng ở đây."""
 from app.core.base import Base
 from app.modules.audit.models import AuditLog
+from app.modules.auth.models import AuthThrottle, RevokedToken
 from app.modules.batches.models import (
     ProductionBatch,
     ProductionBatchItem,
@@ -21,6 +22,8 @@ from app.modules.warehouses.models import Bin, Warehouse
 __all__ = [
     "Base",
     "AuditLog",
+    "AuthThrottle",
+    "RevokedToken",
     "SubstrateFormula",
     "SubstrateFormulaItem",
     "ProductionBatch",

@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.locks import ORDER_CODE, get_for_update, xact_lock
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
 from app.modules.audit.service import write_audit
 from app.modules.batches.models import ProductionBatch
@@ -15,6 +16,7 @@ from app.modules.cart.models import CartItem, InventoryReservation
 from app.modules.cart.service import CartOwner
 from app.modules.ecom_catalog.models import EcomProduct, ProductVariant
 from app.modules.inventory.models import InventoryLot, StockMovement
+from app.modules.inventory.service import lock_product_lots
 from app.modules.orders.models import (
     ORDER_STATUS_LABELS,
     ORDER_TYPE_LABELS,
@@ -72,8 +74,9 @@ def _owner_cart_filter(model, owner: CartOwner):
     return (model.session_id == owner.session_id) & (model.customer_id.is_(None))
 
 
-async def _get_order(db: AsyncSession, order_id: int) -> Order:
-    order = await db.get(Order, order_id)
+async def _get_order(db: AsyncSession, order_id: int, *, lock: bool = False) -> Order:
+    """lock=True cho mọi thao tác đổi trạng thái: hai yêu cầu cùng lúc phải xếp hàng."""
+    order = await (get_for_update(db, Order, order_id) if lock else db.get(Order, order_id))
     if not order:
         raise NotFoundError("Không tìm thấy đơn hàng")
     return order
@@ -114,26 +117,50 @@ def _payment_summary_out(tx: PaymentTransaction | None) -> OrderPaymentSummaryOu
     )
 
 
-async def _build_order_out(db: AsyncSession, order: Order) -> OrderOut:
-    items = (
-        await db.scalars(
-            select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.position)
-        )
-    ).all()
-    allocs = (
-        await db.scalars(
-            select(OrderLotAllocation)
-            .where(OrderLotAllocation.order_id == order.id)
-            .order_by(OrderLotAllocation.id)
-        )
-    ).all()
-    latest_tx = await db.scalar(
-        select(PaymentTransaction)
-        .where(PaymentTransaction.order_id == order.id)
-        .order_by(PaymentTransaction.id.desc())
-        .limit(1)
-    )
+_IN_CHUNK = 1000  # giới hạn số tham số mỗi câu IN (asyncpg tối đa 32767)
 
+
+async def _build_order_out(db: AsyncSession, order: Order) -> OrderOut:
+    return (await _build_orders_out(db, [order]))[0]
+
+
+async def _build_orders_out(db: AsyncSession, orders: list[Order]) -> list[OrderOut]:
+    """Nạp dòng hàng, phân bổ lô, giao dịch mới nhất cho cả danh sách (3 truy vấn mỗi 1000 đơn)."""
+    items: dict[int, list[OrderItem]] = {}
+    allocs: dict[int, list[OrderLotAllocation]] = {}
+    latest_tx: dict[int, PaymentTransaction] = {}
+    ids = [o.id for o in orders]
+    for start in range(0, len(ids), _IN_CHUNK):
+        chunk = ids[start:start + _IN_CHUNK]
+        for row in await db.scalars(
+            select(OrderItem).where(OrderItem.order_id.in_(chunk)).order_by(OrderItem.position)
+        ):
+            items.setdefault(row.order_id, []).append(row)
+        for row in await db.scalars(
+            select(OrderLotAllocation)
+            .where(OrderLotAllocation.order_id.in_(chunk))
+            .order_by(OrderLotAllocation.id)
+        ):
+            allocs.setdefault(row.order_id, []).append(row)
+        newest = (
+            select(func.max(PaymentTransaction.id))
+            .where(PaymentTransaction.order_id.in_(chunk))
+            .group_by(PaymentTransaction.order_id)
+        )
+        for row in await db.scalars(select(PaymentTransaction).where(PaymentTransaction.id.in_(newest))):
+            latest_tx[row.order_id] = row
+    return [
+        _order_out(o, items.get(o.id, []), allocs.get(o.id, []), latest_tx.get(o.id))
+        for o in orders
+    ]
+
+
+def _order_out(
+    order: Order,
+    items: list[OrderItem],
+    allocs: list[OrderLotAllocation],
+    latest_tx: PaymentTransaction | None,
+) -> OrderOut:
     allocs_by_item: dict[int, list[OrderLotAllocationOut]] = {}
     for a in allocs:
         allocs_by_item.setdefault(a.order_item_id, []).append(
@@ -211,8 +238,26 @@ async def _build_order_out(db: AsyncSession, order: Order) -> OrderOut:
     )
 
 
+async def _available_by_product(db: AsyncSession, product_ids: list[int]) -> dict[int, Decimal]:
+    """Tồn khả dụng còn hạn theo SKU, cùng điều kiện với lúc xác nhận đơn."""
+    rows = (
+        await db.execute(
+            select(
+                InventoryLot.product_id,
+                func.coalesce(func.sum(InventoryLot.quantity_on_hand - InventoryLot.reserved_quantity), 0),
+            )
+            .where(
+                InventoryLot.product_id.in_(product_ids),
+                InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
+                or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > date.today()),
+            )
+            .group_by(InventoryLot.product_id)
+        )
+    ).all()
+    return {pid: Decimal(str(qty)) for pid, qty in rows}
+
+
 async def list_order_products(db: AsyncSession) -> list[OrderProductOption]:
-    today = date.today()
     products = (
         await db.scalars(
             select(Product)
@@ -223,22 +268,7 @@ async def list_order_products(db: AsyncSession) -> list[OrderProductOption]:
     if not products:
         return []
 
-    pids = [p.id for p in products]
-    avail_rows = (
-        await db.execute(
-            select(
-                InventoryLot.product_id,
-                func.coalesce(func.sum(InventoryLot.quantity_on_hand - InventoryLot.reserved_quantity), 0),
-            )
-            .where(
-                InventoryLot.product_id.in_(pids),
-                InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
-                or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
-            )
-            .group_by(InventoryLot.product_id)
-        )
-    ).all()
-    avail_map = {pid: Decimal(str(qty)) for pid, qty in avail_rows}
+    avail_map = await _available_by_product(db, [p.id for p in products])
 
     return [
         OrderProductOption(
@@ -260,6 +290,8 @@ async def list_orders(
     payment_method: str | None = None,
     source: str | None = None,
     search: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[OrderOut]:
     stmt = select(Order).order_by(Order.id.desc())
     if status:
@@ -281,8 +313,12 @@ async def list_orders(
                 Order.customer_phone.ilike(q),
             )
         )
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    if offset:
+        stmt = stmt.offset(offset)
     orders = (await db.scalars(stmt)).all()
-    return [await _build_order_out(db, o) for o in orders]
+    return await _build_orders_out(db, list(orders))
 
 
 async def get_order(db: AsyncSession, order_id: int) -> OrderOut:
@@ -643,6 +679,74 @@ async def mark_order_paid_in_tx(
 
 
 # ---------------- Dự án 2 ERP + T08.3 Admin Quản trị Đơn hàng ----------------
+async def _reserve_fefo(
+    db: AsyncSession, order: Order, items: list[OrderItem], actor_id: int, note: str
+) -> None:
+    """Giữ chỗ FEFO cho các dòng đơn. Người gọi phải lock_product_lots trước."""
+    today = date.today()
+    for item in items:
+        lots = (
+            await db.scalars(
+                select(InventoryLot)
+                .where(
+                    InventoryLot.product_id == item.product_id,
+                    InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
+                    or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
+                )
+                .order_by(
+                    InventoryLot.expiry_date.is_(None),
+                    InventoryLot.expiry_date.asc(),
+                    InventoryLot.received_date.asc(),
+                    InventoryLot.id.asc(),
+                )
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+        avail_total = sum((l.quantity_on_hand - l.reserved_quantity for l in lots), Decimal("0"))
+        if avail_total < item.quantity:
+            raise UnprocessableError(
+                f"Không đủ tồn khả dụng còn hạn cho {item.sku} · {item.product_name}: "
+                f"cần {item.quantity.normalize():f} {item.unit}, hiện có {avail_total.normalize():f} {item.unit}"
+            )
+
+        remaining = item.quantity
+        for lot in lots:
+            if remaining <= 0:
+                break
+            avail = lot.quantity_on_hand - lot.reserved_quantity
+            if avail <= 0:
+                continue
+            take = min(avail, remaining)
+            lot.reserved_quantity += take
+            if item.batch_id is None and lot.production_batch_id is not None:
+                item.batch_id = lot.production_batch_id
+            db.add(
+                OrderLotAllocation(
+                    order_id=order.id,
+                    order_item_id=item.id,
+                    lot_id=lot.id,
+                    batch_id=lot.production_batch_id,
+                    lot_code=lot.lot_code,
+                    quantity=take,
+                    status="reserved",
+                )
+            )
+            db.add(
+                StockMovement(
+                    lot_id=lot.id,
+                    movement_type="RESERVE",
+                    quantity=take,
+                    balance_after=lot.quantity_on_hand - lot.reserved_quantity,
+                    reference_type="order",
+                    reference_id=order.order_code,
+                    note=note,
+                    created_by_id=actor_id,
+                )
+            )
+            remaining -= take
+
+
 async def create_order(
     db: AsyncSession, actor: User, body: OrderIn, ip: str | None
 ) -> OrderOut:
@@ -659,6 +763,22 @@ async def create_order(
     if non_fg:
         raise UnprocessableError(f"Đơn hàng chỉ nhận SKU thành phẩm: {', '.join(non_fg)}")
 
+    # Khóa lô trước khi đếm tồn: hai đơn tạo cùng lúc phải xếp hàng, đơn sau thấy số đã bị giữ
+    wanted: dict[int, Decimal] = {}
+    for item in body.items:
+        wanted[item.product_id] = wanted.get(item.product_id, Decimal("0")) + item.quantity
+    await lock_product_lots(db, list(wanted))
+    available = await _available_by_product(db, list(wanted))
+    short = [
+        f"{by_id[pid].sku} · {by_id[pid].name}: cần {qty.normalize():f} {by_id[pid].unit}, "
+        f"hiện có {available.get(pid, Decimal('0')).normalize():f} {by_id[pid].unit}"
+        for pid, qty in wanted.items()
+        if qty > available.get(pid, Decimal("0"))
+    ]
+    if short:
+        raise UnprocessableError(f"Không đủ tồn khả dụng còn hạn cho {'; '.join(short)}")
+
+    await xact_lock(db, ORDER_CODE)  # giữ tới khi commit để 2 đơn ERP không lấy cùng một mã
     order_code = await _next_order_code(db, date.today())
     total_amount = sum(
         ((it.quantity * it.unit_price).quantize(Decimal("0.01")) for it in body.items),
@@ -708,6 +828,9 @@ async def create_order(
         await db.rollback()
         raise ConflictError("Không thể tạo đơn hàng do trùng mã đơn hoặc dữ liệu thay đổi")
 
+    await _reserve_fefo(db, order, created_items, actor.id, f"Giữ chỗ FEFO cho đơn {order.order_code}")
+    await db.flush()
+
     await write_audit(
         db,
         user_id=actor.id,
@@ -725,7 +848,7 @@ async def create_order(
 async def confirm_order(
     db: AsyncSession, actor: User, order_id: int, body: OrderActionIn, ip: str | None
 ) -> OrderOut:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status not in ("pending", "paid"):
         raise UnprocessableError("Chỉ có thể xác nhận đơn hàng đang ở trạng thái Mới tạo hoặc Đã thanh toán")
 
@@ -742,71 +865,28 @@ async def confirm_order(
         await db.scalars(select(OrderLotAllocation).where(OrderLotAllocation.order_id == order.id))
     ).all()
 
-    # Nếu đơn ERP chưa được phân bổ giữ chỗ kho (khác đơn Storefront đã có sẵn OrderLotAllocation)
     if not existing_allocs:
-        today = date.today()
+        # Đơn tạo trước khi có giữ chỗ ngay lúc tạo: giữ bù tại đây
+        await lock_product_lots(db, [item.product_id for item in items])
         note = body.note.strip() if body.note else f"Giữ chỗ FEFO cho đơn {order.order_code}"
-
-        for item in items:
-            lots = (
-                await db.scalars(
-                    select(InventoryLot)
-                    .where(
-                        InventoryLot.product_id == item.product_id,
-                        InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
-                        or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
-                    )
-                    .order_by(
-                        InventoryLot.expiry_date.is_(None),
-                        InventoryLot.expiry_date.asc(),
-                        InventoryLot.received_date.asc(),
-                        InventoryLot.id.asc(),
-                    )
-                    .with_for_update()
+        await _reserve_fefo(db, order, list(items), actor.id, note)
+    elif order.source == "erp":
+        # Hàng giữ từ lúc tạo đơn có thể đã hết hạn trong khi chờ xác nhận
+        expired = (
+            await db.scalars(
+                select(InventoryLot.lot_code)
+                .join(OrderLotAllocation, OrderLotAllocation.lot_id == InventoryLot.id)
+                .where(
+                    OrderLotAllocation.order_id == order.id,
+                    OrderLotAllocation.status == "reserved",
+                    InventoryLot.expiry_date <= date.today(),
                 )
-            ).all()
-            avail_total = sum((l.quantity_on_hand - l.reserved_quantity for l in lots), Decimal("0"))
-            if avail_total < item.quantity:
-                raise UnprocessableError(
-                    f"Không đủ tồn khả dụng còn hạn cho {item.sku} · {item.product_name}: "
-                    f"cần {item.quantity.normalize()} {item.unit}, hiện có {avail_total.normalize()} {item.unit}"
-                )
-
-            remaining = item.quantity
-            for lot in lots:
-                if remaining <= 0:
-                    break
-                avail = lot.quantity_on_hand - lot.reserved_quantity
-                if avail <= 0:
-                    continue
-                take = min(avail, remaining)
-                lot.reserved_quantity += take
-                if item.batch_id is None and lot.production_batch_id is not None:
-                    item.batch_id = lot.production_batch_id
-                db.add(
-                    OrderLotAllocation(
-                        order_id=order.id,
-                        order_item_id=item.id,
-                        lot_id=lot.id,
-                        batch_id=lot.production_batch_id,
-                        lot_code=lot.lot_code,
-                        quantity=take,
-                        status="reserved",
-                    )
-                )
-                db.add(
-                    StockMovement(
-                        lot_id=lot.id,
-                        movement_type="RESERVE",
-                        quantity=take,
-                        balance_after=lot.quantity_on_hand - lot.reserved_quantity,
-                        reference_type="order",
-                        reference_id=order.order_code,
-                        note=note,
-                        created_by_id=actor.id,
-                    )
-                )
-                remaining -= take
+            )
+        ).all()
+        if expired:
+            raise UnprocessableError(
+                f"Lô {', '.join(sorted(set(expired)))} đang giữ cho đơn này đã hết hạn; hãy hủy đơn và tạo đơn mới"
+            )
 
     order.status = "confirmed"
     order.confirmed_by_id = actor.id
@@ -831,7 +911,7 @@ async def confirm_order(
 async def ship_order(
     db: AsyncSession, actor: User, order_id: int, body: OrderActionIn, ip: str | None
 ) -> OrderOut:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status not in ("confirmed", "paid"):
         raise UnprocessableError("Chỉ có thể xuất giao đơn hàng đã xác nhận hoặc đã thanh toán")
 
@@ -906,7 +986,7 @@ async def ship_order(
 async def complete_order(
     db: AsyncSession, actor: User, order_id: int, ip: str | None
 ) -> OrderOut:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status != "shipping":
         raise UnprocessableError("Chỉ có thể hoàn thành đơn hàng đang giao")
 
@@ -949,7 +1029,7 @@ async def complete_order(
 async def cancel_order(
     db: AsyncSession, actor: User, order_id: int, body: OrderActionIn, ip: str | None
 ) -> OrderOut:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status not in ("pending", "confirmed", "paid"):
         raise UnprocessableError(
             "Chỉ có thể hủy đơn hàng ở trạng thái Mới tạo, Đã thanh toán hoặc Đã xác nhận"
@@ -1046,11 +1126,11 @@ async def cancel_order(
 
 
 async def delete_order(db: AsyncSession, actor: User, order_id: int, ip: str | None) -> None:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status != "pending" or order.payment_status == "paid":
         raise ConflictError("Chỉ có thể xóa đơn hàng chưa thanh toán đang ở trạng thái Mới tạo")
 
-    # Nhả giữ chỗ nếu đơn Storefront đang ở trạng thái pending có phân bổ kho
+    # Nhả giữ chỗ của đơn đang xóa
     reserved_allocs = (
         await db.scalars(
             select(OrderLotAllocation).where(
@@ -1074,6 +1154,18 @@ async def delete_order(db: AsyncSession, actor: User, order_id: int, ip: str | N
             lot = lot_map.get(alloc.lot_id)
             if lot is not None:
                 lot.reserved_quantity = max(Decimal("0"), lot.reserved_quantity - alloc.quantity)
+                db.add(
+                    StockMovement(
+                        lot_id=lot.id,
+                        movement_type="RELEASE",
+                        quantity=alloc.quantity,
+                        balance_after=lot.quantity_on_hand - lot.reserved_quantity,
+                        reference_type="order",
+                        reference_id=order.order_code,
+                        note=f"Nhả giữ chỗ do xóa đơn {order.order_code}",
+                        created_by_id=actor.id,
+                    )
+                )
 
     items = (await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all()
     before = _order_snapshot(order, list(items))

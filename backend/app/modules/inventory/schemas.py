@@ -84,7 +84,7 @@ class StockMovementOut(BaseModel):
     reference_type: str | None
     reference_id: str | None
     note: str | None
-    created_by_id: int
+    created_by_id: int | None
     created_by_name: str
     created_at: datetime
 

@@ -20,7 +20,7 @@ export function ReservedActionModal({
   onSubmit,
   onClose,
 }: ReservedActionModalProps) {
-  const [quantity, setQuantity] = useState(String(lot.reservedQuantity));
+  const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [quantityError, setQuantityError] = useState<string | undefined>();
@@ -63,6 +63,7 @@ export function ReservedActionModal({
               {lot.reservedQuantity.toLocaleString("vi-VN")} {lot.unit}
             </strong>
           </div>
+          <div className="mt-0.5">Chỉ thao tác được phần giữ thủ công, không gồm đơn hàng/giỏ hàng.</div>
         </div>
 
         <TextField
