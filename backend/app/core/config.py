@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     redis_url: str = ""  # vd: redis://redis:6379/0 ; để trống -> cache trong bộ nhớ tiến trình
     iot_cache_ttl_seconds: int = Field(default=45, ge=30, le=60)  # SRS: cache ticker 30–60s
     trace_base_url: str = "https://trace.mekonggreenai.vn"  # URL TXNG (Dự án 3)
+    # FR-ERP-09: gửi lô thành phẩm và mã thùng sang Dự án 3. Để trống URL -> chưa gửi
+    trace_sync_url: str = ""
+    trace_sync_token: str = ""
+    # Mã doanh nghiệp GS1 (7-10 số, VN bắt đầu bằng 893). Để trống -> sinh mã thùng thử nghiệm
+    sscc_company_prefix: str = ""
     cart_reservation_minutes: int = Field(default=15, ge=1, le=120)  # FR-EC-05: giữ chỗ tồn kho 15 phút
 
     # --- Thanh toán đa kênh (T08): VietQR / VNPay / MoMo ---
@@ -90,6 +95,14 @@ class Settings(BaseSettings):
     viettelpost_api_url: str = "https://partner.viettelpost.vn"
     viettelpost_token: str = ""
     viettelpost_webhook_secret: str = "dev-vtp-webhook-secret-2026"
+
+    @field_validator("sscc_company_prefix")
+    @classmethod
+    def _check_sscc_prefix(cls, v):
+        v = v.strip()
+        if v and not (v.isascii() and v.isdigit() and 7 <= len(v) <= 10):
+            raise ValueError("SSCC_COMPANY_PREFIX phải là 7-10 chữ số")
+        return v
 
     @field_validator("trace_base_url", mode="before")
     @classmethod

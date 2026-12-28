@@ -4,13 +4,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.request import client_ip
 from app.modules.auth.deps import has_permission, require_permission
-from app.modules.inventory import service
+from app.modules.inventory import cartons, service
 from app.modules.inventory.schemas import (
     FefoOperationOut,
     InventoryFormOptionsOut,
     InventoryLotOut,
     IssueBatchBomIn,
     IssueFefoIn,
+    LotCartonsCreateIn,
+    LotCartonsOut,
     LotPackagingOut,
     LotReservationActionIn,
     ReceiveLotIn,
@@ -175,3 +177,44 @@ async def return_lot_packaging(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.return_lot_packaging(db, actor, lot_id, client_ip(request))
+
+
+@router.get("/lots/{lot_id}/cartons", response_model=LotCartonsOut)
+async def get_lot_cartons(
+    lot_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await cartons.get_lot_cartons(db, lot_id)
+
+
+@router.post("/lots/{lot_id}/cartons", response_model=LotCartonsOut)
+async def create_lot_cartons(
+    lot_id: int,
+    body: LotCartonsCreateIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await cartons.create_lot_cartons(db, actor, lot_id, body.units_per_carton, client_ip(request))
+
+
+@router.delete("/lots/{lot_id}/cartons", response_model=LotCartonsOut)
+async def delete_lot_cartons(
+    lot_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await cartons.delete_lot_cartons(db, actor, lot_id, client_ip(request))
+
+
+@router.post("/lots/{lot_id}/cartons/sync", response_model=LotCartonsOut)
+async def sync_lot_cartons(
+    lot_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await cartons.sync_lot_cartons(db, actor, lot_id, client_ip(request))
+

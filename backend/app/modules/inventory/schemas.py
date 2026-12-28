@@ -180,3 +180,27 @@ class LotPackagingOut(BaseModel):
     issued: bool
     has_bom: bool
     items: list[PackagingLineOut]
+
+
+class LotCartonsCreateIn(BaseModel):
+    units_per_carton: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+
+
+class LotCartonOut(BaseModel):
+    sscc: str
+    seq: int
+    quantity: Decimal
+
+
+class LotCartonsOut(BaseModel):
+    lot_code: str
+    batch_code: str | None
+    unit: str
+    initial_quantity: Decimal
+    cartons: list[LotCartonOut]
+    test_codes: bool          # mã sinh khi chưa có mã doanh nghiệp GS1
+    editable: bool            # còn tạo lại / xóa được (hàng chưa rời kho)
+    sync_configured: bool
+    synced_at: datetime | None
+    sync_error: str | None = None
+

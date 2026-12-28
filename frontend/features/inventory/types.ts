@@ -187,3 +187,29 @@ export interface LotPackaging {
   hasBom: boolean;
   items: { sku: string; productName: string; unit: string; quantity: number; available: number | null }[];
 }
+
+export interface LotCartonsDto {
+  lot_code: string;
+  batch_code: string | null;
+  unit: string;
+  initial_quantity: string | number;
+  cartons: { sscc: string; seq: number; quantity: string | number }[];
+  test_codes: boolean;
+  editable: boolean;
+  sync_configured: boolean;
+  synced_at: string | null;
+  sync_error: string | null;
+}
+
+export interface LotCartons {
+  batchCode: string | null;
+  unit: string;
+  initialQuantity: number;
+  cartons: { sscc: string; seq: number; quantity: number }[];
+  testCodes: boolean;
+  editable: boolean;
+  syncConfigured: boolean;
+  syncedAt: string | null;
+  syncError: string | null;
+}
+

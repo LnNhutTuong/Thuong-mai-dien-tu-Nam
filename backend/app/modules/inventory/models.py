@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, String, func
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import Base, TimestampMixin
@@ -42,6 +42,25 @@ class InventoryLot(Base, TimestampMixin):
     created_by_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), index=True
     )
+    # FR-ERP-09: lần gần nhất Dự án 3 nhận đủ thông tin lô và mã thùng; None = chưa gửi hoặc đã đổi
+    trace_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LotCarton(Base):
+    """Một thùng của lô thành phẩm, mang mã SSCC 18 số (FR-ERP-09)."""
+
+    __tablename__ = "lot_cartons"
+    __table_args__ = (UniqueConstraint("lot_id", "seq", name="uq_lot_cartons_lot_seq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lot_id: Mapped[int] = mapped_column(
+        ForeignKey("inventory_lots.id", ondelete="RESTRICT"), index=True
+    )
+    # chỉ trống trong lúc đang tạo: mã được tính từ id của dòng nên phải ghi dòng trước
+    sscc: Mapped[str | None] = mapped_column(String(18), unique=True, nullable=True)
+    seq: Mapped[int] = mapped_column()
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class StockMovement(Base):

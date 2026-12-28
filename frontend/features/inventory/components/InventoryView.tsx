@@ -28,6 +28,7 @@ import { useInventory } from "../hooks/useInventory";
 import type { InventoryLot } from "../types";
 import { EditLotModal } from "./EditLotModal";
 import { FefoActionModal } from "./FefoActionModal";
+import { LotCartonsModal } from "./LotCartonsModal";
 import { LotPackagingModal } from "./LotPackagingModal";
 import { ReceiveLotModal } from "./ReceiveLotModal";
 import { ReservedActionModal } from "./ReservedActionModal";
@@ -84,6 +85,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
   } | null>(null);
   const [editing, setEditing] = useState<InventoryLot | null>(null);
   const [packagingLot, setPackagingLot] = useState<InventoryLot | null>(null);
+  const [cartonLot, setCartonLot] = useState<InventoryLot | null>(null);
   const [deleting, setDeleting] = useState<InventoryLot | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -364,6 +366,11 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                                     Bao bì đóng gói
                                   </DropdownMenuItem>
                                 )}
+                                {canUpdate && lot.productType === "finished_good" && (
+                                  <DropdownMenuItem onClick={() => setCartonLot(lot)}>
+                                    Mã thùng (SSCC)
+                                  </DropdownMenuItem>
+                                )}
                                 {canUpdate && lot.reservedQuantity > 0 && (
                                   <>
                                     <DropdownMenuItem
@@ -563,6 +570,10 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
           onChanged={reload}
           onClose={() => setPackagingLot(null)}
         />
+      )}
+
+      {cartonLot && (
+        <LotCartonsModal lot={cartonLot} canUpdate={canUpdate} onClose={() => setCartonLot(null)} />
       )}
 
       {editing && (

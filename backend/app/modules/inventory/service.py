@@ -11,7 +11,7 @@ from app.modules.audit.service import write_audit
 from app.modules.batches.models import ProductionBatch, ProductionBatchItem
 from app.modules.batches.service import drying_blocker
 from app.modules.cart.models import InventoryReservation
-from app.modules.inventory.models import InventoryLot, StockMovement
+from app.modules.inventory.models import InventoryLot, LotCarton, StockMovement
 from app.modules.inventory.schemas import (
     FefoAllocationOut,
     FefoOperationOut,
@@ -439,6 +439,10 @@ async def _is_lot_untouched(db: AsyncSession, lot: InventoryLot) -> bool:
     return lot.lot_code not in await _lots_with_packaging(db, [lot.lot_code])
 
 
+async def _has_cartons(db: AsyncSession, lot_id: int) -> bool:
+    return await db.scalar(select(LotCarton.id).where(LotCarton.lot_id == lot_id).limit(1)) is not None
+
+
 async def update_lot(
     db: AsyncSession, actor: User, lot_id: int, body: UpdateLotIn, ip: str | None
 ) -> InventoryLotOut:
@@ -480,12 +484,15 @@ async def update_lot(
 
     untouched = await _is_lot_untouched(db, lot)
     before = _lot_snapshot(lot)
+    has_cartons = await _has_cartons(db, lot.id)
 
     if body.quantity is not None and body.quantity != lot.initial_quantity:
         if not untouched:
             raise ConflictError(
                 "Lô đã phát sinh xuất kho, giữ chỗ hoặc đã xuất bao bì, không thể sửa số lượng nhập ban đầu"
             )
+        if has_cartons:
+            raise ConflictError("Lô đã có mã thùng, hãy xóa mã thùng trước khi sửa số lượng")
         lot.initial_quantity = body.quantity
         lot.quantity_on_hand = body.quantity
         in_mv = await db.scalar(
@@ -509,6 +516,11 @@ async def update_lot(
     lot.unit_cost = new_cost
     if "document_no" in sent:
         lot.document_no = (body.document_no or "").strip() or None
+
+    if has_cartons and (body.mfg_date, body.expiry_date) != (lot.mfg_date, lot.expiry_date):
+        if body.mfg_date is None:
+            raise ConflictError("Lô đã có mã thùng, không bỏ trống được ngày sản xuất")
+        lot.trace_synced_at = None   # Dự án 3 đang giữ ngày cũ, cần gửi lại
 
     lot.warehouse_id = wh.id
     lot.bin_id = bin_obj.id if bin_obj else None
@@ -546,6 +558,8 @@ async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None)
         raise ConflictError(
             "Không thể xóa lô đã phát sinh xuất kho, đang giữ chỗ hoặc đã xuất bao bì"
         )
+    if await _has_cartons(db, lot.id):
+        raise ConflictError("Lô đã có mã thùng, hãy xóa mã thùng trước khi xóa phiếu nhập")
 
     before = _lot_snapshot(lot)
     priced_product = await _lock_product(db, lot.product_id) if lot.unit_cost is not None else None
