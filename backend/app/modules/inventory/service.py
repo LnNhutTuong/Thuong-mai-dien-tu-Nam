@@ -9,6 +9,7 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.core.locks import LOT_CODE, get_for_update, xact_lock
 from app.modules.audit.service import write_audit
 from app.modules.batches.models import ProductionBatch, ProductionBatchItem
+from app.modules.batches.service import drying_blocker
 from app.modules.cart.models import InventoryReservation
 from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.inventory.schemas import (
@@ -272,6 +273,10 @@ async def receive_lot(
             raise UnprocessableError(
                 "Chỉ được nhập kho thành phẩm từ Lô đã hoàn thành chặng Sấy lạnh & Đóng gói"
             )
+        # lô cũ chưa có phiếu hái vẫn nhập được; đã ghi phiếu thì phải sấy đạt hết
+        reason = await drying_blocker(db, batch.id, require_harvest=False)
+        if reason:
+            raise UnprocessableError(f"Chưa nhập kho được: {reason}")
 
     today = date.today()
     received_dt = body.received_date or today

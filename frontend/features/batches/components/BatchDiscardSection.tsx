@@ -13,6 +13,8 @@ import {
   type ActionResult,
   type BatchDiscard,
   type BatchDiscardInput,
+  type BatchStageLog,
+  BATCH_STAGES,
   type Contaminant,
   type ProductionBatch,
 } from "../types";
@@ -23,6 +25,7 @@ export interface BatchDiscardSectionProps {
   canDelete: boolean;
   onAdd: (id: number, input: BatchDiscardInput) => Promise<ActionResult>;
   onRemove: (discardId: number) => Promise<ActionResult>;
+  onRevertStage: (logId: number) => Promise<ActionResult>;
   onLoadPhoto: (discardId: number) => Promise<string>;
 }
 
@@ -34,6 +37,7 @@ export function BatchDiscardSection({
   canDelete,
   onAdd,
   onRemove,
+  onRevertStage,
   onLoadPhoto,
 }: BatchDiscardSectionProps) {
   const [quantity, setQuantity] = useState("");
@@ -46,7 +50,11 @@ export function BatchDiscardSection({
   const [photo, setPhoto] = useState<{ id: number; url: string } | null>(null);
   const [deleting, setDeleting] = useState<BatchDiscard | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [reverting, setReverting] = useState<BatchStageLog | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // bịch loại nhập ở bước chuyển chặng không có phiếu hủy, nhưng vẫn phải sửa được khi ghi nhầm
+  const stageRejections = batch.stageLogs.filter((log) => log.rejectedBags > 0);
+  const stageLabel = (code: string) => BATCH_STAGES.find((s) => s.code === code)?.label ?? code;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -103,6 +111,14 @@ export function BatchDiscardSection({
     await onRemove(deleting.id);
     setRemoving(false);
     setDeleting(null);
+  }
+
+  async function confirmRevert() {
+    if (!reverting) return;
+    setRemoving(true);
+    await onRevertStage(reverting.id);
+    setRemoving(false);
+    setReverting(null);
   }
 
   return (
@@ -164,8 +180,35 @@ export function BatchDiscardSection({
         </form>
       )}
 
+      {canUpdate && batch.activeBagCount === 0 && (
+        <p className="text-xs text-slate-500">Lô không còn bịch nào để hủy.</p>
+      )}
+
+      {stageRejections.length > 0 && (
+        <ul className="space-y-1.5 text-xs">
+          {stageRejections.map((log) => (
+            <li
+              key={log.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 bg-slate-50 px-3 py-2"
+            >
+              <span className="font-medium text-slate-800">
+                {log.rejectedBags.toLocaleString("vi-VN")} bịch · loại khi chuyển sang {stageLabel(log.toStatus)}
+              </span>
+              <span className="flex items-center gap-3 text-slate-500">
+                {log.changedByName} · {new Date(log.changedAt).toLocaleString("vi-VN")}
+                {canDelete && (
+                  <button type="button" className="text-red-600 underline" onClick={() => setReverting(log)}>
+                    Xóa (ghi nhầm)
+                  </button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {batch.discards.length === 0 ? (
-        <p className="text-xs text-slate-500">Chưa có phiếu hủy nào.</p>
+        stageRejections.length === 0 && <p className="text-xs text-slate-500">Chưa có phiếu hủy nào.</p>
       ) : (
         <ul className="space-y-1.5 text-xs">
           {batch.discards.map((d) => (
@@ -209,6 +252,18 @@ export function BatchDiscardSection({
         loading={removing}
         onConfirm={() => void confirmRemove()}
         onCancel={() => setDeleting(null)}
+      />
+      <ConfirmDialog
+        open={reverting !== null}
+        title="Trả lại bịch đã loại?"
+        description={
+          reverting
+            ? `${reverting.rejectedBags} bịch loại khi chuyển sang ${stageLabel(reverting.toStatus)} sẽ được cộng lại vào lô. Chặng của lô không đổi. Thao tác được ghi vào nhật ký kiểm toán.`
+            : ""
+        }
+        loading={removing}
+        onConfirm={() => void confirmRevert()}
+        onCancel={() => setReverting(null)}
       />
     </div>
   );

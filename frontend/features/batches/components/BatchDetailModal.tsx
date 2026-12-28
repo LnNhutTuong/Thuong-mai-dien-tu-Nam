@@ -16,7 +16,9 @@ import {
   type BatchUpdateInput,
   type ProductionBatch,
 } from "../types";
+import { todayIso } from "../date";
 import { BatchDiscardSection, type BatchDiscardSectionProps } from "./BatchDiscardSection";
+import { BatchHarvestSection, type BatchHarvestSectionProps } from "./BatchHarvestSection";
 
 export interface BatchDetailModalProps {
   batch: ProductionBatch;
@@ -26,6 +28,11 @@ export interface BatchDetailModalProps {
   onAddDiscard: BatchDiscardSectionProps["onAdd"];
   onRemoveDiscard: BatchDiscardSectionProps["onRemove"];
   onLoadDiscardPhoto: BatchDiscardSectionProps["onLoadPhoto"];
+  onRevertRejection: BatchDiscardSectionProps["onRevertStage"];
+  onAddHarvest: BatchHarvestSectionProps["onAddHarvest"];
+  onRemoveHarvest: BatchHarvestSectionProps["onRemoveHarvest"];
+  onAddDryingRun: BatchHarvestSectionProps["onAddRun"];
+  onRemoveDryingRun: BatchHarvestSectionProps["onRemoveRun"];
   onUpdate: (id: number, input: BatchUpdateInput) => Promise<ActionResult>;
   onAdvance: (id: number, input: BatchAdvanceInput) => Promise<ActionResult>;
   onIssueMaterials: (id: number) => Promise<ActionResult>;
@@ -33,16 +40,8 @@ export interface BatchDetailModalProps {
 }
 
 type DetailFieldErrors = Partial<
-  Record<"rejectedBags" | "freshYieldKg" | "dryYieldKg" | "expectedEndDate" | "actualEndDate", string>
+  Record<"rejectedBags" | "expectedEndDate" | "actualEndDate", string>
 >;
-
-function todayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 export function BatchDetailModal({
   batch,
@@ -52,6 +51,11 @@ export function BatchDetailModal({
   onAddDiscard,
   onRemoveDiscard,
   onLoadDiscardPhoto,
+  onRevertRejection,
+  onAddHarvest,
+  onRemoveHarvest,
+  onAddDryingRun,
+  onRemoveDryingRun,
   onUpdate,
   onAdvance,
   onIssueMaterials,
@@ -60,13 +64,23 @@ export function BatchDetailModal({
   const currentIdx = BATCH_STAGES.findIndex((s) => s.code === batch.status);
   const nextStage = currentIdx >= 0 && currentIdx < BATCH_STAGES.length - 1 ? BATCH_STAGES[currentIdx + 1] : null;
 
+  // chỉ chặn bước sang Sấy lạnh & Đóng gói; server kiểm tra lại cùng điều kiện này
+  const dryingBlocker =
+    nextStage?.code !== "say_lanh_dong_goi"
+      ? null
+      : batch.harvests.length === 0
+        ? "chưa ghi đợt hái nào"
+        : batch.harvests.some((h) => h.dryingRunId === null)
+          ? "còn đợt hái chưa sấy"
+          : batch.dryingRuns.some((r) => !r.moistureOk)
+            ? "có mẻ sấy độ ẩm cuối chưa dưới 12%"
+            : null;
+
   const [warehouseId, setWarehouseId] = useState(batch.warehouseId ? String(batch.warehouseId) : "");
   const [binId, setBinId] = useState(batch.binId ? String(batch.binId) : "");
   const [assigneeId, setAssigneeId] = useState(batch.assigneeId ? String(batch.assigneeId) : "");
   const [expectedEndDate, setExpectedEndDate] = useState(batch.expectedEndDate ?? "");
   const [actualEndDate, setActualEndDate] = useState(batch.actualEndDate ?? "");
-  const [freshYieldKg, setFreshYieldKg] = useState(batch.freshYieldKg !== null ? String(batch.freshYieldKg) : "");
-  const [dryYieldKg, setDryYieldKg] = useState(batch.dryYieldKg !== null ? String(batch.dryYieldKg) : "");
   const [note, setNote] = useState(batch.note ?? "");
 
   const [rejectedBags, setRejectedBags] = useState("0");
@@ -119,8 +133,6 @@ export function BatchDetailModal({
       assigneeId: assigneeId ? Number(assigneeId) : null,
       expectedEndDate: expectedEndDate || null,
       actualEndDate: actualEndDate || null,
-      freshYieldKg: freshYieldKg !== "" ? Number(freshYieldKg) : null,
-      dryYieldKg: dryYieldKg !== "" ? Number(dryYieldKg) : null,
       note: note.trim() || null,
     });
     setSavingInfo(false);
@@ -137,13 +149,6 @@ export function BatchDetailModal({
     } else if (batch.rejectedBagCount + rej > batch.bagCount) {
       nextErrors.rejectedBags = `Tổng số bịch loại không được vượt quá ${batch.bagCount.toLocaleString("vi-VN")} bịch (còn lại tối đa ${batch.activeBagCount.toLocaleString("vi-VN")} bịch)`;
     }
-    if (freshYieldKg !== "" && (!Number.isFinite(Number(freshYieldKg)) || Number(freshYieldKg) < 0)) {
-      nextErrors.freshYieldKg = "Sản lượng tươi không được âm";
-    }
-    if (dryYieldKg !== "" && (!Number.isFinite(Number(dryYieldKg)) || Number(dryYieldKg) < 0)) {
-      nextErrors.dryYieldKg = "Sản lượng khô không được âm";
-    }
-
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       notify.error("Thông tin chuyển chặng chưa hợp lệ", Object.values(nextErrors)[0]);
@@ -155,8 +160,6 @@ export function BatchDetailModal({
     const result = await onAdvance(batch.id, {
       toStatus: nextStage.code,
       rejectedBags: rej,
-      freshYieldKg: freshYieldKg !== "" ? Number(freshYieldKg) : null,
-      dryYieldKg: dryYieldKg !== "" ? Number(dryYieldKg) : null,
       actualEndDate: actualEndDate || null,
       note: stageNote.trim() || null,
     });
@@ -222,58 +225,47 @@ export function BatchDetailModal({
             <div className="text-sm font-semibold text-emerald-900">
               Chuyển sang chặng tiếp theo: {nextStage.label}
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <TextField
-                label="Bịch loại khác (không do mốc)"
-                hint="Bịch nhiễm mốc ghi ở mục Hủy bịch nhiễm"
-                type="number"
-                min={0}
-                step={1}
-                value={rejectedBags}
-                error={fieldErrors.rejectedBags}
-                onChange={(e) => {
-                  setRejectedBags(e.target.value);
-                  setFieldErrors((prev) => ({ ...prev, rejectedBags: undefined }));
-                }}
-              />
-              <TextField
-                label="Sản lượng tươi (kg)"
-                type="number"
-                min={0}
-                step="0.001"
-                value={freshYieldKg}
-                error={fieldErrors.freshYieldKg}
-                onChange={(e) => {
-                  setFreshYieldKg(e.target.value);
-                  setFieldErrors((prev) => ({ ...prev, freshYieldKg: undefined }));
-                }}
-              />
-              <TextField
-                label="Sản lượng khô (kg)"
-                type="number"
-                min={0}
-                step="0.001"
-                value={dryYieldKg}
-                error={fieldErrors.dryYieldKg}
-                onChange={(e) => {
-                  setDryYieldKg(e.target.value);
-                  setFieldErrors((prev) => ({ ...prev, dryYieldKg: undefined }));
-                }}
-              />
-            </div>
+            <TextField
+              label="Bịch loại khác (không do mốc)"
+              hint="Bịch nhiễm mốc ghi ở mục Hủy bịch nhiễm"
+              type="number"
+              min={0}
+              step={1}
+              value={rejectedBags}
+              error={fieldErrors.rejectedBags}
+              onChange={(e) => {
+                setRejectedBags(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, rejectedBags: undefined }));
+              }}
+            />
             <TextField
               label="Ghi chú chuyển chặng"
               placeholder="Nhật ký hấp, tình trạng sợi, kiểm tra nhiễm..."
               value={stageNote}
               onChange={(e) => setStageNote(e.target.value)}
             />
+            {dryingBlocker && (
+              <p role="status" className="text-sm font-medium text-amber-800">
+                Chưa chuyển chặng được: {dryingBlocker}. Ghi ở mục Thu hoạch &amp; sấy lạnh bên dưới.
+              </p>
+            )}
             <div className="flex justify-end">
-              <Button type="submit" disabled={advancing}>
+              <Button type="submit" disabled={advancing || dryingBlocker !== null}>
                 {advancing ? "Đang chuyển..." : `Xác nhận chuyển → ${nextStage.label}`}
               </Button>
             </div>
           </form>
         )}
+
+        <BatchHarvestSection
+          batch={batch}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          onAddHarvest={onAddHarvest}
+          onRemoveHarvest={onRemoveHarvest}
+          onAddRun={onAddDryingRun}
+          onRemoveRun={onRemoveDryingRun}
+        />
 
         <BatchDiscardSection
           batch={batch}
@@ -281,11 +273,12 @@ export function BatchDetailModal({
           canDelete={canDelete}
           onAdd={onAddDiscard}
           onRemove={onRemoveDiscard}
+          onRevertStage={onRevertRejection}
           onLoadPhoto={onLoadDiscardPhoto}
         />
 
         <form noValidate onSubmit={handleSaveInfo} className="space-y-3 rounded-lg border border-slate-200 p-3">
-          <div className="text-sm font-semibold text-slate-800">Thông tin theo dõi &amp; sản lượng</div>
+          <div className="text-sm font-semibold text-slate-800">Thông tin theo dõi</div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <SelectField
               label="Kho / Nhà trồng"

@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from tests.conftest import ADMIN, KTV, QUANLY, auth_headers
+from tests.conftest import ADMIN, KTV, QUANLY, auth_headers, harvest_and_dry
 
 
 async def _setup_formula(client, headers):
@@ -160,10 +160,12 @@ async def test_batch_six_stage_sequential_flow_and_guards(client):
         ("hap_121", 10, None, None),
         ("uom_soi", 20, None, None),
         ("ra_qua_the", 15, None, None),
-        ("thu_hoach", 5, "180.500", None),
-        ("say_lanh_dong_goi", 0, "180.500", "22.400"),
+        ("thu_hoach", 5, None, None),
+        ("say_lanh_dong_goi", 0, None, None),
     ]
     for to_status, rej, fresh, dry in stages:
+        if to_status == "say_lanh_dong_goi":
+            await harvest_and_dry(client, h, bid, fresh_kg="180.500", dry_kg="22.400")
         res = await client.post(
             f"/api/v1/batches/{bid}/advance",
             headers=h,
