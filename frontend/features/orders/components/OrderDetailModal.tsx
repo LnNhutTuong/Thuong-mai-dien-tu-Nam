@@ -1,11 +1,26 @@
 "use client";
 
-import { Truck } from "lucide-react";
+import { Pencil, Printer, Truck } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Modal } from "@/shared/ui/Modal";
-import type { ActionResult, Order, ShippingProviderCode } from "../types";
+import { canEditRecipient, canPick, canPrintLabel } from "../eligibility";
+import type {
+  ActionResult,
+  Order,
+  OrderRecipientInput,
+  OrderReturnInput,
+  ShippingProviderCode,
+} from "../types";
+import { OrderRecipientForm } from "./OrderRecipientForm";
+import { OrderReturnForm } from "./OrderReturnForm";
+
+const PROVIDER_NAMES: Record<ShippingProviderCode, string> = {
+  ghtk: "GHTK",
+  ghn: "GHN",
+  viettelpost: "Viettel Post",
+};
 
 export interface OrderDetailModalProps {
   order: Order;
@@ -15,6 +30,11 @@ export interface OrderDetailModalProps {
   onShip: (id: number) => Promise<ActionResult>;
   onComplete: (id: number) => Promise<ActionResult>;
   onCancel: (id: number) => Promise<ActionResult>;
+  onEditRecipient: (id: number, input: OrderRecipientInput) => Promise<ActionResult>;
+  onReturn: (id: number, input: OrderReturnInput) => Promise<ActionResult>;
+  onRefund: (id: number) => Promise<ActionResult>;
+  onPrintPickList: (id: number) => void;
+  onPrintLabel: (id: number) => void;
   onClose: () => void;
 }
 
@@ -26,16 +46,37 @@ export function OrderDetailModal({
   onShip,
   onComplete,
   onCancel,
+  onEditRecipient,
+  onReturn,
+  onRefund,
+  onPrintPickList,
+  onPrintLabel,
   onClose,
 }: OrderDetailModalProps) {
+  const [returning, setReturning] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [provider, setProvider] = useState<ShippingProviderCode>("ghtk");
+  const [confirmingShip, setConfirmingShip] = useState(false);
 
   async function runAction(fn: () => Promise<ActionResult>) {
     setBusy(true);
     await fn();
     setBusy(false);
   }
+
+  async function createShipment() {
+    await runAction(() => onCreateShipment(order.id, provider));
+    setConfirmingShip(false);
+  }
+
+  const editable = canUpdate && canEditRecipient(order);
+  const missing = [
+    !order.customerPhone && "số điện thoại",
+    !order.shippingAddress && "địa chỉ giao",
+  ]
+    .filter(Boolean)
+    .join(" và ");
 
   const canCreate3pl =
     canUpdate &&
@@ -78,9 +119,17 @@ export function OrderDetailModal({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-          {order.shippingAddress && (
-            <div>
-              <strong>Địa chỉ giao:</strong> {order.shippingAddress}
+          {(order.shippingAddress || editable) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                <strong>Địa chỉ giao:</strong> {order.shippingAddress || "Chưa có"}
+              </span>
+              {editable && !editing && (
+                <Button size="sm" variant={missing ? "primary" : "tonal"} onClick={() => setEditing(true)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                  {missing ? "Thêm SĐT / địa chỉ" : "Sửa SĐT / địa chỉ"}
+                </Button>
+              )}
             </div>
           )}
           {order.trackingNo && (
@@ -95,6 +144,27 @@ export function OrderDetailModal({
             </div>
           )}
         </div>
+
+        {canUpdate && order.trackingNo && order.status === "shipping" && !order.isReturned && (
+          <p className="rounded-lg border border-amber-400 bg-amber-50 p-2.5 text-xs text-amber-900">
+            Muốn hủy vận đơn này: hủy trên app/web {order.shippingProvider?.toUpperCase()} trước, rồi bấm “Hoàn hàng”
+            để trả hàng về kho. Hệ thống này không tự hủy bên hãng vận chuyển.
+          </p>
+        )}
+
+        {editing && editable && (
+          <OrderRecipientForm
+            order={order}
+            onSubmit={(input) => onEditRecipient(order.id, input)}
+            onCancel={() => setEditing(false)}
+          />
+        )}
+
+        {order.note && (
+          <p className="break-words text-xs text-slate-600">
+            <strong>Ghi chú:</strong> {order.note}
+          </p>
+        )}
 
         <div className="overflow-x-auto rounded-lg border border-slate-200">
           <table className="w-full text-left text-xs">
@@ -141,8 +211,10 @@ export function OrderDetailModal({
                               ? "Đã xuất"
                               : a.status === "restored"
                                 ? "Đã hoàn kho"
-                                : a.status === "released"
-                                  ? "Đã hủy"
+                                : a.status === "discarded"
+                                  ? "Hàng hỏng, không nhập lại"
+                                  : a.status === "released"
+                                    ? "Đã hủy"
                                   : "Giữ chỗ"}
                             )
                           </span>
@@ -174,11 +246,67 @@ export function OrderDetailModal({
             </div>
             <Button
               size="sm"
-              disabled={busy}
-              onClick={() => void runAction(() => onCreateShipment(order.id, provider))}
+              disabled={busy || Boolean(missing) || confirmingShip}
+              onClick={() => setConfirmingShip(true)}
             >
               Tạo vận đơn &amp; Xuất kho
             </Button>
+            {missing && (
+              <p className="w-full text-xs text-amber-700">
+                Đơn thiếu {missing}. Bấm “Thêm SĐT / địa chỉ” để bổ sung trước khi tạo vận đơn.
+              </p>
+            )}
+            {confirmingShip && !missing && (
+              <div
+                role="alertdialog"
+                aria-label="Xác nhận tạo vận đơn"
+                className="w-full rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-900"
+              >
+                <p className="font-semibold">
+                  Tạo vận đơn {PROVIDER_NAMES[provider]} cho đơn {order.orderCode}?
+                </p>
+                <p className="mt-1">
+                  Kho sẽ bị trừ ngay. Sau đó không sửa được SĐT, địa chỉ, không hủy đơn được và không in được phiếu
+                  nhặt hàng, phiếu giao hàng nội bộ.
+                </p>
+                <p className="mt-1 font-semibold">
+                  Nếu bấm nhầm: hủy vận đơn trên app/web {PROVIDER_NAMES[provider]} trước, rồi bấm “Hoàn hàng” ở đây.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button size="sm" disabled={busy} onClick={() => void createShipment()}>
+                    {busy ? "Đang tạo..." : "Xác nhận tạo vận đơn"}
+                  </Button>
+                  <Button size="sm" variant="neutral" disabled={busy} onClick={() => setConfirmingShip(false)}>
+                    Thôi
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {returning && (
+          <OrderReturnForm
+            order={order}
+            onSubmit={(input) => onReturn(order.id, input)}
+            onCancel={() => setReturning(false)}
+          />
+        )}
+
+        {(canPick(order) || canPrintLabel(order)) && (
+          <div className="flex flex-wrap gap-2">
+            {canPick(order) && (
+              <Button size="sm" variant="tonal" onClick={() => onPrintPickList(order.id)}>
+                <Printer className="h-3.5 w-3.5" />
+                Phiếu nhặt hàng
+              </Button>
+            )}
+            {canPrintLabel(order) && (
+              <Button size="sm" variant="tonal" onClick={() => onPrintLabel(order.id)}>
+                <Printer className="h-3.5 w-3.5" />
+                In phiếu giao hàng nội bộ
+              </Button>
+            )}
           </div>
         )}
 
@@ -191,7 +319,7 @@ export function OrderDetailModal({
             )}
             {canUpdate && (order.status === "confirmed" || order.status === "paid") && (
               <Button
-                variant="secondary"
+                variant="tonal"
                 disabled={busy}
                 onClick={() => void runAction(() => onShip(order.id))}
               >
@@ -203,13 +331,22 @@ export function OrderDetailModal({
                 Hoàn thành đơn
               </Button>
             )}
+            {canUpdate && (order.status === "shipping" || order.status === "completed") && !returning && (
+              <Button variant="tonal" disabled={busy} onClick={() => setReturning(true)}>
+                Hoàn hàng
+              </Button>
+            )}
+            {canUpdate && order.isReturned && order.paymentStatus === "paid" && (
+              <Button disabled={busy} onClick={() => void runAction(() => onRefund(order.id))}>
+                Đã trả lại tiền cho khách
+              </Button>
+            )}
             {canUpdate &&
               (order.status === "pending" ||
                 order.status === "paid" ||
                 order.status === "confirmed") && (
                 <Button
-                  variant="secondary"
-                  className="text-red-600"
+                  variant="dangerSoft"
                   disabled={busy}
                   onClick={() => void runAction(() => onCancel(order.id))}
                 >
@@ -217,7 +354,7 @@ export function OrderDetailModal({
                 </Button>
               )}
           </div>
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Đóng
           </Button>
         </div>

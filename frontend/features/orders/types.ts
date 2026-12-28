@@ -38,6 +38,7 @@ export interface OrderDto {
   source?: string;
   status: OrderStatus;
   status_label: string;
+  is_returned?: boolean;
   payment_method?: string;
   payment_method_label?: string;
   payment_status?: string;
@@ -101,6 +102,7 @@ export interface Order {
   source: string;
   status: OrderStatus;
   statusLabel: string;
+  isReturned: boolean;
   paymentMethod: string;
   paymentMethodLabel: string;
   paymentStatus: string;
@@ -175,4 +177,57 @@ export interface OrderCreateInput {
   shippingAddress: string | null;
   note: string | null;
   items: { productId: number; quantity: number; unitPrice: number }[];
+}
+
+export interface OrderRecipientInput {
+  customerPhone: string;
+  shippingAddress: string;
+}
+
+export interface OrderReturnInput {
+  reason: string;
+  restock: boolean;
+  refunded: boolean;
+}
+
+export interface PickListDto {
+  orders: { id: number; order_code: string; customer_name: string }[];
+  lines: {
+    lot_id: number;
+    lot_code: string;
+    batch_code: string | null;
+    expiry_date: string | null;
+    warehouse_name: string;
+    bin_code: string | null;
+    sku: string;
+    product_name: string;
+    unit: string;
+    quantity: string | number;
+    orders: { order_code: string; quantity: string | number }[];
+  }[];
+}
+
+export interface PickListLine {
+  lotId: number;
+  lotCode: string;
+  batchCode: string | null;
+  expiryDate: string | null;
+  warehouseName: string;
+  binCode: string | null;
+  sku: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  orders: { orderCode: string; quantity: number }[];
+}
+
+export interface Sender {
+  name: string;
+  phone: string;
+  address: string;
+}
+
+export interface PickList {
+  orders: { id: number; orderCode: string; customerName: string }[];
+  lines: PickListLine[];
 }

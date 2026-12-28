@@ -339,7 +339,7 @@ export function BatchDetailModal({
           />
           {canUpdate && (
             <div className="flex justify-end">
-              <Button type="submit" variant="secondary" disabled={savingInfo}>
+              <Button type="submit" variant="tonal" disabled={savingInfo}>
                 {savingInfo ? "Đang lưu..." : "Lưu thông tin"}
               </Button>
             </div>
@@ -358,7 +358,7 @@ export function BatchDetailModal({
                 <Button
                   type="button"
                   size="sm"
-                  variant="secondary"
+                  variant="tonal"
                   disabled={issuingBom}
                   onClick={async () => {
                     setIssuingBom(true);
@@ -425,7 +425,7 @@ export function BatchDetailModal({
         </div>
 
         <div className="flex justify-end">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Đóng
           </Button>
         </div>

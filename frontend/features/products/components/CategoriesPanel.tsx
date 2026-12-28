@@ -189,7 +189,7 @@ export function CategoriesPanel({
                             <button
                               type="button"
                               aria-label={`Thao tác danh mục ${c.code}`}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-400 bg-slate-100 text-slate-800 shadow-sm transition-colors hover:bg-slate-200"
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </button>
@@ -232,7 +232,7 @@ export function CategoriesPanel({
           </span>
           <div className="flex items-center gap-1.5">
             <Button
-              variant="secondary"
+              variant="neutral"
               size="sm"
               disabled={currentPage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -243,7 +243,7 @@ export function CategoriesPanel({
               {currentPage}
             </span>
             <Button
-              variant="secondary"
+              variant="neutral"
               size="sm"
               disabled={currentPage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
@@ -263,6 +263,7 @@ export function CategoriesPanel({
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title="Xác nhận xóa danh mục"
         description={

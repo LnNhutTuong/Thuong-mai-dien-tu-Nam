@@ -143,7 +143,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesVi
         </div>
         <div className="flex items-center gap-2.5">
           <Button
-            variant="secondary"
+            variant="tonal"
             onClick={() => exportWarehousesCsv(filteredWarehouses)}
             disabled={filteredWarehouses.length === 0}
           >
@@ -397,7 +397,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesVi
                                   <button
                                     type="button"
                                     aria-label={`Thao tác kho ${w.code}`}
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-400 bg-slate-100 text-slate-800 shadow-sm transition-colors hover:bg-slate-200"
                                   >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </button>
@@ -489,6 +489,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesVi
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title="Xác nhận xóa kho"
         description={

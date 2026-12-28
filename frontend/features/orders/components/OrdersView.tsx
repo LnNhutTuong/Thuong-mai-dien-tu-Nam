@@ -12,11 +12,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/ui/DropdownMenu";
+import { Modal } from "@/shared/ui/Modal";
 import { Skeleton } from "@/shared/ui/Skeleton";
+import { canMerge, canPick, canPrintLabel, isSelectable, sameRecipient } from "../eligibility";
 import { useOrders } from "../hooks/useOrders";
 import type { Order, OrderStatus } from "../types";
 import { OrderCreateModal } from "./OrderCreateModal";
 import { OrderDetailModal } from "./OrderDetailModal";
+import { PickListModal } from "./PickListModal";
+import { ShippingLabelModal } from "./ShippingLabelModal";
 
 export interface OrdersViewProps {
   canCreate: boolean;
@@ -44,8 +48,17 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
     ship,
     complete,
     cancel,
+    merge,
+    returnGoods,
+    editRecipient,
+    refund,
     remove,
   } = useOrders();
+  const [checkedIds, setCheckedIds] = useState<number[]>([]);
+  const [pickIds, setPickIds] = useState<number[] | null>(null);
+  const [labelIds, setLabelIds] = useState<number[] | null>(null);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [merging, setMerging] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [channelFilter, setChannelFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
@@ -71,7 +84,9 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((o) => {
-      if (statusFilter && o.status !== statusFilter) return false;
+      if (statusFilter === "returned") {
+        if (!o.isReturned) return false;
+      } else if (statusFilter && (o.status !== statusFilter || o.isReturned)) return false;
       if (channelFilter && o.channel !== channelFilter) return false;
       if (paymentFilter && o.paymentStatus !== paymentFilter) return false;
       if (
@@ -86,6 +101,36 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
       return true;
     });
   }, [orders, statusFilter, channelFilter, paymentFilter, search]);
+
+  // Đơn đã đổi trạng thái hoặc đã bị xóa thì tự rời khỏi danh sách đang chọn
+  const checked = orders
+    .filter((o) => checkedIds.includes(o.id) && isSelectable(o))
+    .sort((a, b) => a.id - b.id);
+  const selectableIds = filteredOrders.filter(isSelectable).map((o) => o.id);
+  const allChecked = selectableIds.length > 0 && selectableIds.every((id) => checkedIds.includes(id));
+  const mergeHint =
+    checked.length < 2
+      ? "Chọn từ 2 đơn để gộp"
+      : !checked.every(canMerge)
+        ? "Chỉ gộp đơn tạo trong ERP, chưa thu tiền, đang Mới tạo hoặc Đã xác nhận"
+        : !sameRecipient(checked)
+          ? "Các đơn phải cùng kênh, tên khách, số điện thoại và địa chỉ"
+          : null;
+  const pickable = checked.filter(canPick);
+  const labelable = checked.filter(canPrintLabel);
+  const labelOrders = orders.filter((o) => labelIds?.includes(o.id));
+
+  function toggle(id: number) {
+    setCheckedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
+
+  async function confirmMerge() {
+    setMerging(true);
+    const result = await merge(checked.map((o) => o.id));
+    setMerging(false);
+    setMergeOpen(false);
+    if (result.ok) setCheckedIds([]);
+  }
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -190,8 +235,40 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
             <option value="shipping">Đang giao (Đã xuất kho)</option>
             <option value="completed">Hoàn thành</option>
             <option value="cancelled">Đã hủy</option>
+            <option value="returned">Đã hoàn hàng</option>
           </select>
         </div>
+
+        {checked.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-emerald-50/60 px-5 py-2.5 text-xs">
+            <span className="font-semibold text-slate-800">Đã chọn {checked.length} đơn</span>
+            {canUpdate && (
+              <Button size="sm" disabled={Boolean(mergeHint)} onClick={() => setMergeOpen(true)}>
+                Gộp đơn
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="tonal"
+              disabled={pickable.length === 0}
+              onClick={() => setPickIds(pickable.map((o) => o.id))}
+            >
+              Phiếu nhặt hàng ({pickable.length})
+            </Button>
+            <Button
+              size="sm"
+              variant="tonal"
+              disabled={labelable.length === 0}
+              onClick={() => setLabelIds(labelable.map((o) => o.id))}
+            >
+              In phiếu giao nội bộ ({labelable.length})
+            </Button>
+            <Button size="sm" variant="neutral" onClick={() => setCheckedIds([])}>
+              Bỏ chọn
+            </Button>
+            {canUpdate && mergeHint && <span className="text-slate-500">{mergeHint}</span>}
+          </div>
+        )}
 
         {loading && orders.length === 0 ? (
           <div className="space-y-3 p-4">
@@ -205,6 +282,15 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
             <table className="w-full min-w-[960px] text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                 <tr>
+                  <th className="w-8 py-3 pl-5">
+                    <input
+                      type="checkbox"
+                      aria-label="Chọn tất cả đơn đang hiện"
+                      checked={allChecked}
+                      disabled={selectableIds.length === 0}
+                      onChange={() => setCheckedIds(allChecked ? [] : selectableIds)}
+                    />
+                  </th>
                   <th className="px-5 py-3">Mã đơn</th>
                   <th className="px-4 py-3">Khách hàng</th>
                   <th className="px-4 py-3">Kênh</th>
@@ -218,6 +304,16 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
               <tbody className="divide-y divide-slate-100">
                 {filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-slate-50/60">
+                    <td className="w-8 py-3.5 pl-5">
+                      {isSelectable(order) && (
+                        <input
+                          type="checkbox"
+                          aria-label={`Chọn đơn ${order.orderCode}`}
+                          checked={checkedIds.includes(order.id)}
+                          onChange={() => toggle(order.id)}
+                        />
+                      )}
+                    </td>
                     <td className="px-5 py-3.5">
                       <div className="font-mono font-semibold text-slate-900">{order.orderCode}</div>
                       <div className="text-[11px] uppercase text-slate-400">{order.source}</div>
@@ -267,7 +363,7 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
                     </td>
                     <td className="whitespace-nowrap px-5 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        <Button size="sm" variant="secondary" onClick={() => setSelectedId(order.id)}>
+                        <Button size="sm" variant="tonal" onClick={() => setSelectedId(order.id)}>
                           Chi tiết / Xử lý
                         </Button>
                         {canDelete && order.status === "pending" && order.paymentStatus !== "paid" && (
@@ -276,14 +372,13 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
                               <button
                                 type="button"
                                 aria-label="Thao tác khác"
-                                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                                className="rounded-lg border border-slate-400 bg-slate-100 p-1.5 text-slate-800 shadow-sm hover:bg-slate-200"
                               >
                                 <MoreHorizontal className="h-4 w-4" />
                               </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem
-                                className="text-red-600"
                                 onClick={() => setDeleting(order)}
                               >
                                 Xóa đơn hàng
@@ -319,11 +414,46 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
           onShip={ship}
           onComplete={complete}
           onCancel={cancel}
+          onEditRecipient={editRecipient}
+          onReturn={returnGoods}
+          onRefund={refund}
+          onPrintPickList={(id) => {
+            setSelectedId(null);
+            setPickIds([id]);
+          }}
+          onPrintLabel={(id) => {
+            setSelectedId(null);
+            setLabelIds([id]);
+          }}
           onClose={() => setSelectedId(null)}
         />
       )}
 
+      {pickIds && <PickListModal orderIds={pickIds} onClose={() => setPickIds(null)} />}
+      {labelOrders.length > 0 && (
+        <ShippingLabelModal orders={labelOrders} onClose={() => setLabelIds(null)} />
+      )}
+
+      {mergeOpen && (
+        <Modal title="Gộp đơn" onClose={() => !merging && setMergeOpen(false)}>
+          <p className="text-sm text-slate-600">
+            Gộp {checked.map((o) => o.orderCode).join(", ")} vào đơn cũ nhất{" "}
+            <strong>{checked[0]?.orderCode}</strong>. Các đơn còn lại chuyển sang Đã hủy và không tách
+            lại được. Tồn kho đang giữ không đổi.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="neutral" disabled={merging} onClick={() => setMergeOpen(false)}>
+              Thôi
+            </Button>
+            <Button disabled={merging || Boolean(mergeHint)} onClick={() => void confirmMerge()}>
+              {merging ? "Đang gộp..." : "Gộp đơn"}
+            </Button>
+          </div>
+        </Modal>
+      )}
+
       <ConfirmDialog
+        cancelVariant="neutral"
         open={Boolean(deleting)}
         title="Xóa đơn hàng"
         description={`Bạn có chắc muốn xóa đơn hàng ${deleting?.orderCode ?? ""}?`}

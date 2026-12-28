@@ -80,7 +80,7 @@ export function PackagingBomPanel({
                 {canUpdate && (
                   <Button
                     size="sm"
-                    variant="secondary"
+                    variant="tonal"
                     onClick={() => {
                       setEditing(bom);
                       setFormOpen(true);
@@ -90,7 +90,7 @@ export function PackagingBomPanel({
                   </Button>
                 )}
                 {canDelete && (
-                  <Button size="sm" variant="secondary" onClick={() => setDeleting(bom)}>
+                  <Button size="sm" variant="dangerSoft" onClick={() => setDeleting(bom)}>
                     Xóa
                   </Button>
                 )}
@@ -111,6 +111,7 @@ export function PackagingBomPanel({
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title="Xóa BOM đóng gói?"
         description={deleting ? `BOM của ${deleting.sku} · ${deleting.productName} sẽ bị xóa. Bao bì đã xuất không thay đổi.` : ""}

@@ -97,7 +97,7 @@ export function WarehouseForm({ editing, existingWarehouses = [], onSubmit, onCl
         </label>
         {error && <Alert message={error} />}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="neutral" onClick={onClose}>
             Hủy
           </Button>
           <Button type="submit" disabled={saving}>

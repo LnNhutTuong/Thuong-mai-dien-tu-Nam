@@ -13,7 +13,11 @@ import {
   listOrderPriceMap,
   listOrderProducts,
   listOrders,
+  mergeOrders,
+  refundOrder,
+  returnOrder,
   shipOrder,
+  updateRecipient,
 } from "../service";
 import type {
   ActionResult,
@@ -21,6 +25,8 @@ import type {
   OrderCreateInput,
   OrderProductOption,
   OrderProductPrice,
+  OrderRecipientInput,
+  OrderReturnInput,
   ShippingProviderCode,
 } from "../types";
 
@@ -111,6 +117,26 @@ export function useOrders() {
       run(() => cancelOrder(id), {
         success: "Đã hủy đơn hàng & hoàn tồn kho",
         error: "Hủy đơn hàng thất bại",
+      }),
+    merge: (ids: number[]) =>
+      run(() => mergeOrders(ids), {
+        success: "Đã gộp đơn",
+        error: "Gộp đơn thất bại",
+      }),
+    editRecipient: (id: number, input: OrderRecipientInput) =>
+      run(() => updateRecipient(id, input), {
+        success: "Đã cập nhật nơi nhận",
+        error: "Cập nhật nơi nhận thất bại",
+      }),
+    returnGoods: (id: number, input: OrderReturnInput) =>
+      run(() => returnOrder(id, input), {
+        success: input.restock ? "Đã ghi nhận hoàn hàng và nhập lại kho" : "Đã ghi nhận hoàn hàng",
+        error: "Ghi nhận hoàn hàng thất bại",
+      }),
+    refund: (id: number) =>
+      run(() => refundOrder(id), {
+        success: "Đã ghi nhận hoàn tiền cho khách",
+        error: "Ghi nhận hoàn tiền thất bại",
       }),
     remove: (id: number) =>
       run(() => deleteOrder(id), {

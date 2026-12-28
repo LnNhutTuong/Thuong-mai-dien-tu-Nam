@@ -107,7 +107,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           </Button>
           <Button
             type="button"
-            variant="secondary"
+            variant="neutral"
             disabled={loading}
             className="w-full"
             onClick={() => {

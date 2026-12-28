@@ -9,6 +9,9 @@ const buttonVariants = cva(
       variant: {
         primary: "bg-brand text-white shadow-sm hover:bg-brand-dark",
         secondary: "border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900",
+        tonal: "border border-emerald-600 bg-emerald-50 text-emerald-800 shadow-sm hover:bg-emerald-100",
+        neutral: "border border-slate-400 bg-slate-100 text-slate-800 shadow-sm hover:bg-slate-200",
+        dangerSoft: "border border-red-400 bg-red-50 text-red-700 shadow-sm hover:bg-red-100",
         danger: "bg-red-600 text-white shadow-sm hover:bg-red-700",
         ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
       },
@@ -25,7 +28,7 @@ const buttonVariants = cva(
   },
 );
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "tonal" | "neutral" | "danger" | "dangerSoft" | "ghost";
 
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
