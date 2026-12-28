@@ -28,6 +28,7 @@ export interface InventoryLotDto {
   document_no: string | null;
   unit_cost: string | number | null;
   average_cost: string | number | null;
+  packaging_issued: boolean;
   created_by_id: number;
   created_at: string;
 }
@@ -60,6 +61,7 @@ export interface InventoryLot {
   documentNo: string | null;
   unitCost: number | null;
   averageCost: number | null;
+  packagingIssued: boolean;
   createdById: number;
   createdAt: string;
 }
@@ -172,4 +174,16 @@ export interface FefoAllocationDto {
 export interface FefoOperationDto {
   total_quantity: string | number;
   allocations: FefoAllocationDto[];
+}
+
+export interface LotPackagingDto {
+  issued: boolean;
+  has_bom: boolean;
+  items: { sku: string; product_name: string; unit: string; quantity: string | number; available: string | number | null }[];
+}
+
+export interface LotPackaging {
+  issued: boolean;
+  hasBom: boolean;
+  items: { sku: string; productName: string; unit: string; quantity: number; available: number | null }[];
 }

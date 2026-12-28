@@ -11,6 +11,7 @@ from app.modules.inventory.schemas import (
     InventoryLotOut,
     IssueBatchBomIn,
     IssueFefoIn,
+    LotPackagingOut,
     LotReservationActionIn,
     ReceiveLotIn,
     StockMovementOut,
@@ -145,3 +146,32 @@ async def issue_batch_bom(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.issue_batch_bom(db, actor, batch_id, body, client_ip(request))
+
+
+@router.get("/lots/{lot_id}/packaging", response_model=LotPackagingOut)
+async def get_lot_packaging(
+    lot_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.get_lot_packaging(db, lot_id)
+
+
+@router.post("/lots/{lot_id}/packaging", response_model=LotPackagingOut)
+async def issue_lot_packaging(
+    lot_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.issue_lot_packaging(db, actor, lot_id, client_ip(request))
+
+
+@router.delete("/lots/{lot_id}/packaging", response_model=LotPackagingOut)
+async def return_lot_packaging(
+    lot_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.return_lot_packaging(db, actor, lot_id, client_ip(request))

@@ -28,6 +28,7 @@ import { useInventory } from "../hooks/useInventory";
 import type { InventoryLot } from "../types";
 import { EditLotModal } from "./EditLotModal";
 import { FefoActionModal } from "./FefoActionModal";
+import { LotPackagingModal } from "./LotPackagingModal";
 import { ReceiveLotModal } from "./ReceiveLotModal";
 import { ReservedActionModal } from "./ReservedActionModal";
 
@@ -70,6 +71,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
     reserveFefo,
     releaseReservation,
     consumeReserved,
+    reload,
   } = useInventory();
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -81,6 +83,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
     lot: InventoryLot;
   } | null>(null);
   const [editing, setEditing] = useState<InventoryLot | null>(null);
+  const [packagingLot, setPackagingLot] = useState<InventoryLot | null>(null);
   const [deleting, setDeleting] = useState<InventoryLot | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -285,6 +288,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                           {lot.supplierName && (
                             <div className="text-xs text-slate-400">NCC: {lot.supplierName}</div>
                           )}
+                          {lot.packagingIssued && <div className="text-xs text-emerald-700">Đã xuất bao bì</div>}
                           {lot.documentNo && (
                             <div className="text-xs text-slate-400">Chứng từ: {lot.documentNo}</div>
                           )}
@@ -355,6 +359,11 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                                     Sửa thông tin lô
                                   </DropdownMenuItem>
                                 )}
+                                {canUpdate && lot.productType === "finished_good" && (
+                                  <DropdownMenuItem onClick={() => setPackagingLot(lot)}>
+                                    Bao bì đóng gói
+                                  </DropdownMenuItem>
+                                )}
                                 {canUpdate && lot.reservedQuantity > 0 && (
                                   <>
                                     <DropdownMenuItem
@@ -370,6 +379,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                                   </>
                                 )}
                                 {canDelete &&
+                                  !lot.packagingIssued &&
                                   lot.reservedQuantity === 0 &&
                                   lot.quantityOnHand === lot.initialQuantity && (
                                     <DropdownMenuItem
@@ -543,6 +553,15 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
           lot={reservedAction.lot}
           onSubmit={reservedAction.mode === "consume" ? consumeReserved : releaseReservation}
           onClose={() => setReservedAction(null)}
+        />
+      )}
+
+      {packagingLot && (
+        <LotPackagingModal
+          lot={packagingLot}
+          canUpdate={canUpdate}
+          onChanged={reload}
+          onClose={() => setPackagingLot(null)}
         />
       )}
 

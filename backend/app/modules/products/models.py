@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import Boolean, ForeignKey, Numeric, String
+from sqlalchemy import Boolean, ForeignKey, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import Base, TimestampMixin
@@ -35,3 +35,26 @@ class Product(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # giá vốn bình quân gia quyền (VND / đơn vị tính), do module tồn kho tính từ các phiếu nhập
     average_cost: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+
+
+class PackagingBom(Base, TimestampMixin):
+    """BOM đóng gói hộp/thùng của một thành phẩm (FR-ERP-02)."""
+
+    __tablename__ = "packaging_boms"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), unique=True)
+    base_quantity: Mapped[int] = mapped_column(Integer)   # định mức cho bao nhiêu đơn vị thành phẩm
+
+
+class PackagingBomItem(Base, TimestampMixin):
+    """Một loại bao bì và định lượng trong BOM đóng gói."""
+
+    __tablename__ = "packaging_bom_items"
+    __table_args__ = (UniqueConstraint("bom_id", "product_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bom_id: Mapped[int] = mapped_column(ForeignKey("packaging_boms.id", ondelete="CASCADE"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    position: Mapped[int] = mapped_column(Integer)

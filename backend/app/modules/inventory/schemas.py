@@ -72,6 +72,7 @@ class InventoryLotOut(BaseModel):
     document_no: str | None
     unit_cost: Decimal | None
     average_cost: Decimal | None
+    packaging_issued: bool = False
     created_by_id: int
     created_at: datetime
 
@@ -165,3 +166,17 @@ class FefoAllocationOut(BaseModel):
 class FefoOperationOut(BaseModel):
     total_quantity: Decimal
     allocations: list[FefoAllocationOut]
+
+
+class PackagingLineOut(BaseModel):
+    sku: str
+    product_name: str
+    unit: str
+    quantity: Decimal
+    available: Decimal | None = None    # None khi đã xuất, dòng là số lượng thực tế đã trừ
+
+
+class LotPackagingOut(BaseModel):
+    issued: bool
+    has_bom: bool
+    items: list[PackagingLineOut]

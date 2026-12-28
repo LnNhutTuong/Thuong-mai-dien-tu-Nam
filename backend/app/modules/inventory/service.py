@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -23,13 +23,15 @@ from app.modules.inventory.schemas import (
     InventoryWarehouseOption,
     IssueBatchBomIn,
     IssueFefoIn,
+    LotPackagingOut,
+    PackagingLineOut,
     LotReservationActionIn,
     ReceiveLotIn,
     StockMovementOut,
     UpdateLotIn,
 )
 from app.modules.orders.models import OrderLotAllocation
-from app.modules.products.models import Product
+from app.modules.products.models import PackagingBom, PackagingBomItem, Product
 from app.modules.users.models import User
 from app.modules.warehouses.models import Bin, Warehouse
 
@@ -145,6 +147,7 @@ def _to_lot_out(
     bin_obj: Bin | None,
     batch: ProductionBatch | None,
     show_cost: bool = True,
+    packaging_issued: bool = False,
 ) -> InventoryLotOut:
     available = max(Decimal("0"), lot.quantity_on_hand - lot.reserved_quantity)
     return InventoryLotOut(
@@ -175,6 +178,7 @@ def _to_lot_out(
         document_no=lot.document_no,
         unit_cost=lot.unit_cost if show_cost else None,
         average_cost=product.average_cost if show_cost else None,
+        packaging_issued=packaging_issued,
         created_by_id=lot.created_by_id,
         created_at=lot.created_at,
     )
@@ -261,7 +265,11 @@ async def list_lots(
         InventoryLot.id.desc(),
     )
     rows = (await db.execute(stmt)).all()
-    return [_to_lot_out(lot, prod, wh, b, batch, show_cost=show_cost) for lot, prod, wh, b, batch in rows]
+    issued = await _lots_with_packaging(db, [lot.lot_code for lot, prod, *_ in rows if prod.product_type == "finished_good"])
+    return [
+        _to_lot_out(lot, prod, wh, b, batch, show_cost=show_cost, packaging_issued=lot.lot_code in issued)
+        for lot, prod, wh, b, batch in rows
+    ]
 
 
 async def list_movements(db: AsyncSession, limit: int = 100) -> list[StockMovementOut]:
@@ -426,7 +434,9 @@ async def _is_lot_untouched(db: AsyncSession, lot: InventoryLot) -> bool:
         .where(StockMovement.lot_id == lot.id, StockMovement.movement_type != "IN")
         .limit(1)
     )
-    return other_mv is None
+    if other_mv is not None:
+        return False
+    return lot.lot_code not in await _lots_with_packaging(db, [lot.lot_code])
 
 
 async def update_lot(
@@ -474,7 +484,7 @@ async def update_lot(
     if body.quantity is not None and body.quantity != lot.initial_quantity:
         if not untouched:
             raise ConflictError(
-                "Lô đã phát sinh xuất kho hoặc giữ chỗ, không thể sửa số lượng nhập ban đầu"
+                "Lô đã phát sinh xuất kho, giữ chỗ hoặc đã xuất bao bì, không thể sửa số lượng nhập ban đầu"
             )
         lot.initial_quantity = body.quantity
         lot.quantity_on_hand = body.quantity
@@ -534,7 +544,7 @@ async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None)
 
     if not await _is_lot_untouched(db, lot):
         raise ConflictError(
-            "Không thể xóa lô đã phát sinh xuất kho hoặc đang giữ chỗ"
+            "Không thể xóa lô đã phát sinh xuất kho, đang giữ chỗ hoặc đã xuất bao bì"
         )
 
     before = _lot_snapshot(lot)
@@ -968,3 +978,161 @@ async def issue_batch_bom(
     await db.commit()
     return FefoOperationOut(total_quantity=total_qty, allocations=all_allocations)
 
+
+# ---------------- Bao bì đóng gói theo BOM (FR-ERP-02) ----------------
+PACKAGING_OUT = "packaging_bom"
+PACKAGING_BACK = "packaging_return"
+
+
+async def _lots_with_packaging(db: AsyncSession, lot_codes: list[str]) -> set[str]:
+    """Mã lô thành phẩm đang xuất bao bì: lần xuất mới nhất chưa được hoàn lại."""
+    if not lot_codes:
+        return set()
+    rows = await db.execute(
+        select(StockMovement.reference_id, StockMovement.reference_type, func.max(StockMovement.id))
+        .where(
+            StockMovement.reference_type.in_((PACKAGING_OUT, PACKAGING_BACK)),
+            StockMovement.reference_id.in_(lot_codes),
+        )
+        .group_by(StockMovement.reference_id, StockMovement.reference_type)
+    )
+    last: dict[str, dict[str, int]] = {}
+    for code, kind, movement_id in rows:
+        last.setdefault(code, {})[kind] = movement_id
+    return {code for code, ids in last.items() if ids.get(PACKAGING_OUT, 0) > ids.get(PACKAGING_BACK, 0)}
+
+
+async def _issued_movements(db: AsyncSession, lot_code: str) -> list[StockMovement]:
+    """Các dòng trừ bao bì của lần xuất chưa hoàn."""
+    returned_at = await db.scalar(
+        select(func.coalesce(func.max(StockMovement.id), 0)).where(
+            StockMovement.reference_type == PACKAGING_BACK, StockMovement.reference_id == lot_code
+        )
+    )
+    return list(
+        await db.scalars(
+            select(StockMovement)
+            .where(
+                StockMovement.reference_type == PACKAGING_OUT,
+                StockMovement.reference_id == lot_code,
+                StockMovement.id > returned_at,
+            )
+            .order_by(StockMovement.lot_id, StockMovement.id)
+        )
+    )
+
+
+async def _required_packaging(db: AsyncSession, lot: InventoryLot) -> list[tuple[Product, Decimal]] | None:
+    bom = await db.scalar(select(PackagingBom).where(PackagingBom.product_id == lot.product_id))
+    if not bom:
+        return None
+    rows = await db.execute(
+        select(PackagingBomItem, Product)
+        .join(Product, Product.id == PackagingBomItem.product_id)
+        .where(PackagingBomItem.bom_id == bom.id)
+        .order_by(PackagingBomItem.position)
+    )
+    # bao bì không chia lẻ được: 30 hộp với định mức 1 thùng / 20 hộp thì cần 2 thùng
+    return [
+        (product, (item.quantity * lot.initial_quantity / bom.base_quantity).to_integral_value(rounding=ROUND_CEILING))
+        for item, product in rows
+    ]
+
+
+async def _finished_lot(db: AsyncSession, lot_id: int, *, lock: bool) -> InventoryLot:
+    lot = await (get_for_update(db, InventoryLot, lot_id) if lock else db.get(InventoryLot, lot_id))
+    if not lot:
+        raise NotFoundError("Không tìm thấy lô tồn kho")
+    product = await db.get(Product, lot.product_id)
+    if not product or product.product_type != "finished_good":
+        raise UnprocessableError("Chỉ lô thành phẩm mới xuất bao bì đóng gói")
+    return lot
+
+
+async def get_lot_packaging(db: AsyncSession, lot_id: int) -> LotPackagingOut:
+    lot = await _finished_lot(db, lot_id, lock=False)
+    issued = await _issued_movements(db, lot.lot_code)
+    if issued:
+        totals: dict[int, Decimal] = {}
+        rows = await db.execute(
+            select(InventoryLot.product_id, StockMovement.quantity)
+            .join(InventoryLot, InventoryLot.id == StockMovement.lot_id)
+            .where(StockMovement.id.in_([m.id for m in issued]))
+        )
+        for product_id, quantity in rows:
+            totals[product_id] = totals.get(product_id, Decimal("0")) + quantity
+        products = await db.scalars(select(Product).where(Product.id.in_(totals)).order_by(Product.sku))
+        return LotPackagingOut(issued=True, has_bom=True, items=[
+            PackagingLineOut(sku=p.sku, product_name=p.name, unit=p.unit, quantity=totals[p.id]) for p in products
+        ])
+    required = await _required_packaging(db, lot)
+    items = []
+    for product, quantity in required or []:
+        # chỉ xem trước nên không khóa lô; điều kiện giống _eligible_fefo_lots
+        available = Decimal(str(await db.scalar(
+            select(func.coalesce(func.sum(InventoryLot.quantity_on_hand - InventoryLot.reserved_quantity), 0)).where(
+                InventoryLot.product_id == product.id,
+                InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
+                or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > date.today()),
+            )
+        )))
+        items.append(PackagingLineOut(
+            sku=product.sku, product_name=product.name, unit=product.unit, quantity=quantity, available=available))
+    return LotPackagingOut(issued=False, has_bom=required is not None, items=items)
+
+
+async def issue_lot_packaging(
+    db: AsyncSession, actor: User, lot_id: int, ip: str | None
+) -> LotPackagingOut:
+    # khóa lô thành phẩm để hai lần bấm không trừ bao bì hai lần
+    lot = await _finished_lot(db, lot_id, lock=True)
+    if await _issued_movements(db, lot.lot_code):
+        raise ConflictError(f"Lô {lot.lot_code} đã xuất bao bì rồi")
+    required = await _required_packaging(db, lot)
+    if required is None:
+        raise UnprocessableError("Thành phẩm này chưa khai BOM đóng gói")
+
+    await lock_product_lots(db, [product.id for product, _ in required])
+    allocations: list[FefoAllocationOut] = []
+    for product, quantity in required:
+        allocations.extend(await _allocate_fefo(
+            db, actor, product=product, quantity=quantity, warehouse_id=None, mode="OUT",
+            reference_type=PACKAGING_OUT, reference_id=lot.lot_code,
+            note=f"Xuất bao bì đóng gói cho lô {lot.lot_code}",
+        ))
+    await db.flush()
+    await write_audit(
+        db, user_id=actor.id, action="issue_lot_packaging", entity="inventory_lot", entity_id=str(lot.id),
+        after={"lot_code": lot.lot_code,
+               "allocations": [{"lot_code": a.lot_code, "quantity": str(a.quantity)} for a in allocations]},
+        ip=ip,
+    )
+    await db.commit()
+    return await get_lot_packaging(db, lot_id)
+
+
+async def return_lot_packaging(
+    db: AsyncSession, actor: User, lot_id: int, ip: str | None
+) -> LotPackagingOut:
+    """Hoàn bao bì xuất nhầm: cộng lại đúng lô đã trừ, sổ kho giữ cả hai chiều."""
+    lot = await _finished_lot(db, lot_id, lock=True)
+    issued = await _issued_movements(db, lot.lot_code)
+    if not issued:
+        raise ConflictError(f"Lô {lot.lot_code} chưa xuất bao bì")
+    returned = []
+    for movement in issued:     # đã sắp theo lot_id nên khóa cùng thứ tự với các luồng xuất kho
+        source = await get_for_update(db, InventoryLot, movement.lot_id)
+        source.quantity_on_hand += movement.quantity
+        db.add(StockMovement(
+            lot_id=source.id, movement_type="IN", quantity=movement.quantity,
+            balance_after=source.quantity_on_hand, reference_type=PACKAGING_BACK, reference_id=lot.lot_code,
+            note=f"Hoàn bao bì của lô {lot.lot_code}", created_by_id=actor.id,
+        ))
+        returned.append({"lot_code": source.lot_code, "quantity": str(movement.quantity)})
+    await db.flush()
+    await write_audit(
+        db, user_id=actor.id, action="return_lot_packaging", entity="inventory_lot", entity_id=str(lot.id),
+        after={"lot_code": lot.lot_code, "returned": returned}, ip=ip,
+    )
+    await db.commit()
+    return await get_lot_packaging(db, lot_id)

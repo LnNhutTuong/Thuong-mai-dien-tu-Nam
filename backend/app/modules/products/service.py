@@ -1,11 +1,19 @@
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.modules.audit.service import write_audit
-from app.modules.products.models import Product, ProductCategory
-from app.modules.products.schemas import CategoryIn, CategoryOut, ProductIn, ProductOut
+from app.modules.products.models import PackagingBom, PackagingBomItem, Product, ProductCategory
+from app.modules.products.schemas import (
+    CategoryIn,
+    CategoryOut,
+    PackagingBomIn,
+    PackagingBomItemOut,
+    PackagingBomOut,
+    ProductIn,
+    ProductOut,
+)
 from app.modules.users.models import User
 
 
@@ -173,4 +181,103 @@ async def delete_product(db: AsyncSession, actor: User, product_id: int, ip: str
         raise ConflictError(IN_USE_MESSAGE.format(what="Hàng hóa"))
     await write_audit(db, user_id=actor.id, action="delete_product", entity="product",
                       entity_id=str(product_id), before=before, ip=ip)
+    await db.commit()
+
+
+# ---------------- BOM đóng gói ----------------
+async def _bom_outs(db: AsyncSession, boms: list[PackagingBom]) -> list[PackagingBomOut]:
+    if not boms:
+        return []
+    rows: dict[int, list[PackagingBomItemOut]] = {}
+    for item, p in await db.execute(
+        select(PackagingBomItem, Product)
+        .join(Product, Product.id == PackagingBomItem.product_id)
+        .where(PackagingBomItem.bom_id.in_([b.id for b in boms]))
+        .order_by(PackagingBomItem.position)
+    ):
+        rows.setdefault(item.bom_id, []).append(PackagingBomItemOut(
+            product_id=p.id, sku=p.sku, product_name=p.name, unit=p.unit, quantity=item.quantity))
+    targets = {
+        p.id: p for p in await db.scalars(select(Product).where(Product.id.in_([b.product_id for b in boms])))
+    }
+    return [
+        PackagingBomOut(
+            id=b.id, product_id=b.product_id, sku=targets[b.product_id].sku,
+            product_name=targets[b.product_id].name, unit=targets[b.product_id].unit,
+            base_quantity=b.base_quantity, items=rows.get(b.id, []),
+        )
+        for b in boms
+    ]
+
+
+async def list_packaging_boms(db: AsyncSession) -> list[PackagingBomOut]:
+    boms = (
+        await db.scalars(
+            select(PackagingBom).join(Product, Product.id == PackagingBom.product_id).order_by(Product.sku)
+        )
+    ).all()
+    return await _bom_outs(db, list(boms))
+
+
+async def _validate_bom(db: AsyncSession, body: PackagingBomIn) -> None:
+    ids = [body.product_id, *(item.product_id for item in body.items)]
+    by_id = {p.id: p for p in await db.scalars(select(Product).where(Product.id.in_(ids)))}
+    if any(i not in by_id or not by_id[i].is_active for i in ids):
+        raise UnprocessableError("Hàng hóa không tồn tại hoặc đã ngưng sử dụng")
+    if by_id[body.product_id].product_type != "finished_good":
+        raise UnprocessableError("BOM đóng gói chỉ khai cho hàng loại Thành phẩm")
+    wrong = [by_id[i.product_id].sku for i in body.items if by_id[i.product_id].product_type != "finished_packaging"]
+    if wrong:
+        raise UnprocessableError("BOM đóng gói chỉ nhận hàng loại Bao bì thành phẩm: " + ", ".join(wrong))
+
+
+def _bom_snapshot(body: PackagingBomIn) -> dict:
+    return body.model_dump(mode="json")
+
+
+async def _write_bom_items(db: AsyncSession, bom_id: int, body: PackagingBomIn) -> None:
+    for position, item in enumerate(body.items):
+        db.add(PackagingBomItem(bom_id=bom_id, product_id=item.product_id, quantity=item.quantity, position=position))
+
+
+async def save_packaging_bom(
+    db: AsyncSession, actor: User, bom_id: int | None, body: PackagingBomIn, ip: str | None
+) -> PackagingBomOut:
+    bom = None
+    before = None
+    if bom_id is not None:
+        bom = await db.scalar(select(PackagingBom).where(PackagingBom.id == bom_id).with_for_update())
+        if not bom:
+            raise NotFoundError("Không tìm thấy BOM đóng gói")
+        before = (await _bom_outs(db, [bom]))[0].model_dump(mode="json")
+    await _validate_bom(db, body)
+    try:
+        if bom is None:
+            bom = PackagingBom(product_id=body.product_id, base_quantity=body.base_quantity)
+            db.add(bom)
+        else:
+            bom.product_id, bom.base_quantity = body.product_id, body.base_quantity
+            await db.execute(delete(PackagingBomItem).where(PackagingBomItem.bom_id == bom.id))
+        await db.flush()
+        await _write_bom_items(db, bom.id, body)
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise ConflictError("Thành phẩm này đã có BOM đóng gói")
+    await write_audit(db, user_id=actor.id, action="create_packaging_bom" if before is None else "update_packaging_bom",
+                      entity="packaging_bom", entity_id=str(bom.id), before=before, after=_bom_snapshot(body), ip=ip)
+    await db.commit()
+    return (await _bom_outs(db, [bom]))[0]
+
+
+async def delete_packaging_bom(db: AsyncSession, actor: User, bom_id: int, ip: str | None) -> None:
+    bom = await db.scalar(select(PackagingBom).where(PackagingBom.id == bom_id).with_for_update())
+    if not bom:
+        raise NotFoundError("Không tìm thấy BOM đóng gói")
+    before = (await _bom_outs(db, [bom]))[0].model_dump(mode="json")
+    await db.execute(delete(PackagingBomItem).where(PackagingBomItem.bom_id == bom.id))
+    await db.delete(bom)
+    await db.flush()
+    await write_audit(db, user_id=actor.id, action="delete_packaging_bom", entity="packaging_bom",
+                      entity_id=str(bom_id), before=before, ip=ip)
     await db.commit()

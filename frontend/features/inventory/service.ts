@@ -6,6 +6,8 @@ import type {
   InventoryFormOptionsDto,
   InventoryLot,
   InventoryLotDto,
+  LotPackaging,
+  LotPackagingDto,
   LotReservationInput,
   ReceiveLotInput,
   StockMovement,
@@ -42,6 +44,7 @@ function toLot(dto: InventoryLotDto): InventoryLot {
     documentNo: dto.document_no,
     unitCost: dto.unit_cost === null ? null : Number(dto.unit_cost),
     averageCost: dto.average_cost === null ? null : Number(dto.average_cost),
+    packagingIssued: dto.packaging_issued,
     createdById: dto.created_by_id,
     createdAt: dto.created_at,
   };
@@ -178,4 +181,19 @@ export async function consumeLotReserved(
       note: input.note,
     }),
   );
+}
+
+export async function lotPackaging(lotId: number, method: "GET" | "POST" | "DELETE"): Promise<LotPackaging> {
+  const dto = await apiRequest<LotPackagingDto>(method, `/inventory/lots/${lotId}/packaging`);
+  return {
+    issued: dto.issued,
+    hasBom: dto.has_bom,
+    items: dto.items.map((i) => ({
+      sku: i.sku,
+      productName: i.product_name,
+      unit: i.unit,
+      quantity: Number(i.quantity),
+      available: i.available === null ? null : Number(i.available),
+    })),
+  };
 }

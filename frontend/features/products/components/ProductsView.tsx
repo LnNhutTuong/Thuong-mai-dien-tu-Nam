@@ -5,11 +5,13 @@ import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/shared/ui/Button";
 import { Skeleton } from "@/shared/ui/Skeleton";
 import { useCategories } from "../hooks/useCategories";
+import { usePackagingBoms } from "../hooks/usePackagingBoms";
 import { useProducts } from "../hooks/useProducts";
 import { CategoriesPanel } from "./CategoriesPanel";
+import { PackagingBomPanel } from "./PackagingBomPanel";
 import { ProductsPanel } from "./ProductsPanel";
 
-type Tab = "products" | "categories";
+type Tab = "products" | "categories" | "packaging";
 
 export interface ProductsViewProps {
   canCreate: boolean;
@@ -41,6 +43,8 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
 
   const [openCreateProductSignal, setOpenCreateProductSignal] = useState(0);
   const [openCreateCategorySignal, setOpenCreateCategorySignal] = useState(0);
+  const [openCreateBomSignal, setOpenCreateBomSignal] = useState(0);
+  const packagingBoms = usePackagingBoms();
 
   const stats = useMemo(() => {
     const activeProducts = products.filter((p) => p.isActive).length;
@@ -67,13 +71,15 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
             onClick={() => {
               if (tab === "products") {
                 setOpenCreateProductSignal((n) => n + 1);
+              } else if (tab === "packaging") {
+                setOpenCreateBomSignal((n) => n + 1);
               } else {
                 setOpenCreateCategorySignal((n) => n + 1);
               }
             }}
           >
             <Plus className="h-4 w-4" />
-            {tab === "products" ? "Thêm hàng hóa" : "Thêm danh mục"}
+            {tab === "products" ? "Thêm hàng hóa" : tab === "packaging" ? "Thêm BOM đóng gói" : "Thêm danh mục"}
           </Button>
         )}
       </div>
@@ -206,6 +212,24 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
             {stats.totalCategories}
           </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("packaging")}
+          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+            tab === "packaging" ? "bg-white text-brand shadow-sm" : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          <Layers className="h-4 w-4" />
+          <span>BOM đóng gói</span>
+          <span
+            className={`rounded-md px-1.5 py-0.5 text-xs ${
+              tab === "packaging" ? "bg-emerald-50 text-brand" : "bg-slate-200/70 text-slate-600"
+            }`}
+          >
+            {packagingBoms.boms.length}
+          </span>
+        </button>
       </div>
 
       {tab === "products" ? (
@@ -221,6 +245,15 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
           onCreate={createProduct}
           onUpdate={updateProduct}
           onRemove={removeProduct}
+        />
+      ) : tab === "packaging" ? (
+        <PackagingBomPanel
+          state={packagingBoms}
+          products={products}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          openCreateSignal={openCreateBomSignal}
+          onCreateHandled={() => setOpenCreateBomSignal(0)}
         />
       ) : (
         <CategoriesPanel
