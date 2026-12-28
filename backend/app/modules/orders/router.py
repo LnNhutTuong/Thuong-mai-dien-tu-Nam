@@ -65,6 +65,8 @@ async def list_admin_orders(
     payment_method: str | None = None,
     source: str | None = None,
     search: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     _: User = Depends(require_permission(M, "view")),
     db: AsyncSession = Depends(get_db),
 ):
@@ -76,6 +78,8 @@ async def list_admin_orders(
         payment_method=payment_method,
         source=source,
         search=search,
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -143,10 +147,12 @@ async def list_order_products(
 @router.get("/orders", response_model=list[OrderOut], tags=["orders"])
 async def list_orders(
     status: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     _: User = Depends(require_permission(M, "view")),
     db: AsyncSession = Depends(get_db),
 ):
-    return await service.list_orders(db, status=status)
+    return await service.list_orders(db, status=status, limit=limit, offset=offset)
 
 
 @router.get("/orders/{order_id}", response_model=OrderOut, tags=["orders"])

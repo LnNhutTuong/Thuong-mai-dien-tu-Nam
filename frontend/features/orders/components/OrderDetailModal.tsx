@@ -186,7 +186,7 @@ export function OrderDetailModal({
           <div className="flex flex-wrap gap-2">
             {canUpdate && order.status === "pending" && (
               <Button disabled={busy} onClick={() => void runAction(() => onConfirm(order.id))}>
-                Xác nhận &amp; Giữ chỗ FEFO
+                Xác nhận đơn
               </Button>
             )}
             {canUpdate && (order.status === "confirmed" || order.status === "paid") && (

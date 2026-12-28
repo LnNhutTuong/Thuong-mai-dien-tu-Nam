@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     seed_dev_users: bool
     dev_user_password: str
 
+    # --- Bảo mật đăng nhập (FR-ERP-19, SRS 5.4) ---
+    login_max_failures: int = Field(default=5, ge=1)  # sai N lần thì khóa tạm
+    login_max_failures_per_account: int = Field(default=30, ge=1)  # cộng dồn mọi IP
+    login_lock_minutes: int = Field(default=15, ge=1)
+    enforce_admin_2fa: bool = True  # Super Admin & Kế toán bắt buộc bật 2FA
+
     # --- IoT bridge (T05): ThingsBoard SCADA + Redis cache ---
     # Mọi biến bên dưới đều có mặc định an toàn: không cấu hình thì iot_bridge tự trả
     # "unavailable" thay vì làm sập Storefront.

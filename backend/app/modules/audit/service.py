@@ -33,6 +33,8 @@ async def write_audit(
     entity_id: str | None = None, before: dict | None = None, after: dict | None = None,
     ip: str | None = None,
 ) -> AuditLog:
+    # Cắt trước khi băm để giá trị lưu và giá trị băm luôn khớp (cột String(100))
+    entity_id = entity_id[:100] if entity_id else entity_id
     # Tránh 2 giao dịch ghi cùng lúc làm đứt chuỗi (chỉ có tác dụng trên PostgreSQL)
     if db.bind.dialect.name == "postgresql":
         await db.execute(text("SELECT pg_advisory_xact_lock(7001)"))

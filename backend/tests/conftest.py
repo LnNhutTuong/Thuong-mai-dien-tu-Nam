@@ -10,6 +10,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only-0123456789"
 os.environ.setdefault("FIRST_ADMIN_EMAIL", "admin@test.vn")
 os.environ.setdefault("FIRST_ADMIN_PASSWORD", "Admin12345")
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.db_models import Base
 from app.main import app
@@ -22,6 +23,12 @@ QUANLY, THUKHO, KTV, SALES, KETOAN = (
     "quanly@mekonggreenai.vn", "thukho@mekonggreenai.vn", "ktv@mekonggreenai.vn",
     "sales@mekonggreenai.vn", "ketoan@mekonggreenai.vn",
 )
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _no_forced_2fa(monkeypatch):
+    """Phần lớn test dùng tài khoản admin chưa bật 2FA; test_auth_security bật lại khi cần."""
+    monkeypatch.setattr(settings, "enforce_admin_2fa", False)
 
 
 @pytest_asyncio.fixture

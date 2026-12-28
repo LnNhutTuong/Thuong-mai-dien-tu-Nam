@@ -1,13 +1,15 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
+from app.core.locks import LOT_CODE, get_for_update, xact_lock
 from app.modules.audit.service import write_audit
 from app.modules.batches.models import ProductionBatch, ProductionBatchItem
+from app.modules.cart.models import InventoryReservation
 from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.inventory.schemas import (
     FefoAllocationOut,
@@ -25,6 +27,7 @@ from app.modules.inventory.schemas import (
     StockMovementOut,
     UpdateLotIn,
 )
+from app.modules.orders.models import OrderLotAllocation
 from app.modules.products.models import Product
 from app.modules.users.models import User
 from app.modules.warehouses.models import Bin, Warehouse
@@ -50,6 +53,7 @@ def _lot_snapshot(lot: InventoryLot) -> dict:
 
 
 async def _next_auto_lot_code(db: AsyncSession, received_dt: date) -> str:
+    await xact_lock(db, LOT_CODE)
     prefix = f"LOT-{received_dt:%Y%m%d}-"
     codes = (
         await db.scalars(
@@ -65,6 +69,7 @@ async def _next_auto_lot_code(db: AsyncSession, received_dt: date) -> str:
 
 
 async def _next_batch_lot_code(db: AsyncSession, batch_code: str) -> str:
+    await xact_lock(db, LOT_CODE)
     existing = set(
         (
             await db.scalars(
@@ -212,7 +217,7 @@ async def list_movements(db: AsyncSession, limit: int = 100) -> list[StockMoveme
         .join(InventoryLot, InventoryLot.id == StockMovement.lot_id)
         .join(Product, Product.id == InventoryLot.product_id)
         .join(Warehouse, Warehouse.id == InventoryLot.warehouse_id)
-        .join(User, User.id == StockMovement.created_by_id)
+        .outerjoin(User, User.id == StockMovement.created_by_id)
         .order_by(StockMovement.id.desc())
         .limit(limit)
     )
@@ -234,7 +239,7 @@ async def list_movements(db: AsyncSession, limit: int = 100) -> list[StockMoveme
             reference_id=mv.reference_id,
             note=mv.note,
             created_by_id=mv.created_by_id,
-            created_by_name=full_name,
+            created_by_name=full_name or "Khách đặt online",
             created_at=mv.created_at,
         )
         for mv, lot, prod, wh, full_name in rows
@@ -260,7 +265,7 @@ async def receive_lot(
 
     batch: ProductionBatch | None = None
     if body.production_batch_id is not None:
-        batch = await db.get(ProductionBatch, body.production_batch_id)
+        batch = await get_for_update(db, ProductionBatch, body.production_batch_id)
         if not batch:
             raise UnprocessableError("Không tìm thấy lô sản xuất")
         if batch.status != "say_lanh_dong_goi":
@@ -360,7 +365,7 @@ async def _is_lot_untouched(db: AsyncSession, lot: InventoryLot) -> bool:
 async def update_lot(
     db: AsyncSession, actor: User, lot_id: int, body: UpdateLotIn, ip: str | None
 ) -> InventoryLotOut:
-    lot = await db.get(InventoryLot, lot_id)
+    lot = await get_for_update(db, InventoryLot, lot_id)
     if not lot:
         raise NotFoundError("Không tìm thấy lô tồn kho")
 
@@ -441,7 +446,7 @@ async def update_lot(
 
 
 async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None) -> None:
-    lot = await db.get(InventoryLot, lot_id)
+    lot = await get_for_update(db, InventoryLot, lot_id)
     if not lot:
         raise NotFoundError("Không tìm thấy lô tồn kho")
 
@@ -451,9 +456,13 @@ async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None)
         )
 
     before = _lot_snapshot(lot)
-    await db.execute(delete(StockMovement).where(StockMovement.lot_id == lot.id))
-    await db.delete(lot)
-    await db.flush()
+    try:
+        await db.execute(delete(StockMovement).where(StockMovement.lot_id == lot.id))
+        await db.delete(lot)
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise ConflictError("Không thể xóa lô đã có đơn hàng hoặc giỏ hàng tham chiếu")
     await write_audit(
         db,
         user_id=actor.id,
@@ -467,11 +476,51 @@ async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None)
 
 
 
+async def lock_product_lots(db: AsyncSession, product_ids: list[int]) -> None:
+    """Khóa các lô còn hàng của những SKU này theo id tăng dần.
+
+    Xác nhận đơn, xuất/giữ FEFO và xuất BOM đều khóa theo thứ tự này nên không chờ vòng tròn
+    (deadlock) với nhau; sau đó mới sắp theo FEFO.
+    """
+    await db.execute(
+        select(InventoryLot.id)
+        .where(InventoryLot.product_id.in_(product_ids), InventoryLot.quantity_on_hand > 0)
+        .order_by(InventoryLot.id.asc())
+        .with_for_update()
+    )
+
+
+async def _quantity_held_for_orders_and_carts(db: AsyncSession, lot_id: int) -> Decimal:
+    """Phần reserved_quantity thuộc đơn hàng/giỏ hàng, không được hủy hay xuất tay."""
+    for_orders = await db.scalar(
+        select(func.coalesce(func.sum(OrderLotAllocation.quantity), 0)).where(
+            OrderLotAllocation.lot_id == lot_id, OrderLotAllocation.status == "reserved"
+        )
+    )
+    for_carts = await db.scalar(
+        select(func.coalesce(func.sum(InventoryReservation.quantity), 0)).where(
+            InventoryReservation.lot_id == lot_id, InventoryReservation.status == "active"
+        )
+    )
+    return Decimal(str(for_orders)) + Decimal(str(for_carts))
+
+
+async def _require_manual_reservation(db: AsyncSession, lot: InventoryLot, quantity: Decimal) -> None:
+    held = await _quantity_held_for_orders_and_carts(db, lot.id)
+    manual = max(Decimal("0"), lot.reserved_quantity - held)
+    if quantity > manual:
+        raise UnprocessableError(
+            f"Lô {lot.lot_code} đang giữ {held.normalize():f} cho đơn hàng/giỏ hàng; "
+            f"chỉ được hủy hoặc xuất tối đa {manual.normalize():f} đã giữ chỗ thủ công"
+        )
+
+
 async def _eligible_fefo_lots(
     db: AsyncSession,
     product_id: int,
     warehouse_id: int | None,
 ) -> list[InventoryLot]:
+    await lock_product_lots(db, [product_id])
     today = date.today()
     stmt = select(InventoryLot).where(
         InventoryLot.product_id == product_id,
@@ -485,7 +534,7 @@ async def _eligible_fefo_lots(
         InventoryLot.expiry_date.asc(),
         InventoryLot.received_date.asc(),
         InventoryLot.id.asc(),
-    ).with_for_update()
+    ).with_for_update().execution_options(populate_existing=True)
     return list((await db.scalars(stmt)).all())
 
 
@@ -664,13 +713,14 @@ async def reserve_fefo(
 async def release_reservation(
     db: AsyncSession, actor: User, lot_id: int, body: LotReservationActionIn, ip: str | None
 ) -> InventoryLotOut:
-    lot = await db.get(InventoryLot, lot_id)
+    lot = await get_for_update(db, InventoryLot, lot_id)
     if not lot:
         raise NotFoundError("Không tìm thấy lô tồn kho")
     if body.quantity > lot.reserved_quantity:
         raise UnprocessableError(
-            f"Số lượng hủy giữ chỗ vượt quá lượng đang giữ ({lot.reserved_quantity.normalize()})"
+            f"Số lượng hủy giữ chỗ vượt quá lượng đang giữ ({lot.reserved_quantity.normalize():f})"
         )
+    await _require_manual_reservation(db, lot, body.quantity)
 
     before = _lot_snapshot(lot)
     lot.reserved_quantity -= body.quantity
@@ -712,7 +762,7 @@ async def release_reservation(
 async def consume_reserved(
     db: AsyncSession, actor: User, lot_id: int, body: LotReservationActionIn, ip: str | None
 ) -> InventoryLotOut:
-    lot = await db.get(InventoryLot, lot_id)
+    lot = await get_for_update(db, InventoryLot, lot_id)
     if not lot:
         raise NotFoundError("Không tìm thấy lô tồn kho")
     if body.quantity > lot.reserved_quantity:
@@ -721,6 +771,7 @@ async def consume_reserved(
         )
     if body.quantity > lot.quantity_on_hand:
         raise UnprocessableError("Số lượng xuất vượt quá tồn thực tế của lô")
+    await _require_manual_reservation(db, lot, body.quantity)
 
     before = _lot_snapshot(lot)
     lot.reserved_quantity -= body.quantity
@@ -762,7 +813,8 @@ async def consume_reserved(
 async def issue_batch_bom(
     db: AsyncSession, actor: User, batch_id: int, body: IssueBatchBomIn, ip: str | None
 ) -> FefoOperationOut:
-    batch = await db.get(ProductionBatch, batch_id)
+    # Khóa lô sản xuất trước khi kiểm tra "đã xuất chưa" để 2 lần bấm không xuất 2 lần
+    batch = await get_for_update(db, ProductionBatch, batch_id)
     if not batch:
         raise NotFoundError("Không tìm thấy lô sản xuất")
 
@@ -791,6 +843,7 @@ async def issue_batch_bom(
     all_allocations: list[FefoAllocationOut] = []
     total_qty = Decimal("0")
     note = body.note.strip() if body.note else f"Xuất nguyên liệu BOM cho lô {batch.batch_code}"
+    await lock_product_lots(db, [item.product_id for item in items])
 
     for item in items:
         product = await db.get(Product, item.product_id)
@@ -828,6 +881,4 @@ async def issue_batch_bom(
     )
     await db.commit()
     return FefoOperationOut(total_quantity=total_qty, allocations=all_allocations)
-    await db.refresh(lot)
-    return _to_lot_out(lot, product, wh, bin_obj, batch)
 

@@ -73,7 +73,7 @@ export interface StockMovementDto {
   reference_type: string | null;
   reference_id: string | null;
   note: string | null;
-  created_by_id: number;
+  created_by_id: number | null;
   created_by_name: string;
   created_at: string;
 }
@@ -93,7 +93,7 @@ export interface StockMovement {
   referenceType: string | null;
   referenceId: string | null;
   note: string | null;
-  createdById: number;
+  createdById: number | null;
   createdByName: string;
   createdAt: string;
 }

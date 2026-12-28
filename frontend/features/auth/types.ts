@@ -7,6 +7,7 @@ export interface UserDto {
   role_name: string;
   is_active: boolean;
   mfa_enabled: boolean;
+  mfa_setup_required: boolean;
   permissions: string[];
 }
 
@@ -31,6 +32,7 @@ export interface SessionUser {
   roleName: string;
   isActive: boolean;
   mfaEnabled: boolean;
+  mfaSetupRequired: boolean; // Super Admin/Kế toán chưa bật 2FA
   permissions: string[]; // dạng "warehouse:view"
 }
 

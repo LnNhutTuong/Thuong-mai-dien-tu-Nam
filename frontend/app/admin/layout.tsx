@@ -54,6 +54,17 @@ function AdminGate({ children }: { children: ReactNode }) {
     );
   }
 
+  if (user.mfaSetupRequired) {
+    return (
+      <MfaSetupModal
+        required
+        mfaEnabled={false}
+        onUpdated={refreshUser}
+        onClose={() => void logout()}
+      />
+    );
+  }
+
   return (
     <>
       <AdminShell
