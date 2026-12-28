@@ -83,3 +83,30 @@ export interface ProductFilter {
 }
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
+
+// --- BOM đóng gói ---
+export interface PackagingBomDto {
+  id: number;
+  product_id: number;
+  sku: string;
+  product_name: string;
+  unit: string;
+  base_quantity: number;
+  items: { product_id: number; sku: string; product_name: string; unit: string; quantity: string | number }[];
+}
+
+export interface PackagingBom {
+  id: number;
+  productId: number;
+  sku: string;
+  productName: string;
+  unit: string;
+  baseQuantity: number;
+  items: { productId: number; sku: string; productName: string; unit: string; quantity: number }[];
+}
+
+export interface PackagingBomInput {
+  productId: number;
+  baseQuantity: number;
+  items: { productId: number; quantity: number }[];
+}

@@ -30,7 +30,8 @@ function todayIso(): string {
 }
 
 export function EditLotModal({ lot, options, onSubmit, onClose }: EditLotModalProps) {
-  const canEditQuantity = lot.reservedQuantity === 0 && lot.quantityOnHand === lot.initialQuantity;
+  const canEditQuantity =
+    !lot.packagingIssued && lot.reservedQuantity === 0 && lot.quantityOnHand === lot.initialQuantity;
   const expiryRequired = EXPIRY_REQUIRED_TYPES.has(lot.productType);
 
   const [warehouseId, setWarehouseId] = useState(String(lot.warehouseId));
@@ -135,7 +136,7 @@ export function EditLotModal({ lot, options, onSubmit, onClose }: EditLotModalPr
           hint={
             canEditQuantity
               ? "Lô chưa phát sinh xuất kho nên có thể sửa lại số lượng nhập."
-              : "Lô đã xuất kho hoặc đang giữ chỗ nên không thể sửa số lượng."
+              : "Lô đã xuất kho, đang giữ chỗ hoặc đã xuất bao bì nên không thể sửa số lượng."
           }
           onChange={(e) => {
             setQuantity(e.target.value);

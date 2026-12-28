@@ -18,7 +18,7 @@ from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.iot_bridge.models import IotBatchSnapshot
 from app.modules.orders.models import Order, OrderItem, OrderLotAllocation
 from app.modules.payments.models import PaymentTransaction
-from app.modules.products.models import Product, ProductCategory
+from app.modules.products.models import PackagingBom, PackagingBomItem, Product, ProductCategory
 from app.modules.users.models import Role, RolePermission, User
 from app.modules.warehouses.models import Bin, Warehouse
 
