@@ -6,6 +6,8 @@ import type {
   InventoryFormOptionsDto,
   InventoryLot,
   InventoryLotDto,
+  LotCartons,
+  LotCartonsDto,
   LotPackaging,
   LotPackagingDto,
   LotReservationInput,
@@ -197,3 +199,38 @@ export async function lotPackaging(lotId: number, method: "GET" | "POST" | "DELE
     })),
   };
 }
+
+function toCartons(dto: LotCartonsDto): LotCartons {
+  return {
+    batchCode: dto.batch_code,
+    unit: dto.unit,
+    initialQuantity: Number(dto.initial_quantity),
+    cartons: dto.cartons.map((c) => ({ sscc: c.sscc, seq: c.seq, quantity: Number(c.quantity) })),
+    testCodes: dto.test_codes,
+    editable: dto.editable,
+    syncConfigured: dto.sync_configured,
+    syncedAt: dto.synced_at,
+    syncError: dto.sync_error,
+  };
+}
+
+export async function getLotCartons(lotId: number): Promise<LotCartons> {
+  return toCartons(await apiRequest<LotCartonsDto>("GET", `/inventory/lots/${lotId}/cartons`));
+}
+
+export async function createLotCartons(lotId: number, unitsPerCarton: number): Promise<LotCartons> {
+  return toCartons(
+    await apiRequest<LotCartonsDto>("POST", `/inventory/lots/${lotId}/cartons`, {
+      units_per_carton: unitsPerCarton,
+    }),
+  );
+}
+
+export async function deleteLotCartons(lotId: number): Promise<LotCartons> {
+  return toCartons(await apiRequest<LotCartonsDto>("DELETE", `/inventory/lots/${lotId}/cartons`));
+}
+
+export async function syncLotCartons(lotId: number): Promise<LotCartons> {
+  return toCartons(await apiRequest<LotCartonsDto>("POST", `/inventory/lots/${lotId}/cartons/sync`));
+}
+
