@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -114,6 +115,31 @@ class BatchStageLogOut(BaseModel):
     note: str | None
 
 
+class BatchDiscardIn(BaseModel):
+    quantity: int = Field(gt=0)
+    contaminant: Literal["trichoderma", "moc_den"]
+    shelf_row: int = Field(ge=1, le=7)
+    note: str | None = Field(default=None, max_length=500)
+    # ảnh mã hóa base64, tối đa khoảng 3 MB sau khi giải mã
+    photo_base64: str = Field(min_length=1, max_length=4_200_000)
+
+
+class BatchDiscardOut(BaseModel):
+    id: int
+    quantity: int
+    contaminant: str
+    contaminant_label: str
+    shelf_row: int
+    note: str | None
+    created_by_name: str
+    created_at: datetime
+
+
+class BatchDiscardPhotoOut(BaseModel):
+    content_type: str
+    photo_base64: str
+
+
 class ProductionBatchOut(BaseModel):
     id: int
     batch_code: str
@@ -122,6 +148,8 @@ class ProductionBatchOut(BaseModel):
     bag_count: int
     rejected_bag_count: int
     active_bag_count: int
+    loss_rate_percent: Decimal
+    loss_warning: bool
     status: str
     status_label: str
     warehouse_id: int | None
@@ -142,6 +170,7 @@ class ProductionBatchOut(BaseModel):
     updated_at: datetime
     items: list[BatchItemOut]
     stage_logs: list[BatchStageLogOut]
+    discards: list[BatchDiscardOut]
 
 
 class BatchWarehouseOption(BaseModel):

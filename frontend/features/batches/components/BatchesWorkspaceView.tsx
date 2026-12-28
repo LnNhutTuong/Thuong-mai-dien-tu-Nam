@@ -64,7 +64,7 @@ function formatViDate(isoDate: string): string {
 
 export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: BatchesWorkspaceViewProps) {
   const [tab, setTab] = useState<Tab>("batches");
-  const { batches, formulas, options, loading, error, reload, create, update, advance, remove, issueMaterials } =
+  const { batches, formulas, options, loading, error, reload, create, update, advance, remove, issueMaterials, addDiscard, removeDiscard, loadDiscardPhoto } =
     useProductionBatches();
 
   const [statusFilter, setStatusFilter] = useState<string>("");
@@ -325,6 +325,18 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                           </td>
                           <td className="px-4 py-3.5 tabular-nums text-slate-800">
                             {batch.bagCount.toLocaleString("vi-VN")} bịch
+                            {batch.rejectedBagCount > 0 && (
+                              <div
+                                className={
+                                  batch.lossWarning
+                                    ? "mt-1 inline-flex rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700"
+                                    : "mt-1 text-xs text-slate-500"
+                                }
+                              >
+                                Hao hụt {batch.lossRatePercent.toLocaleString("vi-VN")}%
+                                {batch.lossWarning && " · vượt 3%"}
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="w-48 space-y-1.5">
@@ -438,6 +450,10 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
               batch={selectedBatch}
               options={options}
               canUpdate={canUpdate}
+              canDelete={canDelete}
+              onAddDiscard={addDiscard}
+              onRemoveDiscard={removeDiscard}
+              onLoadDiscardPhoto={loadDiscardPhoto}
               onUpdate={update}
               onAdvance={advance}
               onIssueMaterials={issueMaterials}
@@ -450,7 +466,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
             title="Xóa lô sản xuất?"
             description={
               deleting
-                ? `Cảnh báo: Lô “${deleting.batchCode}” đang ở chặng “${deleting.statusLabel}”. Toàn bộ định mức BOM và lịch sử chuyển chặng của lô này sẽ bị xóa vĩnh viễn và không thể khôi phục.`
+                ? `Cảnh báo: Lô “${deleting.batchCode}” đang ở chặng “${deleting.statusLabel}”. Toàn bộ định mức BOM, lịch sử chuyển chặng, phiếu hủy và ảnh của lô này sẽ bị xóa vĩnh viễn và không thể khôi phục.`
                 : ""
             }
             loading={deleteLoading}

@@ -8,6 +8,8 @@ from app.modules.batches import service
 from app.modules.batches.schemas import (
     BatchAdvanceIn,
     BatchCreateIn,
+    BatchDiscardIn,
+    BatchDiscardPhotoOut,
     BatchFormOptionsOut,
     BatchUpdateIn,
     FormulaProductOut,
@@ -131,6 +133,36 @@ async def advance_batch_stage(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.advance_batch_stage(db, actor, batch_id, body, client_ip(request))
+
+
+@router.post("/{batch_id}/discards", response_model=ProductionBatchOut, status_code=201)
+async def record_discard(
+    batch_id: int,
+    body: BatchDiscardIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.record_discard(db, actor, batch_id, body, client_ip(request))
+
+
+@router.get("/discards/{discard_id}/photo", response_model=BatchDiscardPhotoOut)
+async def get_discard_photo(
+    discard_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.get_discard_photo(db, discard_id)
+
+
+@router.delete("/discards/{discard_id}", response_model=ProductionBatchOut)
+async def delete_discard(
+    discard_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.delete_discard(db, actor, discard_id, client_ip(request))
 
 
 @router.delete("/{batch_id}", status_code=204)

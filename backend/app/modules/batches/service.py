@@ -1,3 +1,8 @@
+import base64
+import binascii
+import hashlib
+import logging
+import uuid
 from datetime import date
 from decimal import Decimal
 
@@ -7,11 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.core.locks import BATCH_CODE, get_for_update, xact_lock
+from app.core.storage import get_storage
 from app.modules.audit.service import write_audit
 from app.modules.batches.models import (
     BATCH_STAGE_LABELS,
     BATCH_STAGE_ORDER,
+    CONTAMINANT_LABELS,
+    LOSS_WARNING_PERCENT,
     ProductionBatch,
+    ProductionBatchDiscard,
     ProductionBatchItem,
     ProductionBatchStageLog,
     SubstrateFormula,
@@ -23,6 +32,9 @@ from app.modules.batches.schemas import (
     BatchAssigneeOption,
     BatchBinOption,
     BatchCreateIn,
+    BatchDiscardIn,
+    BatchDiscardOut,
+    BatchDiscardPhotoOut,
     BatchFormOptionsOut,
     BatchItemOut,
     BatchStageLogOut,
@@ -324,6 +336,7 @@ async def _build_batches_out(
     items: dict[int, list[ProductionBatchItem]] = {}
     logs: dict[int, list[tuple[ProductionBatchStageLog, str]]] = {}
     issued: set[str] = set()
+    discards: dict[int, list[tuple[ProductionBatchDiscard, str]]] = {}
     for start in range(0, len(batches), _IN_CHUNK):
         chunk = batches[start:start + _IN_CHUNK]
         ids = [b.id for b in chunk]
@@ -340,6 +353,13 @@ async def _build_batches_out(
             .order_by(ProductionBatchStageLog.id)
         ):
             logs.setdefault(log.batch_id, []).append((log, name))
+        for discard, name in await db.execute(
+            select(ProductionBatchDiscard, User.full_name)
+            .join(User, User.id == ProductionBatchDiscard.created_by_id)
+            .where(ProductionBatchDiscard.batch_id.in_(ids))
+            .order_by(ProductionBatchDiscard.id.desc())
+        ):
+            discards.setdefault(discard.batch_id, []).append((discard, name))
         issued.update(
             await db.scalars(
                 select(StockMovement.reference_id)
@@ -363,12 +383,19 @@ async def _build_batches_out(
             bins.get(batch.bin_id),
             users.get(batch.assignee_id),
             batch.batch_code in issued,
+            discards.get(batch.id, []),
         )
         for batch in batches
     ]
 
 
-def _batch_out(batch, items, log_rows, wh, b, assignee, materials_issued) -> ProductionBatchOut:
+def _loss_rate_percent(batch: ProductionBatch) -> Decimal:
+    if not batch.bag_count:
+        return Decimal("0.00")
+    return (Decimal(batch.rejected_bag_count) * 100 / Decimal(batch.bag_count)).quantize(Decimal("0.01"))
+
+
+def _batch_out(batch, items, log_rows, wh, b, assignee, materials_issued, discard_rows) -> ProductionBatchOut:
     return ProductionBatchOut(
         id=batch.id,
         batch_code=batch.batch_code,
@@ -377,6 +404,9 @@ def _batch_out(batch, items, log_rows, wh, b, assignee, materials_issued) -> Pro
         bag_count=batch.bag_count,
         rejected_bag_count=batch.rejected_bag_count,
         active_bag_count=max(0, batch.bag_count - batch.rejected_bag_count),
+        loss_rate_percent=_loss_rate_percent(batch),
+        # so bằng số nguyên để 3,004% vẫn tính là vượt, còn đúng 3% thì không
+        loss_warning=batch.rejected_bag_count * 100 > batch.bag_count * LOSS_WARNING_PERCENT,
         status=batch.status,
         status_label=BATCH_STAGE_LABELS.get(batch.status, batch.status),
         warehouse_id=batch.warehouse_id,
@@ -420,6 +450,19 @@ def _batch_out(batch, items, log_rows, wh, b, assignee, materials_issued) -> Pro
                 note=log.note,
             )
             for log, full_name in log_rows
+        ],
+        discards=[
+            BatchDiscardOut(
+                id=d.id,
+                quantity=d.quantity,
+                contaminant=d.contaminant,
+                contaminant_label=CONTAMINANT_LABELS.get(d.contaminant, d.contaminant),
+                shelf_row=d.shelf_row,
+                note=d.note,
+                created_by_name=full_name,
+                created_at=d.created_at,
+            )
+            for d, full_name in discard_rows
         ],
     )
 
@@ -634,6 +677,11 @@ async def delete_batch(db: AsyncSession, actor: User, batch_id: int, ip: str | N
             f"Lô {batch.batch_code} đã có thành phẩm nhập kho nên không thể xóa"
         )
     before = _batch_snapshot(batch)
+    photo_keys = (await db.scalars(
+        select(ProductionBatchDiscard.photo_key).where(
+            ProductionBatchDiscard.batch_id == batch.id, ProductionBatchDiscard.photo_key.is_not(None)
+        )
+    )).all()
     try:
         await db.delete(batch)
         await db.flush()
@@ -645,3 +693,136 @@ async def delete_batch(db: AsyncSession, actor: User, batch_id: int, ip: str | N
         entity_id=str(batch_id), before=before, ip=ip,
     )
     await db.commit()
+    await _remove_photos(photo_keys)
+
+
+# ---------------- FR-ERP-05: hủy bịch nhiễm ----------------
+_MAX_PHOTO_BYTES = 3 * 1024 * 1024
+_PHOTO_EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+logger = logging.getLogger(__name__)
+
+
+async def _remove_photos(keys) -> None:
+    """Dọn file sau khi database đã xong. Lỗi ở đây chỉ để lại file thừa nên không làm hỏng thao tác."""
+    for key in keys:
+        try:
+            await get_storage().remove(key)
+        except Exception:
+            logger.warning("Chưa xóa được ảnh %s trên MinIO", key, exc_info=True)
+
+
+def _decode_photo(data: str) -> tuple[bytes, str]:
+    """Giải mã ảnh và nhận loại theo nội dung thật, không tin tên file hay loại trình duyệt gửi lên."""
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError):
+        raise UnprocessableError("Ảnh gửi lên không đọc được")
+    if len(raw) > _MAX_PHOTO_BYTES:
+        raise UnprocessableError("Ảnh quá lớn (tối đa 3 MB)")
+    if raw.startswith(b"\xff\xd8\xff"):
+        return raw, "image/jpeg"
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return raw, "image/png"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return raw, "image/webp"
+    raise UnprocessableError("Chỉ nhận ảnh JPG, PNG hoặc WEBP")
+
+
+def _discard_snapshot(d: ProductionBatchDiscard) -> dict:
+    return {
+        "discard_id": d.id,
+        "quantity": d.quantity,
+        "contaminant": d.contaminant,
+        "shelf_row": d.shelf_row,
+        "note": d.note,
+        "photo_sha256": d.photo_sha256,
+    }
+
+
+async def record_discard(
+    db: AsyncSession, actor: User, batch_id: int, body: BatchDiscardIn, ip: str | None
+) -> ProductionBatchOut:
+    photo, photo_type = _decode_photo(body.photo_base64)
+    # Đẩy ảnh lên trước khi khóa lô để không giữ khóa trong lúc chờ mạng
+    photo_key = f"batch-discards/{batch_id}/{uuid.uuid4().hex}.{_PHOTO_EXTENSIONS[photo_type]}"
+    await get_storage().put(photo_key, photo, photo_type)
+    try:
+        batch = await _get_batch(db, batch_id, lock=True)
+        remaining = batch.bag_count - batch.rejected_bag_count
+        if body.quantity > remaining:
+            raise UnprocessableError(f"Lô chỉ còn {remaining} bịch, không thể hủy {body.quantity}")
+
+        before = _batch_snapshot(batch)
+        batch.rejected_bag_count += body.quantity
+        discard = ProductionBatchDiscard(
+            batch_id=batch.id,
+            quantity=body.quantity,
+            contaminant=body.contaminant,
+            shelf_row=body.shelf_row,
+            note=body.note.strip() if body.note else None,
+            photo_key=photo_key,
+            photo_type=photo_type,
+            photo_sha256=hashlib.sha256(photo).hexdigest(),
+            created_by_id=actor.id,
+        )
+        db.add(discard)
+        await db.flush()
+        await write_audit(
+            db, user_id=actor.id, action="record_batch_discard", entity="production_batch",
+            entity_id=str(batch.id), before=before,
+            after={**_batch_snapshot(batch), "discard": _discard_snapshot(discard)}, ip=ip,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        await _remove_photos([photo_key])  # phiếu không lưu được thì không để ảnh mồ côi
+        raise
+    await db.refresh(batch)
+    return await _build_batch_out(db, batch)
+
+
+async def delete_discard(db: AsyncSession, actor: User, discard_id: int, ip: str | None) -> ProductionBatchOut:
+    """Xóa phiếu ghi nhầm và trả lại số bịch. Người có quyền xóa lô mới làm được, có ghi audit."""
+    batch_id = await db.scalar(
+        select(ProductionBatchDiscard.batch_id).where(ProductionBatchDiscard.id == discard_id)
+    )
+    if batch_id is None:
+        raise NotFoundError("Không tìm thấy phiếu hủy")
+    batch = await _get_batch(db, batch_id, lock=True)
+    # Đọc lại sau khi đã khóa lô: hai người cùng xóa thì chỉ trừ một lần
+    discard = await db.scalar(
+        select(ProductionBatchDiscard).where(ProductionBatchDiscard.id == discard_id)
+    )
+    if discard is None:
+        raise NotFoundError("Không tìm thấy phiếu hủy")
+
+    before = {**_batch_snapshot(batch), "discard": _discard_snapshot(discard)}
+    batch.rejected_bag_count = max(0, batch.rejected_bag_count - discard.quantity)
+    photo_key = discard.photo_key
+    await db.delete(discard)
+    await db.flush()
+    await write_audit(
+        db, user_id=actor.id, action="delete_batch_discard", entity="production_batch",
+        entity_id=str(batch.id), before=before, after=_batch_snapshot(batch), ip=ip,
+    )
+    await db.commit()
+    if photo_key:
+        await _remove_photos([photo_key])
+    await db.refresh(batch)
+    return await _build_batch_out(db, batch)
+
+
+async def get_discard_photo(db: AsyncSession, discard_id: int) -> BatchDiscardPhotoOut:
+    row = (
+        await db.execute(
+            select(
+                ProductionBatchDiscard.photo_key, ProductionBatchDiscard.photo, ProductionBatchDiscard.photo_type
+            ).where(ProductionBatchDiscard.id == discard_id)
+        )
+    ).first()
+    if row is None:
+        raise NotFoundError("Không tìm thấy phiếu hủy")
+    data = await get_storage().get(row.photo_key) if row.photo_key else row.photo
+    if not data:
+        raise NotFoundError("Phiếu này không có ảnh")
+    return BatchDiscardPhotoOut(content_type=row.photo_type, photo_base64=base64.b64encode(data).decode())

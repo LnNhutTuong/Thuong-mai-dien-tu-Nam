@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { notify } from "@/shared/toast";
+import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Modal } from "@/shared/ui/Modal";
@@ -15,11 +16,16 @@ import {
   type BatchUpdateInput,
   type ProductionBatch,
 } from "../types";
+import { BatchDiscardSection, type BatchDiscardSectionProps } from "./BatchDiscardSection";
 
 export interface BatchDetailModalProps {
   batch: ProductionBatch;
   options: BatchFormOptions;
   canUpdate: boolean;
+  canDelete: boolean;
+  onAddDiscard: BatchDiscardSectionProps["onAdd"];
+  onRemoveDiscard: BatchDiscardSectionProps["onRemove"];
+  onLoadDiscardPhoto: BatchDiscardSectionProps["onLoadPhoto"];
   onUpdate: (id: number, input: BatchUpdateInput) => Promise<ActionResult>;
   onAdvance: (id: number, input: BatchAdvanceInput) => Promise<ActionResult>;
   onIssueMaterials: (id: number) => Promise<ActionResult>;
@@ -42,6 +48,10 @@ export function BatchDetailModal({
   batch,
   options,
   canUpdate,
+  canDelete,
+  onAddDiscard,
+  onRemoveDiscard,
+  onLoadDiscardPhoto,
   onUpdate,
   onAdvance,
   onIssueMaterials,
@@ -123,7 +133,7 @@ export function BatchDetailModal({
     const nextErrors: DetailFieldErrors = {};
     const rej = rejectedBags.trim() === "" ? 0 : Number(rejectedBags);
     if (!Number.isInteger(rej) || rej < 0) {
-      nextErrors.rejectedBags = "Số bịch nhiễm/loại phải là số nguyên không âm";
+      nextErrors.rejectedBags = "Số bịch loại phải là số nguyên không âm";
     } else if (batch.rejectedBagCount + rej > batch.bagCount) {
       nextErrors.rejectedBags = `Tổng số bịch loại không được vượt quá ${batch.bagCount.toLocaleString("vi-VN")} bịch (còn lại tối đa ${batch.activeBagCount.toLocaleString("vi-VN")} bịch)`;
     }
@@ -160,6 +170,11 @@ export function BatchDetailModal({
   return (
     <Modal title={`Chi tiết Lô ${batch.batchCode}`} onClose={onClose} className="max-w-3xl">
       <div className="space-y-5">
+        {batch.lossWarning && (
+          <Alert
+            message={`Cảnh báo: tỷ lệ hao hụt ${batch.lossRatePercent.toLocaleString("vi-VN")}% đã vượt ngưỡng 3% (${batch.rejectedBagCount.toLocaleString("vi-VN")} / ${batch.bagCount.toLocaleString("vi-VN")} bịch).`}
+          />
+        )}
         <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-4">
           <div>
             <div className="text-xs text-slate-500">Công thức</div>
@@ -174,7 +189,7 @@ export function BatchDetailModal({
           <div>
             <div className="text-xs text-slate-500">Bịch nhiễm / loại</div>
             <div className="font-semibold tabular-nums text-amber-700">
-              {batch.rejectedBagCount.toLocaleString("vi-VN")}
+              {batch.rejectedBagCount.toLocaleString("vi-VN")} ({batch.lossRatePercent.toLocaleString("vi-VN")}%)
             </div>
           </div>
           <div>
@@ -209,7 +224,8 @@ export function BatchDetailModal({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <TextField
-                label="Số bịch nhiễm/loại ở chặng này"
+                label="Bịch loại khác (không do mốc)"
+                hint="Bịch nhiễm mốc ghi ở mục Hủy bịch nhiễm"
                 type="number"
                 min={0}
                 step={1}
@@ -258,6 +274,15 @@ export function BatchDetailModal({
             </div>
           </form>
         )}
+
+        <BatchDiscardSection
+          batch={batch}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          onAdd={onAddDiscard}
+          onRemove={onRemoveDiscard}
+          onLoadPhoto={onLoadDiscardPhoto}
+        />
 
         <form noValidate onSubmit={handleSaveInfo} className="space-y-3 rounded-lg border border-slate-200 p-3">
           <div className="text-sm font-semibold text-slate-800">Thông tin theo dõi &amp; sản lượng</div>

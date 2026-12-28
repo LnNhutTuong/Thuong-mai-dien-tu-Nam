@@ -16,11 +16,23 @@ services:
     image: redis:7-alpine
     ports: ["6379:6379"]
 
+  # MinIO ban goc da ngung phat hanh image, dung ban Chainguard build tiep
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    user: "0:0"  # image chay user thuong se khong ghi duoc vao volume moi
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-mgai}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-mgai-minio-dev}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]  # chi mo tren may nay
+    volumes: [miniodata:/data]
+
   backend:
     build: ./backend
     env_file: .env
     depends_on:
       db: { condition: service_healthy }
+      minio: { condition: service_started }
     ports: ["8000:8000"]
     volumes: ["./backend:/app"]
     command: >
@@ -44,7 +56,6 @@ services:
     ports: ["3000:3000"]
     volumes: ["./frontend:/app", "/app/node_modules", "/app/.next"]
 
-  # MinIO (luu anh) chua can o tuan 1 - them o giai doan sau neu P2 can
-
 volumes:
   pgdata:
+  miniodata:

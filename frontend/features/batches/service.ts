@@ -2,6 +2,7 @@ import { apiRequest } from "@/shared/http";
 import type {
   BatchAdvanceInput,
   BatchCreateInput,
+  BatchDiscardInput,
   BatchFormOptions,
   BatchFormOptionsDto,
   BatchUpdateInput,
@@ -77,6 +78,8 @@ function toBatch(dto: ProductionBatchDto): ProductionBatch {
     bagCount: dto.bag_count,
     rejectedBagCount: dto.rejected_bag_count,
     activeBagCount: dto.active_bag_count,
+    lossRatePercent: Number(dto.loss_rate_percent),
+    lossWarning: dto.loss_warning,
     status: dto.status,
     statusLabel: dto.status_label,
     warehouseId: dto.warehouse_id,
@@ -114,6 +117,16 @@ function toBatch(dto: ProductionBatchDto): ProductionBatch {
       changedAt: log.changed_at,
       rejectedBags: log.rejected_bags,
       note: log.note,
+    })),
+    discards: dto.discards.map((d) => ({
+      id: d.id,
+      quantity: d.quantity,
+      contaminant: d.contaminant,
+      contaminantLabel: d.contaminant_label,
+      shelfRow: d.shelf_row,
+      note: d.note,
+      createdByName: d.created_by_name,
+      createdAt: d.created_at,
     })),
   };
 }
@@ -180,4 +193,29 @@ export async function deleteBatch(id: number): Promise<void> {
 
 export async function issueBatchMaterialsFefo(batchId: number): Promise<void> {
   await apiRequest<unknown>("POST", `/inventory/issue-batch/${batchId}`, {});
+}
+
+export async function recordBatchDiscard(batchId: number, input: BatchDiscardInput): Promise<ProductionBatch> {
+  return toBatch(
+    await apiRequest<ProductionBatchDto>("POST", `/batches/${batchId}/discards`, {
+      quantity: input.quantity,
+      contaminant: input.contaminant,
+      shelf_row: input.shelfRow,
+      note: input.note,
+      photo_base64: input.photoBase64,
+    }),
+  );
+}
+
+export async function deleteBatchDiscard(discardId: number): Promise<void> {
+  await apiRequest<unknown>("DELETE", `/batches/discards/${discardId}`);
+}
+
+/** Ảnh cần token nên không gắn thẳng URL vào thẻ img được; trả về data URL. */
+export async function getBatchDiscardPhoto(discardId: number): Promise<string> {
+  const dto = await apiRequest<{ content_type: string; photo_base64: string }>(
+    "GET",
+    `/batches/discards/${discardId}/photo`,
+  );
+  return `data:${dto.content_type};base64,${dto.photo_base64}`;
 }

@@ -7,6 +7,9 @@ import {
   advanceBatchStage,
   createBatch,
   deleteBatch,
+  deleteBatchDiscard,
+  getBatchDiscardPhoto,
+  recordBatchDiscard,
   getBatchFormOptions,
   issueBatchMaterialsFefo,
   listBatches,
@@ -17,6 +20,7 @@ import type {
   ActionResult,
   BatchAdvanceInput,
   BatchCreateInput,
+  BatchDiscardInput,
   BatchFormOptions,
   BatchUpdateInput,
   ProductionBatch,
@@ -98,6 +102,17 @@ export function useProductionBatches() {
         success: "Chuyển chặng sản xuất thành công",
         error: "Chuyển chặng sản xuất thất bại",
       }),
+    addDiscard: (id: number, input: BatchDiscardInput) =>
+      run(() => recordBatchDiscard(id, input), {
+        success: "Đã ghi phiếu hủy bịch nhiễm",
+        error: "Ghi phiếu hủy thất bại",
+      }),
+    removeDiscard: (discardId: number) =>
+      run(() => deleteBatchDiscard(discardId), {
+        success: "Đã xóa phiếu hủy và trả lại số bịch",
+        error: "Xóa phiếu hủy thất bại",
+      }),
+    loadDiscardPhoto: getBatchDiscardPhoto,
     remove: (id: number) =>
       run(() => deleteBatch(id), {
         success: "Xóa lô sản xuất thành công",

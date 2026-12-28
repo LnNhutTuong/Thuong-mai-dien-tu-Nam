@@ -100,6 +100,46 @@ export interface BatchStageLogDto {
   note: string | null;
 }
 
+export type Contaminant = "trichoderma" | "moc_den";
+
+export const CONTAMINANTS: readonly { code: Contaminant; label: string }[] = [
+  { code: "trichoderma", label: "Mốc xanh (Trichoderma)" },
+  { code: "moc_den", label: "Mốc đen" },
+];
+
+/** Số dãy kệ treo của nhà nấm chuẩn. */
+export const SHELF_ROW_COUNT = 7;
+
+export interface BatchDiscardDto {
+  id: number;
+  quantity: number;
+  contaminant: Contaminant;
+  contaminant_label: string;
+  shelf_row: number;
+  note: string | null;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface BatchDiscard {
+  id: number;
+  quantity: number;
+  contaminant: Contaminant;
+  contaminantLabel: string;
+  shelfRow: number;
+  note: string | null;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface BatchDiscardInput {
+  quantity: number;
+  contaminant: Contaminant;
+  shelfRow: number;
+  note: string | null;
+  photoBase64: string;
+}
+
 export interface ProductionBatchDto {
   id: number;
   batch_code: string;
@@ -108,6 +148,8 @@ export interface ProductionBatchDto {
   bag_count: number;
   rejected_bag_count: number;
   active_bag_count: number;
+  loss_rate_percent: string | number;
+  loss_warning: boolean;
   status: BatchStatus;
   status_label: string;
   warehouse_id: number | null;
@@ -128,6 +170,7 @@ export interface ProductionBatchDto {
   updated_at: string;
   items: BatchItemDto[];
   stage_logs: BatchStageLogDto[];
+  discards: BatchDiscardDto[];
 }
 
 export interface BatchItem {
@@ -160,6 +203,8 @@ export interface ProductionBatch {
   bagCount: number;
   rejectedBagCount: number;
   activeBagCount: number;
+  lossRatePercent: number;
+  lossWarning: boolean;
   status: BatchStatus;
   statusLabel: string;
   warehouseId: number | null;
@@ -180,6 +225,7 @@ export interface ProductionBatch {
   updatedAt: string;
   items: BatchItem[];
   stageLogs: BatchStageLog[];
+  discards: BatchDiscard[];
 }
 
 export interface BatchCreateInput {
