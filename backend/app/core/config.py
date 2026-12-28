@@ -25,6 +25,17 @@ class Settings(BaseSettings):
     login_lock_minutes: int = Field(default=15, ge=1)
     enforce_admin_2fa: bool = True  # Super Admin & Kế toán bắt buộc bật 2FA
 
+    # --- Kho ảnh chuẩn S3 (P2, FR-ERP-05). Mặc định trỏ vào MinIO trong docker-compose.yml.
+    # Đổi sang AWS S3 / R2... chỉ cần đặt các biến S3_* trong .env ---
+    s3_endpoint: str = "minio:9000"  # không kèm http://
+    s3_access_key: str = ""  # để trống -> dùng tài khoản của MinIO bên dưới
+    s3_secret_key: str = ""
+    s3_bucket: str = "mgai-batch-photos"
+    s3_region: str = ""  # để trống -> tự dò; R2 dùng "auto"
+    s3_secure: bool = False  # True khi kho ảnh chạy HTTPS (dịch vụ cloud)
+    minio_root_user: str = "mgai"
+    minio_root_password: str = "mgai-minio-dev"  # đổi khi chạy thật
+
     # --- IoT bridge (T05): ThingsBoard SCADA + Redis cache ---
     # Mọi biến bên dưới đều có mặc định an toàn: không cấu hình thì iot_bridge tự trả
     # "unavailable" thay vì làm sập Storefront.

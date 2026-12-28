@@ -4,6 +4,7 @@ from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthThrottle, RevokedToken
 from app.modules.batches.models import (
     ProductionBatch,
+    ProductionBatchDiscard,
     ProductionBatchItem,
     ProductionBatchStageLog,
     SubstrateFormula,
@@ -27,6 +28,7 @@ __all__ = [
     "SubstrateFormula",
     "SubstrateFormulaItem",
     "ProductionBatch",
+    "ProductionBatchDiscard",
     "ProductionBatchItem",
     "ProductionBatchStageLog",
     "Role",
