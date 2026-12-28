@@ -5,6 +5,8 @@ from app.modules.auth.models import AuthThrottle, RevokedToken
 from app.modules.batches.models import (
     ProductionBatch,
     ProductionBatchDiscard,
+    ProductionBatchDryingRun,
+    ProductionBatchHarvest,
     ProductionBatchItem,
     ProductionBatchStageLog,
     SubstrateFormula,
@@ -28,6 +30,8 @@ __all__ = [
     "SubstrateFormula",
     "SubstrateFormulaItem",
     "ProductionBatch",
+    "ProductionBatchDryingRun",
+    "ProductionBatchHarvest",
     "ProductionBatchDiscard",
     "ProductionBatchItem",
     "ProductionBatchStageLog",

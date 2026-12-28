@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from tests.conftest import ADMIN, KTV, QUANLY, THUKHO, auth_headers
+from tests.conftest import ADMIN, KTV, QUANLY, THUKHO, auth_headers, harvest_and_dry
 
 
 async def _seed_base(client, admin_h):
@@ -239,6 +239,8 @@ async def test_receive_finished_good_from_batch_and_permissions(client):
     assert early.status_code == 422
 
     for st in ("hap_121", "uom_soi", "ra_qua_the", "thu_hoach", "say_lanh_dong_goi"):
+        if st == "say_lanh_dong_goi":
+            await harvest_and_dry(client, quanly_h, bid)
         assert (
             await client.post(f"/api/v1/batches/{bid}/advance", headers=quanly_h, json={"to_status": st})
         ).status_code == 200

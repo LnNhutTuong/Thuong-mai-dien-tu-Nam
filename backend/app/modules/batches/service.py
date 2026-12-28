@@ -18,9 +18,15 @@ from app.modules.batches.models import (
     BATCH_STAGE_LABELS,
     BATCH_STAGE_ORDER,
     CONTAMINANT_LABELS,
+    DRY_TEMP_MAX_C,
+    DRY_TEMP_MIN_C,
+    FINAL_MOISTURE_LIMIT_PERCENT,
+    HARVEST_STAGES,
     LOSS_WARNING_PERCENT,
     ProductionBatch,
     ProductionBatchDiscard,
+    ProductionBatchDryingRun,
+    ProductionBatchHarvest,
     ProductionBatchItem,
     ProductionBatchStageLog,
     SubstrateFormula,
@@ -35,6 +41,10 @@ from app.modules.batches.schemas import (
     BatchDiscardIn,
     BatchDiscardOut,
     BatchDiscardPhotoOut,
+    BatchDryingRunIn,
+    BatchDryingRunOut,
+    BatchHarvestIn,
+    BatchHarvestOut,
     BatchFormOptionsOut,
     BatchItemOut,
     BatchStageLogOut,
@@ -337,6 +347,8 @@ async def _build_batches_out(
     logs: dict[int, list[tuple[ProductionBatchStageLog, str]]] = {}
     issued: set[str] = set()
     discards: dict[int, list[tuple[ProductionBatchDiscard, str]]] = {}
+    harvests: dict[int, list[tuple[ProductionBatchHarvest, str]]] = {}
+    runs: dict[int, list[tuple[ProductionBatchDryingRun, str]]] = {}
     for start in range(0, len(batches), _IN_CHUNK):
         chunk = batches[start:start + _IN_CHUNK]
         ids = [b.id for b in chunk]
@@ -360,6 +372,20 @@ async def _build_batches_out(
             .order_by(ProductionBatchDiscard.id.desc())
         ):
             discards.setdefault(discard.batch_id, []).append((discard, name))
+        for harvest, name in await db.execute(
+            select(ProductionBatchHarvest, User.full_name)
+            .join(User, User.id == ProductionBatchHarvest.created_by_id)
+            .where(ProductionBatchHarvest.batch_id.in_(ids))
+            .order_by(ProductionBatchHarvest.harvest_date, ProductionBatchHarvest.id)
+        ):
+            harvests.setdefault(harvest.batch_id, []).append((harvest, name))
+        for run, name in await db.execute(
+            select(ProductionBatchDryingRun, User.full_name)
+            .join(User, User.id == ProductionBatchDryingRun.created_by_id)
+            .where(ProductionBatchDryingRun.batch_id.in_(ids))
+            .order_by(ProductionBatchDryingRun.id)
+        ):
+            runs.setdefault(run.batch_id, []).append((run, name))
         issued.update(
             await db.scalars(
                 select(StockMovement.reference_id)
@@ -384,6 +410,8 @@ async def _build_batches_out(
             users.get(batch.assignee_id),
             batch.batch_code in issued,
             discards.get(batch.id, []),
+            harvests.get(batch.id, []),
+            runs.get(batch.id, []),
         )
         for batch in batches
     ]
@@ -395,7 +423,26 @@ def _loss_rate_percent(batch: ProductionBatch) -> Decimal:
     return (Decimal(batch.rejected_bag_count) * 100 / Decimal(batch.bag_count)).quantize(Decimal("0.01"))
 
 
-def _batch_out(batch, items, log_rows, wh, b, assignee, materials_issued, discard_rows) -> ProductionBatchOut:
+def _drying_run_out(run: ProductionBatchDryingRun, name: str, fresh_kg: Decimal) -> BatchDryingRunOut:
+    return BatchDryingRunOut(
+        id=run.id,
+        started_date=run.started_date,
+        duration_hours=run.duration_hours,
+        temperature_c=run.temperature_c,
+        final_moisture_percent=run.final_moisture_percent,
+        fresh_kg=fresh_kg,
+        dry_kg=run.dry_kg,
+        fresh_to_dry_ratio=(fresh_kg / run.dry_kg).quantize(Decimal("0.01")),
+        temperature_ok=DRY_TEMP_MIN_C <= run.temperature_c <= DRY_TEMP_MAX_C,
+        moisture_ok=run.final_moisture_percent < FINAL_MOISTURE_LIMIT_PERCENT,
+        note=run.note,
+        created_by_name=name,
+    )
+
+
+def _batch_out(
+    batch, items, log_rows, wh, b, assignee, materials_issued, discard_rows, harvest_rows, run_rows
+) -> ProductionBatchOut:
     return ProductionBatchOut(
         id=batch.id,
         batch_code=batch.batch_code,
@@ -463,6 +510,23 @@ def _batch_out(batch, items, log_rows, wh, b, assignee, materials_issued, discar
                 created_at=d.created_at,
             )
             for d, full_name in discard_rows
+        ],
+        harvests=[
+            BatchHarvestOut(
+                id=h.id,
+                harvest_date=h.harvest_date,
+                fresh_kg=h.fresh_kg,
+                note=h.note,
+                drying_run_id=h.drying_run_id,
+                created_by_name=full_name,
+            )
+            for h, full_name in harvest_rows
+        ],
+        drying_runs=[
+            _drying_run_out(
+                run, full_name, sum((h.fresh_kg for h, _ in harvest_rows if h.drying_run_id == run.id), Decimal("0"))
+            )
+            for run, full_name in run_rows
         ],
     )
 
@@ -582,6 +646,7 @@ async def update_batch(
             raise UnprocessableError("Ngày hoàn thành thực tế không được lớn hơn ngày hôm nay")
 
     await _validate_batch_refs(db, body.warehouse_id, body.bin_id, body.assignee_id)
+    fresh_locked, dry_locked = await _computed_yields(db, batch, body.fresh_yield_kg, body.dry_yield_kg)
     before = _batch_snapshot(batch)
 
     batch.warehouse_id = body.warehouse_id
@@ -589,8 +654,11 @@ async def update_batch(
     batch.assignee_id = body.assignee_id
     batch.expected_end_date = body.expected_end_date
     batch.actual_end_date = body.actual_end_date
-    batch.fresh_yield_kg = body.fresh_yield_kg
-    batch.dry_yield_kg = body.dry_yield_kg
+    # không gửi trường sản lượng thì giữ nguyên số đang có
+    if not fresh_locked and "fresh_yield_kg" in body.model_fields_set:
+        batch.fresh_yield_kg = body.fresh_yield_kg
+    if not dry_locked and "dry_yield_kg" in body.model_fields_set:
+        batch.dry_yield_kg = body.dry_yield_kg
     batch.note = body.note.strip() if body.note else None
 
     await db.flush()
@@ -618,6 +686,11 @@ async def advance_batch_stage(
         )
     if batch.rejected_bag_count + body.rejected_bags > batch.bag_count:
         raise UnprocessableError("Tổng số bịch loại không được vượt quá số bịch ban đầu của lô")
+    await _computed_yields(db, batch, body.fresh_yield_kg, body.dry_yield_kg)
+    if expected_next == "say_lanh_dong_goi":
+        reason = await drying_blocker(db, batch.id, require_harvest=True)
+        if reason:
+            raise UnprocessableError(f"Chưa chuyển chặng được: {reason}")
 
     before = _batch_snapshot(batch)
     from_status = batch.status
@@ -812,6 +885,35 @@ async def delete_discard(db: AsyncSession, actor: User, discard_id: int, ip: str
     return await _build_batch_out(db, batch)
 
 
+async def revert_stage_rejection(db: AsyncSession, actor: User, log_id: int, ip: str | None) -> ProductionBatchOut:
+    """Trả lại số bịch loại nhập nhầm lúc chuyển chặng. Dòng lịch sử vẫn giữ, chỉ số bịch loại về 0."""
+    batch_id = await db.scalar(
+        select(ProductionBatchStageLog.batch_id).where(ProductionBatchStageLog.id == log_id)
+    )
+    if batch_id is None:
+        raise NotFoundError("Không tìm thấy lịch sử chuyển chặng")
+    batch = await _get_batch(db, batch_id, lock=True)
+    # Đọc sau khi đã khóa lô: hai người cùng bấm thì chỉ trả một lần
+    log = await db.scalar(select(ProductionBatchStageLog).where(ProductionBatchStageLog.id == log_id))
+    if log is None or not log.rejected_bags:
+        raise ConflictError("Lần chuyển chặng này không còn bịch loại nào để trả lại")
+
+    count = log.rejected_bags
+    before = {**_batch_snapshot(batch), "stage_log_id": log.id, "stage_rejected_bags": count}
+    batch.rejected_bag_count = max(0, batch.rejected_bag_count - count)
+    log.rejected_bags = 0
+    note = f"Đã trả lại {count} bịch loại ghi nhầm"
+    log.note = f"{log.note} · {note}"[:500] if log.note else note
+    await db.flush()
+    await write_audit(
+        db, user_id=actor.id, action="revert_stage_rejection", entity="production_batch",
+        entity_id=str(batch.id), before=before, after=_batch_snapshot(batch), ip=ip,
+    )
+    await db.commit()
+    await db.refresh(batch)
+    return await _build_batch_out(db, batch)
+
+
 async def get_discard_photo(db: AsyncSession, discard_id: int) -> BatchDiscardPhotoOut:
     row = (
         await db.execute(
@@ -826,3 +928,195 @@ async def get_discard_photo(db: AsyncSession, discard_id: int) -> BatchDiscardPh
     if not data:
         raise NotFoundError("Phiếu này không có ảnh")
     return BatchDiscardPhotoOut(content_type=row.photo_type, photo_base64=base64.b64encode(data).decode())
+
+
+# ---------------- FR-ERP-06: thu hoạch và sấy lạnh ----------------
+async def _computed_yields(
+    db: AsyncSession, batch: ProductionBatch, fresh: Decimal | None, dry: Decimal | None
+) -> tuple[bool, bool]:
+    """Lô đã có phiếu hái / mẻ sấy thì sản lượng tổng do phiếu quyết định, không nhập tay được."""
+    has_harvest = await db.scalar(
+        select(ProductionBatchHarvest.id).where(ProductionBatchHarvest.batch_id == batch.id).limit(1)
+    ) is not None
+    has_run = await db.scalar(
+        select(ProductionBatchDryingRun.id).where(ProductionBatchDryingRun.batch_id == batch.id).limit(1)
+    ) is not None
+    if has_harvest and fresh is not None and fresh != batch.fresh_yield_kg:
+        raise UnprocessableError("Sản lượng tươi được tính từ các phiếu hái, không sửa tay được")
+    if has_run and dry is not None and dry != batch.dry_yield_kg:
+        raise UnprocessableError("Sản lượng khô được tính từ các mẻ sấy, không sửa tay được")
+    return has_harvest, has_run
+
+
+async def drying_blocker(db: AsyncSession, batch_id: int, *, require_harvest: bool) -> str | None:
+    """Lý do lô chưa được coi là sấy xong; None nghĩa là đạt."""
+    run_ids = (await db.scalars(
+        select(ProductionBatchHarvest.drying_run_id).where(ProductionBatchHarvest.batch_id == batch_id)
+    )).all()
+    if not run_ids:
+        return "chưa ghi đợt hái nào" if require_harvest else None
+    waiting = sum(1 for run_id in run_ids if run_id is None)
+    if waiting:
+        return f"còn {waiting} đợt hái chưa sấy"
+    moistures = (await db.scalars(
+        select(ProductionBatchDryingRun.final_moisture_percent).where(ProductionBatchDryingRun.batch_id == batch_id)
+    )).all()
+    if any(value >= FINAL_MOISTURE_LIMIT_PERCENT for value in moistures):
+        return f"có mẻ sấy độ ẩm cuối chưa dưới {FINAL_MOISTURE_LIMIT_PERCENT}%"
+    return None
+
+
+async def _total(db: AsyncSession, column, batch_id_column, batch_id: int) -> Decimal | None:
+    values = (await db.scalars(select(column).where(batch_id_column == batch_id))).all()
+    return sum(values, Decimal("0")) if values else None
+
+
+async def _refresh_fresh_total(db: AsyncSession, batch: ProductionBatch) -> None:
+    batch.fresh_yield_kg = await _total(
+        db, ProductionBatchHarvest.fresh_kg, ProductionBatchHarvest.batch_id, batch.id
+    )
+
+
+async def _refresh_dry_total(db: AsyncSession, batch: ProductionBatch) -> None:
+    batch.dry_yield_kg = await _total(
+        db, ProductionBatchDryingRun.dry_kg, ProductionBatchDryingRun.batch_id, batch.id
+    )
+
+
+async def _harvest_batch(db: AsyncSession, batch_id: int) -> ProductionBatch:
+    batch = await _get_batch(db, batch_id, lock=True)
+    if batch.status not in HARVEST_STAGES:
+        raise UnprocessableError("Chỉ ghi thu hoạch và sấy khi lô đã tới chặng Thu hoạch")
+    return batch
+
+
+async def _finish_yield_change(
+    db: AsyncSession, actor: User, batch: ProductionBatch, action: str, before: dict, detail: dict, ip: str | None
+) -> ProductionBatchOut:
+    await db.flush()
+    await write_audit(
+        db, user_id=actor.id, action=action, entity="production_batch", entity_id=str(batch.id),
+        before=before, after={**_batch_snapshot(batch), **detail}, ip=ip,
+    )
+    await db.commit()
+    await db.refresh(batch)
+    return await _build_batch_out(db, batch)
+
+
+def _harvest_snapshot(h: ProductionBatchHarvest) -> dict:
+    return {"harvest_id": h.id, "harvest_date": h.harvest_date.isoformat(), "fresh_kg": str(h.fresh_kg), "note": h.note}
+
+
+def _run_snapshot(r: ProductionBatchDryingRun) -> dict:
+    return {
+        "drying_run_id": r.id,
+        "started_date": r.started_date.isoformat(),
+        "duration_hours": str(r.duration_hours),
+        "temperature_c": str(r.temperature_c),
+        "final_moisture_percent": str(r.final_moisture_percent),
+        "dry_kg": str(r.dry_kg),
+        "note": r.note,
+    }
+
+
+async def record_harvest(
+    db: AsyncSession, actor: User, batch_id: int, body: BatchHarvestIn, ip: str | None
+) -> ProductionBatchOut:
+    batch = await _harvest_batch(db, batch_id)
+    today = date.today()
+    harvest_date = body.harvest_date or today
+    if harvest_date < batch.start_date or harvest_date > today:
+        raise UnprocessableError("Ngày hái phải từ ngày bắt đầu lô đến hôm nay")
+
+    before = _batch_snapshot(batch)
+    harvest = ProductionBatchHarvest(
+        batch_id=batch.id, harvest_date=harvest_date, fresh_kg=body.fresh_kg,
+        note=body.note.strip() if body.note else None, created_by_id=actor.id,
+    )
+    db.add(harvest)
+    await db.flush()
+    await _refresh_fresh_total(db, batch)
+    return await _finish_yield_change(
+        db, actor, batch, "record_batch_harvest", before, {"harvest": _harvest_snapshot(harvest)}, ip
+    )
+
+
+async def delete_harvest(db: AsyncSession, actor: User, harvest_id: int, ip: str | None) -> ProductionBatchOut:
+    batch_id = await db.scalar(
+        select(ProductionBatchHarvest.batch_id).where(ProductionBatchHarvest.id == harvest_id)
+    )
+    if batch_id is None:
+        raise NotFoundError("Không tìm thấy phiếu hái")
+    batch = await _get_batch(db, batch_id, lock=True)
+    harvest = await db.scalar(select(ProductionBatchHarvest).where(ProductionBatchHarvest.id == harvest_id))
+    if harvest is None:
+        raise NotFoundError("Không tìm thấy phiếu hái")
+    if harvest.drying_run_id is not None:
+        raise ConflictError("Đợt hái này đã đưa vào mẻ sấy, hãy xóa mẻ sấy trước")
+
+    before = {**_batch_snapshot(batch), "harvest": _harvest_snapshot(harvest)}
+    await db.delete(harvest)
+    await db.flush()
+    await _refresh_fresh_total(db, batch)
+    return await _finish_yield_change(db, actor, batch, "delete_batch_harvest", before, {}, ip)
+
+
+async def record_drying_run(
+    db: AsyncSession, actor: User, batch_id: int, body: BatchDryingRunIn, ip: str | None
+) -> ProductionBatchOut:
+    batch = await _harvest_batch(db, batch_id)
+    ids = set(body.harvest_ids)
+    harvests = (await db.scalars(
+        select(ProductionBatchHarvest).where(
+            ProductionBatchHarvest.batch_id == batch.id, ProductionBatchHarvest.id.in_(ids)
+        )
+    )).all()
+    if len(harvests) != len(ids):
+        raise UnprocessableError("Có đợt hái không thuộc lô này")
+    if any(h.drying_run_id is not None for h in harvests):
+        raise ConflictError("Có đợt hái đã được sấy ở mẻ khác, hãy tải lại trang")
+    if body.started_date > date.today() or body.started_date < max(h.harvest_date for h in harvests):
+        raise UnprocessableError("Ngày sấy phải từ ngày hái của các đợt đã chọn đến hôm nay")
+    fresh = sum((h.fresh_kg for h in harvests), Decimal("0"))
+    if body.dry_kg > fresh:
+        raise UnprocessableError(f"Khối lượng khô không thể lớn hơn khối lượng tươi ({fresh} kg)")
+
+    before = _batch_snapshot(batch)
+    run = ProductionBatchDryingRun(
+        batch_id=batch.id, started_date=body.started_date, duration_hours=body.duration_hours,
+        temperature_c=body.temperature_c, final_moisture_percent=body.final_moisture_percent,
+        dry_kg=body.dry_kg, note=body.note.strip() if body.note else None, created_by_id=actor.id,
+    )
+    db.add(run)
+    await db.flush()
+    for harvest in harvests:
+        harvest.drying_run_id = run.id
+    await db.flush()
+    await _refresh_dry_total(db, batch)
+    return await _finish_yield_change(
+        db, actor, batch, "record_batch_drying", before,
+        {"drying_run": {**_run_snapshot(run), "harvest_ids": sorted(ids)}}, ip,
+    )
+
+
+async def delete_drying_run(db: AsyncSession, actor: User, run_id: int, ip: str | None) -> ProductionBatchOut:
+    batch_id = await db.scalar(
+        select(ProductionBatchDryingRun.batch_id).where(ProductionBatchDryingRun.id == run_id)
+    )
+    if batch_id is None:
+        raise NotFoundError("Không tìm thấy mẻ sấy")
+    batch = await _get_batch(db, batch_id, lock=True)
+    run = await db.scalar(select(ProductionBatchDryingRun).where(ProductionBatchDryingRun.id == run_id))
+    if run is None:
+        raise NotFoundError("Không tìm thấy mẻ sấy")
+
+    before = {**_batch_snapshot(batch), "drying_run": _run_snapshot(run)}
+    for harvest in await db.scalars(
+        select(ProductionBatchHarvest).where(ProductionBatchHarvest.drying_run_id == run.id)
+    ):
+        harvest.drying_run_id = None
+    await db.flush()
+    await db.delete(run)
+    await db.flush()
+    await _refresh_dry_total(db, batch)
+    return await _finish_yield_change(db, actor, batch, "delete_batch_drying", before, {}, ip)

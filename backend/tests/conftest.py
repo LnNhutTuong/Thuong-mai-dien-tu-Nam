@@ -70,3 +70,15 @@ async def auth_headers(client, email, password=DEV_PASSWORD):
     r = await login(client, email, password)
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+async def harvest_and_dry(client, headers, batch_id, fresh_kg="10", dry_kg="2"):
+    """Ghi một đợt hái và một mẻ sấy đạt, để lô được sang chặng Sấy lạnh & Đóng gói."""
+    base = f"/api/v1/batches/{batch_id}"
+    r = await client.post(f"{base}/harvests", headers=headers, json={"fresh_kg": fresh_kg})
+    assert r.status_code == 201, r.text
+    harvest = r.json()["harvests"][-1]
+    r = await client.post(f"{base}/drying-runs", headers=headers, json={
+        "harvest_ids": [harvest["id"]], "started_date": harvest["harvest_date"], "duration_hours": "18",
+        "temperature_c": "25", "final_moisture_percent": "10", "dry_kg": dry_kg})
+    assert r.status_code == 201, r.text

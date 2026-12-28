@@ -8,6 +8,11 @@ import {
   createBatch,
   deleteBatch,
   deleteBatchDiscard,
+  deleteBatchDryingRun,
+  deleteBatchHarvest,
+  recordBatchDryingRun,
+  recordBatchHarvest,
+  revertStageRejection,
   getBatchDiscardPhoto,
   recordBatchDiscard,
   getBatchFormOptions,
@@ -21,6 +26,8 @@ import type {
   BatchAdvanceInput,
   BatchCreateInput,
   BatchDiscardInput,
+  BatchDryingRunInput,
+  BatchHarvestInput,
   BatchFormOptions,
   BatchUpdateInput,
   ProductionBatch,
@@ -113,6 +120,31 @@ export function useProductionBatches() {
         error: "Xóa phiếu hủy thất bại",
       }),
     loadDiscardPhoto: getBatchDiscardPhoto,
+    revertRejection: (logId: number) =>
+      run(() => revertStageRejection(logId), {
+        success: "Đã trả lại số bịch loại",
+        error: "Trả lại bịch thất bại",
+      }),
+    addHarvest: (id: number, input: BatchHarvestInput) =>
+      run(() => recordBatchHarvest(id, input), {
+        success: "Đã ghi đợt hái",
+        error: "Ghi đợt hái thất bại",
+      }),
+    removeHarvest: (harvestId: number) =>
+      run(() => deleteBatchHarvest(harvestId), {
+        success: "Đã xóa đợt hái",
+        error: "Xóa đợt hái thất bại",
+      }),
+    addDryingRun: (id: number, input: BatchDryingRunInput) =>
+      run(() => recordBatchDryingRun(id, input), {
+        success: "Đã ghi mẻ sấy",
+        error: "Ghi mẻ sấy thất bại",
+      }),
+    removeDryingRun: (runId: number) =>
+      run(() => deleteBatchDryingRun(runId), {
+        success: "Đã xóa mẻ sấy",
+        error: "Xóa mẻ sấy thất bại",
+      }),
     remove: (id: number) =>
       run(() => deleteBatch(id), {
         success: "Xóa lô sản xuất thành công",

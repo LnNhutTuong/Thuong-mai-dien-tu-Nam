@@ -4,7 +4,7 @@ Các lỗi do hai yêu cầu cùng lúc (khóa dòng) chỉ tái hiện được
 """
 from sqlalchemy import event
 
-from tests.conftest import ADMIN, QUANLY, SALES, THUKHO, auth_headers
+from tests.conftest import ADMIN, QUANLY, SALES, THUKHO, auth_headers, harvest_and_dry
 
 EXP = "2027-12-01"
 
@@ -88,6 +88,8 @@ async def test_cannot_delete_batch_with_issued_materials_or_finished_goods(clien
 
     done = await _batch(client, mgr, raw, "B")
     for stage in ("hap_121", "uom_soi", "ra_qua_the", "thu_hoach", "say_lanh_dong_goi"):
+        if stage == "say_lanh_dong_goi":
+            await harvest_and_dry(client, mgr, done["id"])
         await client.post(f"/api/v1/batches/{done['id']}/advance", headers=mgr, json={"to_status": stage})
     await _receive(client, kho, fg, wid, 1, production_batch_id=done["id"])
     r = await client.delete(f"/api/v1/batches/{done['id']}", headers=mgr)

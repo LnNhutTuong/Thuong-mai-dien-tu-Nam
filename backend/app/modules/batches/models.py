@@ -38,6 +38,13 @@ CONTAMINANT_LABELS: dict[str, str] = {
 }
 
 
+# FR-ERP-06: ngưỡng của mẻ sấy lạnh. Ngoài ngưỡng vẫn ghi được (nhật ký phản ánh thực tế) nhưng bị cảnh báo
+DRY_TEMP_MIN_C = 20
+DRY_TEMP_MAX_C = 30
+FINAL_MOISTURE_LIMIT_PERCENT = 12  # độ ẩm cuối phải DƯỚI mức này
+HARVEST_STAGES: tuple[str, ...] = ("thu_hoach", "say_lanh_dong_goi")
+
+
 class SubstrateFormula(Base, TimestampMixin):
     """BOM cơ chất tự do, dùng làm định mức cho Lô sản xuất."""
 
@@ -167,5 +174,48 @@ class ProductionBatchDiscard(Base):
     photo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True, nullable=True)
     photo_type: Mapped[str] = mapped_column(String(30))
     photo_sha256: Mapped[str] = mapped_column(String(64))
+    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductionBatchDryingRun(Base):
+    """Một mẻ sấy lạnh, gom một hoặc nhiều đợt hái của cùng lô (FR-ERP-06)."""
+
+    __tablename__ = "production_batch_drying_runs"
+    __table_args__ = (
+        CheckConstraint("duration_hours > 0", name="ck_drying_duration"),
+        CheckConstraint("dry_kg > 0", name="ck_drying_dry_kg"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[int] = mapped_column(
+        ForeignKey("production_batches.id", ondelete="CASCADE"), index=True
+    )
+    started_date: Mapped[date] = mapped_column(Date)
+    duration_hours: Mapped[Decimal] = mapped_column(Numeric(5, 1))
+    temperature_c: Mapped[Decimal] = mapped_column(Numeric(4, 1))
+    final_moisture_percent: Mapped[Decimal] = mapped_column(Numeric(4, 1))
+    dry_kg: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductionBatchHarvest(Base):
+    """Một đợt hái nấm tươi của lô."""
+
+    __tablename__ = "production_batch_harvests"
+    __table_args__ = (CheckConstraint("fresh_kg > 0", name="ck_harvest_fresh_kg"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[int] = mapped_column(
+        ForeignKey("production_batches.id", ondelete="CASCADE"), index=True
+    )
+    harvest_date: Mapped[date] = mapped_column(Date)
+    fresh_kg: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    drying_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("production_batch_drying_runs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

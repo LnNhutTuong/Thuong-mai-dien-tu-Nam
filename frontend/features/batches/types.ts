@@ -140,6 +140,30 @@ export interface BatchDiscardInput {
   photoBase64: string;
 }
 
+export interface BatchHarvestDto {
+  id: number;
+  harvest_date: string;
+  fresh_kg: string | number;
+  note: string | null;
+  drying_run_id: number | null;
+  created_by_name: string;
+}
+
+export interface BatchDryingRunDto {
+  id: number;
+  started_date: string;
+  duration_hours: string | number;
+  temperature_c: string | number;
+  final_moisture_percent: string | number;
+  fresh_kg: string | number;
+  dry_kg: string | number;
+  fresh_to_dry_ratio: string | number;
+  temperature_ok: boolean;
+  moisture_ok: boolean;
+  note: string | null;
+  created_by_name: string;
+}
+
 export interface ProductionBatchDto {
   id: number;
   batch_code: string;
@@ -171,6 +195,8 @@ export interface ProductionBatchDto {
   items: BatchItemDto[];
   stage_logs: BatchStageLogDto[];
   discards: BatchDiscardDto[];
+  harvests: BatchHarvestDto[];
+  drying_runs: BatchDryingRunDto[];
 }
 
 export interface BatchItem {
@@ -192,6 +218,46 @@ export interface BatchStageLog {
   changedByName: string;
   changedAt: string;
   rejectedBags: number;
+  note: string | null;
+}
+
+export interface BatchHarvest {
+  id: number;
+  harvestDate: string;
+  freshKg: number;
+  note: string | null;
+  dryingRunId: number | null;
+  createdByName: string;
+}
+
+export interface BatchDryingRun {
+  id: number;
+  startedDate: string;
+  durationHours: number;
+  temperatureC: number;
+  finalMoisturePercent: number;
+  freshKg: number;
+  dryKg: number;
+  freshToDryRatio: number;
+  temperatureOk: boolean;
+  moistureOk: boolean;
+  note: string | null;
+  createdByName: string;
+}
+
+export interface BatchHarvestInput {
+  harvestDate: string;
+  freshKg: number;
+  note: string | null;
+}
+
+export interface BatchDryingRunInput {
+  harvestIds: number[];
+  startedDate: string;
+  durationHours: number;
+  temperatureC: number;
+  finalMoisturePercent: number;
+  dryKg: number;
   note: string | null;
 }
 
@@ -226,6 +292,8 @@ export interface ProductionBatch {
   items: BatchItem[];
   stageLogs: BatchStageLog[];
   discards: BatchDiscard[];
+  harvests: BatchHarvest[];
+  dryingRuns: BatchDryingRun[];
 }
 
 export interface BatchCreateInput {
@@ -245,16 +313,12 @@ export interface BatchUpdateInput {
   assigneeId: number | null;
   expectedEndDate: string | null;
   actualEndDate: string | null;
-  freshYieldKg: number | null;
-  dryYieldKg: number | null;
   note: string | null;
 }
 
 export interface BatchAdvanceInput {
   toStatus: BatchStatus;
   rejectedBags: number;
-  freshYieldKg: number | null;
-  dryYieldKg: number | null;
   actualEndDate: string | null;
   note: string | null;
 }

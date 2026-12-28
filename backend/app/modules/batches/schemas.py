@@ -140,6 +140,46 @@ class BatchDiscardPhotoOut(BaseModel):
     photo_base64: str
 
 
+class BatchHarvestIn(BaseModel):
+    harvest_date: date | None = None  # để trống -> hôm nay
+    fresh_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class BatchHarvestOut(BaseModel):
+    id: int
+    harvest_date: date
+    fresh_kg: Decimal
+    note: str | None
+    drying_run_id: int | None
+    created_by_name: str
+
+
+class BatchDryingRunIn(BaseModel):
+    harvest_ids: list[int] = Field(min_length=1, max_length=200)
+    started_date: date
+    duration_hours: Decimal = Field(gt=0, le=240, max_digits=4, decimal_places=1)
+    temperature_c: Decimal = Field(ge=0, le=100, max_digits=4, decimal_places=1)
+    final_moisture_percent: Decimal = Field(ge=0, lt=100, max_digits=3, decimal_places=1)
+    dry_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class BatchDryingRunOut(BaseModel):
+    id: int
+    started_date: date
+    duration_hours: Decimal
+    temperature_c: Decimal
+    final_moisture_percent: Decimal
+    fresh_kg: Decimal
+    dry_kg: Decimal
+    fresh_to_dry_ratio: Decimal
+    temperature_ok: bool
+    moisture_ok: bool
+    note: str | None
+    created_by_name: str
+
+
 class ProductionBatchOut(BaseModel):
     id: int
     batch_code: str
@@ -171,6 +211,8 @@ class ProductionBatchOut(BaseModel):
     items: list[BatchItemOut]
     stage_logs: list[BatchStageLogOut]
     discards: list[BatchDiscardOut]
+    harvests: list[BatchHarvestOut]
+    drying_runs: list[BatchDryingRunOut]
 
 
 class BatchWarehouseOption(BaseModel):

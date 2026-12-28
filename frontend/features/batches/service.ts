@@ -3,6 +3,8 @@ import type {
   BatchAdvanceInput,
   BatchCreateInput,
   BatchDiscardInput,
+  BatchDryingRunInput,
+  BatchHarvestInput,
   BatchFormOptions,
   BatchFormOptionsDto,
   BatchUpdateInput,
@@ -128,6 +130,28 @@ function toBatch(dto: ProductionBatchDto): ProductionBatch {
       createdByName: d.created_by_name,
       createdAt: d.created_at,
     })),
+    harvests: dto.harvests.map((h) => ({
+      id: h.id,
+      harvestDate: h.harvest_date,
+      freshKg: Number(h.fresh_kg),
+      note: h.note,
+      dryingRunId: h.drying_run_id,
+      createdByName: h.created_by_name,
+    })),
+    dryingRuns: dto.drying_runs.map((r) => ({
+      id: r.id,
+      startedDate: r.started_date,
+      durationHours: Number(r.duration_hours),
+      temperatureC: Number(r.temperature_c),
+      finalMoisturePercent: Number(r.final_moisture_percent),
+      freshKg: Number(r.fresh_kg),
+      dryKg: Number(r.dry_kg),
+      freshToDryRatio: Number(r.fresh_to_dry_ratio),
+      temperatureOk: r.temperature_ok,
+      moistureOk: r.moisture_ok,
+      note: r.note,
+      createdByName: r.created_by_name,
+    })),
   };
 }
 
@@ -167,8 +191,6 @@ export async function updateBatch(id: number, input: BatchUpdateInput): Promise<
       assignee_id: input.assigneeId,
       expected_end_date: input.expectedEndDate || null,
       actual_end_date: input.actualEndDate || null,
-      fresh_yield_kg: input.freshYieldKg,
-      dry_yield_kg: input.dryYieldKg,
       note: input.note,
     }),
   );
@@ -179,12 +201,42 @@ export async function advanceBatchStage(id: number, input: BatchAdvanceInput): P
     await apiRequest<ProductionBatchDto>("POST", `/batches/${id}/advance`, {
       to_status: input.toStatus,
       rejected_bags: input.rejectedBags,
-      fresh_yield_kg: input.freshYieldKg,
-      dry_yield_kg: input.dryYieldKg,
       actual_end_date: input.actualEndDate || null,
       note: input.note,
     }),
   );
+}
+
+export async function recordBatchHarvest(batchId: number, input: BatchHarvestInput): Promise<void> {
+  await apiRequest<unknown>("POST", `/batches/${batchId}/harvests`, {
+    harvest_date: input.harvestDate,
+    fresh_kg: input.freshKg,
+    note: input.note,
+  });
+}
+
+export async function deleteBatchHarvest(harvestId: number): Promise<void> {
+  await apiRequest<unknown>("DELETE", `/batches/harvests/${harvestId}`);
+}
+
+export async function recordBatchDryingRun(batchId: number, input: BatchDryingRunInput): Promise<void> {
+  await apiRequest<unknown>("POST", `/batches/${batchId}/drying-runs`, {
+    harvest_ids: input.harvestIds,
+    started_date: input.startedDate,
+    duration_hours: input.durationHours,
+    temperature_c: input.temperatureC,
+    final_moisture_percent: input.finalMoisturePercent,
+    dry_kg: input.dryKg,
+    note: input.note,
+  });
+}
+
+export async function deleteBatchDryingRun(runId: number): Promise<void> {
+  await apiRequest<unknown>("DELETE", `/batches/drying-runs/${runId}`);
+}
+
+export async function revertStageRejection(logId: number): Promise<void> {
+  await apiRequest<unknown>("DELETE", `/batches/stage-logs/${logId}/rejected-bags`);
 }
 
 export async function deleteBatch(id: number): Promise<void> {

@@ -10,6 +10,8 @@ from app.modules.batches.schemas import (
     BatchCreateIn,
     BatchDiscardIn,
     BatchDiscardPhotoOut,
+    BatchDryingRunIn,
+    BatchHarvestIn,
     BatchFormOptionsOut,
     BatchUpdateIn,
     FormulaProductOut,
@@ -163,6 +165,58 @@ async def delete_discard(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.delete_discard(db, actor, discard_id, client_ip(request))
+
+
+@router.delete("/stage-logs/{log_id}/rejected-bags", response_model=ProductionBatchOut)
+async def revert_stage_rejection(
+    log_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.revert_stage_rejection(db, actor, log_id, client_ip(request))
+
+
+@router.post("/{batch_id}/harvests", response_model=ProductionBatchOut, status_code=201)
+async def record_harvest(
+    batch_id: int,
+    body: BatchHarvestIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.record_harvest(db, actor, batch_id, body, client_ip(request))
+
+
+@router.delete("/harvests/{harvest_id}", response_model=ProductionBatchOut)
+async def delete_harvest(
+    harvest_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.delete_harvest(db, actor, harvest_id, client_ip(request))
+
+
+@router.post("/{batch_id}/drying-runs", response_model=ProductionBatchOut, status_code=201)
+async def record_drying_run(
+    batch_id: int,
+    body: BatchDryingRunIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.record_drying_run(db, actor, batch_id, body, client_ip(request))
+
+
+@router.delete("/drying-runs/{run_id}", response_model=ProductionBatchOut)
+async def delete_drying_run(
+    run_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.delete_drying_run(db, actor, run_id, client_ip(request))
 
 
 @router.delete("/{batch_id}", status_code=204)
