@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
@@ -12,7 +11,6 @@ import { SettingsPanel } from "./SettingsPanel";
 type Tab = "schedule" | "records" | "settings";
 
 export function ShiftsView() {
-  const router = useRouter();
   const [tab, setTab] = useState<Tab>("schedule");
   const { me, error } = useMyAttendance();
   const canManage = me?.canManage ?? false;
@@ -24,14 +22,9 @@ export function ShiftsView() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Ca trực & chấm công</h1>
-          <p className="mt-1 text-sm text-slate-500">Lịch ca sáng, chiều, đêm và giờ vào ra của nhân viên</p>
-        </div>
-        <Button variant="secondary" onClick={() => router.push("/check-in")}>
-          Chấm công của tôi
-        </Button>
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Ca trực & chấm công</h1>
+        <p className="mt-1 text-sm text-slate-500">Lịch ca sáng, chiều, đêm và giờ vào ra của nhân viên</p>
       </div>
 
       {error && <Alert message={error} />}

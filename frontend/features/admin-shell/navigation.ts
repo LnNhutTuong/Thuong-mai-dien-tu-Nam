@@ -11,7 +11,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "products", label: "Hàng hóa", href: "/admin/products", requiredPermission: "warehouse:view" },
   { key: "hr", label: "Nhân sự", href: "/admin/hr", requiredPermission: "hr:view" },
   { key: "shifts", label: "Ca trực & công", href: "/admin/shifts", requiredPermission: "hr:view" },
-  { key: "checkin", label: "Chấm công của tôi", href: "/check-in", requiredPermission: null },
   { key: "trace", label: "Cầu nối TXNG", href: null, requiredPermission: "trace:view" },
   { key: "finance", label: "Báo cáo & Tài chính", href: null, requiredPermission: "finance:view" },
 ];
