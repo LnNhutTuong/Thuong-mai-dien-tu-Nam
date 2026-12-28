@@ -16,6 +16,8 @@ class ReceiveLotIn(BaseModel):
     expiry_date: date | None = None
     supplier_name: str | None = Field(default=None, max_length=255)
     note: str | None = Field(default=None, max_length=500)
+    document_no: str | None = Field(default=None, max_length=100)
+    unit_cost: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
 
     @model_validator(mode="after")
     def validate_dates(self):
@@ -32,6 +34,8 @@ class UpdateLotIn(BaseModel):
     expiry_date: date | None = None
     supplier_name: str | None = Field(default=None, max_length=255)
     note: str | None = Field(default=None, max_length=500)
+    document_no: str | None = Field(default=None, max_length=100)
+    unit_cost: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
 
     @model_validator(mode="after")
     def validate_dates(self):
@@ -65,6 +69,9 @@ class InventoryLotOut(BaseModel):
     expiry_date: date | None
     supplier_name: str | None
     note: str | None
+    document_no: str | None
+    unit_cost: Decimal | None
+    average_cost: Decimal | None
     created_by_id: int
     created_at: datetime
 

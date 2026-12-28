@@ -50,7 +50,54 @@ def _lot_snapshot(lot: InventoryLot) -> dict:
         "mfg_date": lot.mfg_date.isoformat() if lot.mfg_date else None,
         "expiry_date": lot.expiry_date.isoformat() if lot.expiry_date else None,
         "supplier_name": lot.supplier_name,
+        "document_no": lot.document_no,
+        "unit_cost": str(lot.unit_cost) if lot.unit_cost is not None else None,
     }
+
+
+async def _lock_product(db: AsyncSession, product_id: int) -> Product:
+    """Khóa hàng hóa để hai phiếu nhập cùng lúc không tính đè giá vốn lên nhau.
+
+    FOR NO KEY UPDATE: không chặn việc thêm đơn hàng, giỏ hàng đang tham chiếu tới hàng hóa này.
+    """
+    return await db.scalar(
+        select(Product)
+        .where(Product.id == product_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+
+
+async def _recompute_average_cost(db: AsyncSession, product: Product) -> None:
+    """Bình quân gia quyền di động, tính lại từ sổ kho nên sửa/xóa phiếu nhập vẫn đúng.
+
+    Chỉ phiếu mua có đơn giá làm đổi giá; hàng xuất, hàng trả về và thành phẩm tự sản xuất
+    chỉ làm đổi số lượng đang tồn.
+    """
+    rows = await db.execute(
+        select(
+            StockMovement.movement_type,
+            StockMovement.reference_type,
+            StockMovement.quantity,
+            InventoryLot.unit_cost,
+        )
+        .join(InventoryLot, InventoryLot.id == StockMovement.lot_id)
+        .where(InventoryLot.product_id == product.id, StockMovement.movement_type.in_(("IN", "OUT")))
+        .order_by(StockMovement.id)
+    )
+    on_hand = Decimal("0")
+    average: Decimal | None = None
+    for movement_type, reference_type, quantity, unit_cost in rows:
+        if movement_type == "OUT":
+            on_hand -= quantity
+            continue
+        if reference_type == "purchase_receipt" and unit_cost is not None:
+            if average is None or on_hand <= 0:
+                average = unit_cost
+            else:
+                average = (on_hand * average + quantity * unit_cost) / (on_hand + quantity)
+        on_hand += quantity
+    product.average_cost = average.quantize(Decimal("0.0001")) if average is not None else None
 
 
 async def _next_auto_lot_code(db: AsyncSession, received_dt: date) -> str:
@@ -97,6 +144,7 @@ def _to_lot_out(
     wh: Warehouse,
     bin_obj: Bin | None,
     batch: ProductionBatch | None,
+    show_cost: bool = True,
 ) -> InventoryLotOut:
     available = max(Decimal("0"), lot.quantity_on_hand - lot.reserved_quantity)
     return InventoryLotOut(
@@ -124,6 +172,9 @@ def _to_lot_out(
         expiry_date=lot.expiry_date,
         supplier_name=lot.supplier_name,
         note=lot.note,
+        document_no=lot.document_no,
+        unit_cost=lot.unit_cost if show_cost else None,
+        average_cost=product.average_cost if show_cost else None,
         created_by_id=lot.created_by_id,
         created_at=lot.created_at,
     )
@@ -179,6 +230,7 @@ async def list_lots(
     product_id: int | None = None,
     q: str | None = None,
     include_empty: bool = False,
+    show_cost: bool = False,
 ) -> list[InventoryLotOut]:
     stmt = (
         select(InventoryLot, Product, Warehouse, Bin, ProductionBatch)
@@ -209,7 +261,7 @@ async def list_lots(
         InventoryLot.id.desc(),
     )
     rows = (await db.execute(stmt)).all()
-    return [_to_lot_out(lot, prod, wh, b, batch) for lot, prod, wh, b, batch in rows]
+    return [_to_lot_out(lot, prod, wh, b, batch, show_cost=show_cost) for lot, prod, wh, b, batch in rows]
 
 
 async def list_movements(db: AsyncSession, limit: int = 100) -> list[StockMovementOut]:
@@ -299,6 +351,11 @@ async def receive_lot(
         if body.expiry_date <= received_dt:
             raise UnprocessableError("Hạn sử dụng phải sau ngày nhập kho")
 
+    if batch is not None and body.unit_cost is not None:
+        raise UnprocessableError("Đơn giá nhập chỉ dùng cho phiếu mua từ nhà cung cấp")
+    if body.unit_cost is not None:
+        product = await _lock_product(db, product.id)
+
     raw_code = body.lot_code.strip() if body.lot_code else ""
     if raw_code:
         lot_code = raw_code
@@ -321,6 +378,8 @@ async def receive_lot(
         expiry_date=body.expiry_date,
         supplier_name=body.supplier_name.strip() if body.supplier_name else None,
         note=body.note.strip() if body.note else None,
+        document_no=(body.document_no or "").strip() or None,
+        unit_cost=body.unit_cost,
         created_by_id=actor.id,
     )
     db.add(lot)
@@ -342,6 +401,9 @@ async def receive_lot(
     )
     db.add(movement)
     await db.flush()
+    if lot.unit_cost is not None:
+        await _recompute_average_cost(db, product)
+        await db.flush()
 
     await write_audit(
         db,
@@ -426,6 +488,18 @@ async def update_lot(
             in_mv.quantity = body.quantity
             in_mv.balance_after = body.quantity
 
+    sent = body.model_fields_set
+    new_cost = body.unit_cost if "unit_cost" in sent else lot.unit_cost
+    if new_cost is not None and lot.production_batch_id is not None:
+        raise UnprocessableError("Đơn giá nhập chỉ dùng cho phiếu mua từ nhà cung cấp")
+    quantity_changed = lot.initial_quantity != Decimal(before["initial_quantity"])
+    cost_changed = new_cost != lot.unit_cost or (new_cost is not None and quantity_changed)
+    if cost_changed:
+        product = await _lock_product(db, product.id)
+    lot.unit_cost = new_cost
+    if "document_no" in sent:
+        lot.document_no = (body.document_no or "").strip() or None
+
     lot.warehouse_id = wh.id
     lot.bin_id = bin_obj.id if bin_obj else None
     lot.mfg_date = body.mfg_date
@@ -434,6 +508,9 @@ async def update_lot(
     lot.note = body.note.strip() if body.note else None
 
     await db.flush()
+    if cost_changed:
+        await _recompute_average_cost(db, product)
+        await db.flush()
     await write_audit(
         db,
         user_id=actor.id,
@@ -461,6 +538,7 @@ async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None)
         )
 
     before = _lot_snapshot(lot)
+    priced_product = await _lock_product(db, lot.product_id) if lot.unit_cost is not None else None
     try:
         await db.execute(delete(StockMovement).where(StockMovement.lot_id == lot.id))
         await db.delete(lot)
@@ -468,6 +546,9 @@ async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None)
     except IntegrityError:
         await db.rollback()
         raise ConflictError("Không thể xóa lô đã có đơn hàng hoặc giỏ hàng tham chiếu")
+    if priced_product is not None:
+        await _recompute_average_cost(db, priced_product)
+        await db.flush()
     await write_audit(
         db,
         user_id=actor.id,

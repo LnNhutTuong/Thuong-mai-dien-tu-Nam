@@ -25,6 +25,9 @@ export interface InventoryLotDto {
   expiry_date: string | null;
   supplier_name: string | null;
   note: string | null;
+  document_no: string | null;
+  unit_cost: string | number | null;
+  average_cost: string | number | null;
   created_by_id: number;
   created_at: string;
 }
@@ -54,6 +57,9 @@ export interface InventoryLot {
   expiryDate: string | null;
   supplierName: string | null;
   note: string | null;
+  documentNo: string | null;
+  unitCost: number | null;
+  averageCost: number | null;
   createdById: number;
   createdAt: string;
 }
@@ -124,6 +130,8 @@ export interface ReceiveLotInput {
   expiryDate: string | null;
   supplierName: string | null;
   note: string | null;
+  documentNo: string | null;
+  unitCost: number | null;
 }
 
 export interface UpdateLotInput {
@@ -134,6 +142,9 @@ export interface UpdateLotInput {
   expiryDate: string | null;
   supplierName: string | null;
   note: string | null;
+  documentNo: string | null;
+  /** undefined: giữ nguyên đơn giá cũ; null: xóa đơn giá */
+  unitCost?: number | null;
 }
 
 export interface FefoActionInput {
