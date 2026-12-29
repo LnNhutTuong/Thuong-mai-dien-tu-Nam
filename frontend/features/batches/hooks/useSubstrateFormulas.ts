@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { useAutoRefresh } from "@/shared/useAutoRefresh";
 import {
   createSubstrateFormula,
   deleteSubstrateFormula,
@@ -18,7 +19,17 @@ export function useSubstrateFormulas() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const discard = useAutoRefresh(
+    () => Promise.all([listSubstrateFormulas(), listFormulaProducts()]),
+    ([nextFormulas, nextProducts]) => {
+      setFormulas(nextFormulas);
+      setProducts(nextProducts);
+      setError(null);
+    },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setLoading(true);
     setError(null);
     try {
@@ -35,7 +46,7 @@ export function useSubstrateFormulas() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [discard]);
 
   useEffect(() => {
     void reload();

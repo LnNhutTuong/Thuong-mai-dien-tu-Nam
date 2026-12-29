@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { useAutoRefresh } from "@/shared/useAutoRefresh";
 import * as service from "../service";
 import type { ActionResult, Product, ProductFilter, ProductInput } from "../types";
 
@@ -22,7 +23,16 @@ export function useProducts(filter: ProductFilter, onChanged: () => void): UsePr
   const [error, setError] = useState<string | null>(null);
   const { categoryId, search } = filter;
 
+  const discard = useAutoRefresh(
+    () => service.listProducts({ categoryId, search }),
+    (next) => {
+      setProducts(next);
+      setError(null);
+    },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setLoading(true);
     setError(null);
     try {
@@ -34,7 +44,7 @@ export function useProducts(filter: ProductFilter, onChanged: () => void): UsePr
     } finally {
       setLoading(false);
     }
-  }, [categoryId, search]);
+  }, [categoryId, search, discard]);
 
   useEffect(() => {
     void reload();

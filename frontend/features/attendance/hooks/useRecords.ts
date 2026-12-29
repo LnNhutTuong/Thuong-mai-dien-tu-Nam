@@ -1,14 +1,15 @@
 "use client";
 
+import { REFRESH_MS } from "@/shared/useAutoRefresh";
 import { getRecords, saveRecord } from "../service";
 import type { AttendanceRecord, RecordInput } from "../types";
 import { runAction } from "./runAction";
-import { LIVE_REFRESH_MS, useLoad } from "./useLoad";
+import { useLoad } from "./useLoad";
 
 const NONE: AttendanceRecord[] = [];
 
 export function useRecords(from: string, to: string) {
-  const { data, loading, error, reload } = useLoad(() => getRecords(from, to), `${from}:${to}`, LIVE_REFRESH_MS);
+  const { data, loading, error, reload } = useLoad(() => getRecords(from, to), `${from}:${to}`, REFRESH_MS.live);
 
   return {
     records: data ?? NONE,

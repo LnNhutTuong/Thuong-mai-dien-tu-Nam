@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { REFRESH_MS, useAutoRefresh } from "@/shared/useAutoRefresh";
 import {
   advanceBatchStage,
   createBatch,
@@ -43,7 +44,19 @@ export function useProductionBatches() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const discard = useAutoRefresh(
+    () => Promise.all([listBatches(), listSubstrateFormulas(), getBatchFormOptions()]),
+    ([nextBatches, nextFormulas, nextOptions]) => {
+      setBatches(nextBatches);
+      setFormulas(nextFormulas);
+      setOptions(nextOptions);
+      setError(null);
+    },
+    { everyMs: REFRESH_MS.shared },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setLoading(true);
     setError(null);
     try {
@@ -62,7 +75,7 @@ export function useProductionBatches() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [discard]);
 
   useEffect(() => {
     void reload();

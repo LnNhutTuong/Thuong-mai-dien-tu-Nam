@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { useAutoRefresh } from "@/shared/useAutoRefresh";
 import * as service from "../service";
 import type { ActionResult, PackagingBom, PackagingBomInput } from "../types";
 
@@ -20,7 +21,16 @@ export function usePackagingBoms(): UsePackagingBoms {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const discard = useAutoRefresh(
+    service.listPackagingBoms,
+    (next) => {
+      setBoms(next);
+      setError(null);
+    },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setError(null);
     try {
       setBoms(await service.listPackagingBoms());
@@ -31,7 +41,7 @@ export function usePackagingBoms(): UsePackagingBoms {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [discard]);
 
   useEffect(() => {
     void reload();

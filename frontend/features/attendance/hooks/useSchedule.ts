@@ -1,16 +1,17 @@
 "use client";
 
+import { REFRESH_MS } from "@/shared/useAutoRefresh";
 import { assignShift, getSchedule, unassignShift } from "../service";
 import { addDays } from "../time";
 import type { AssignInput, Assignment } from "../types";
 import { runAction } from "./runAction";
-import { LIVE_REFRESH_MS, useLoad } from "./useLoad";
+import { useLoad } from "./useLoad";
 
 const NONE: Assignment[] = [];
 
 /** Lịch ca của tuần bắt đầu từ thứ Hai `monday`. */
 export function useSchedule(monday: string) {
-  const { data, loading, error, reload } = useLoad(() => getSchedule(monday, addDays(monday, 6)), monday, LIVE_REFRESH_MS);
+  const { data, loading, error, reload } = useLoad(() => getSchedule(monday, addDays(monday, 6)), monday, REFRESH_MS.live);
 
   return {
     assignments: data ?? NONE,
