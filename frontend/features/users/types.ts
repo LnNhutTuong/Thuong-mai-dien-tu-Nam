@@ -7,6 +7,26 @@ export interface AccountDto {
   is_active: boolean;
   mfa_enabled: boolean;
   last_login: string | null;
+  employee_id: number | null;
+  employee_code: string | null;
+}
+
+export interface EmployeeOptionDto {
+  id: number;
+  code: string;
+  full_name: string;
+  email: string | null;
+  position: string;
+  user_id: number | null;
+}
+
+export interface EmployeeOption {
+  id: number;
+  code: string;
+  fullName: string;
+  email: string | null;
+  position: string;
+  userId: number | null;
 }
 
 export interface Account {
@@ -18,17 +38,23 @@ export interface Account {
   isActive: boolean;
   mfaEnabled: boolean;
   lastLogin: string | null;
+  employeeId: number | null;
+  employeeCode: string | null;
 }
 
 export interface AccountCreateInput {
   email: string;
-  fullName: string;
+  /** null khi tài khoản gắn hồ sơ nhân viên: tên lấy từ hồ sơ */
+  fullName: string | null;
+  employeeId: number | null;
   password: string;
   role: string;
 }
 
 export interface AccountUpdateInput {
   fullName?: string;
+  /** null = gỡ khỏi hồ sơ; không gửi = giữ nguyên */
+  employeeId?: number | null;
   role?: string;
   isActive?: boolean;
 }

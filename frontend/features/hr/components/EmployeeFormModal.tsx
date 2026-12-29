@@ -6,7 +6,6 @@ import { Button } from "@/shared/ui/Button";
 import { Modal } from "@/shared/ui/Modal";
 import { SelectField } from "@/shared/ui/SelectField";
 import { TextField } from "@/shared/ui/TextField";
-import { useAccountOptions } from "../hooks/useAccountOptions";
 import type { ActionResult } from "../hooks/useEmployees";
 import { POSITION_LABELS, type Employee, type EmployeeInput, type Position } from "../types";
 
@@ -17,7 +16,6 @@ export interface EmployeeFormModalProps {
 }
 
 export function EmployeeFormModal({ employee, onSubmit, onClose }: EmployeeFormModalProps) {
-  const accounts = useAccountOptions();
   const [form, setForm] = useState<EmployeeInput>({
     fullName: employee?.fullName ?? "",
     phone: employee?.phone ?? "",
@@ -27,7 +25,6 @@ export function EmployeeFormModal({ employee, onSubmit, onClose }: EmployeeFormM
     startDate: employee?.startDate ?? "",
     endDate: employee?.endDate ?? "",
     note: employee?.note ?? "",
-    userId: employee?.userId ?? null,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,18 +32,9 @@ export function EmployeeFormModal({ employee, onSubmit, onClose }: EmployeeFormM
   const set = <K extends keyof EmployeeInput>(key: K, value: EmployeeInput[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
 
-  // tài khoản đang gắn có thể đã bị khóa nên không còn trong danh sách
-  const current =
-    employee?.userId && !accounts?.some((a) => a.id === employee.userId)
-      ? [{ value: String(employee.userId), label: `${employee.userEmail} (đã khóa)` }]
-      : [];
-  const accountOptions = [
-    { value: "", label: "Không có tài khoản" },
-    ...current,
-    ...(accounts ?? [])
-      .filter((a) => a.employeeId === null || a.employeeId === employee?.id)
-      .map((a) => ({ value: String(a.id), label: `${a.email} · ${a.roleName}` })),
-  ];
+  const account = employee?.userEmail
+    ? `${employee.userEmail} · ${employee.userRoleName}${employee.userActive ? "" : " (đã khóa)"}`
+    : "Chưa có";
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -74,9 +62,10 @@ export function EmployeeFormModal({ employee, onSubmit, onClose }: EmployeeFormM
             maxLength={255}
             value={form.fullName}
             onChange={(e) => set("fullName", e.target.value)}
+            hint={employee?.userEmail ? "Cũng là tên hiển thị của tài khoản đăng nhập" : undefined}
           />
           <SelectField
-            label="Vai trò chuyên môn"
+            label="Chức danh"
             required
             value={form.position}
             onChange={(e) => set("position", e.target.value as Position)}
@@ -103,17 +92,12 @@ export function EmployeeFormModal({ employee, onSubmit, onClose }: EmployeeFormM
             value={form.specialty}
             onChange={(e) => set("specialty", e.target.value)}
           />
-          {accounts || employee?.userId ? (
-            <SelectField
-              label="Tài khoản đăng nhập"
-              disabled={!accounts}
-              value={form.userId === null ? "" : String(form.userId)}
-              onChange={(e) => set("userId", e.target.value ? Number(e.target.value) : null)}
-              options={accountOptions}
-            />
-          ) : (
-            <div />
-          )}
+          <TextField
+            label="Tài khoản đăng nhập"
+            disabled
+            value={account}
+            hint="Super Admin gắn ở mục Tài khoản & phân quyền"
+          />
           <TextField
             label="Ngày vào làm"
             type="date"

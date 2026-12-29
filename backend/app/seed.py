@@ -40,7 +40,7 @@ async def seed_user(db: AsyncSession, email: str, full_name: str, password: str,
     if await db.scalar(select(User.id).where(User.email == email)):
         return
     role = await db.scalar(select(Role).where(Role.code == role_code))
-    db.add(User(email=email, full_name=full_name, password_hash=hash_password(password), role_id=role.id))
+    db.add(User(email=email, account_name=full_name, password_hash=hash_password(password), role_id=role.id))
     await db.flush()
 
 

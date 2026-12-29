@@ -1,9 +1,22 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+    column,
+    func,
+    select,
+    table,
+)
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.core.base import Base, TimestampMixin
+
+# chỉ khai báo hai cột cần đọc, để module tài khoản không phải import module nhân sự
+_employees = table("employees", column("user_id"), column("full_name"))
 
 
 class Role(Base):
@@ -31,7 +44,8 @@ class User(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    full_name: Mapped[str] = mapped_column(String(255))
+    # tên riêng của tài khoản, chỉ dùng khi tài khoản không gắn hồ sơ nhân viên
+    account_name: Mapped[str] = mapped_column("full_name", String(255))
     password_hash: Mapped[str] = mapped_column(String(255))
     role_id: Mapped[int] = mapped_column(ForeignKey("roles.id"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -42,3 +56,13 @@ class User(Base, TimestampMixin):
     sessions_revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     role: Mapped[Role] = relationship(lazy="joined")
+    # Tên hiển thị là thuộc tính dẫn xuất: hồ sơ nhân viên là nguồn duy nhất, không chép sang đây
+    full_name: Mapped[str] = column_property(
+        func.coalesce(
+            select(_employees.c.full_name)
+            .where(_employees.c.user_id == id)
+            .correlate_except(_employees)
+            .scalar_subquery(),
+            account_name,
+        )
+    )

@@ -41,7 +41,7 @@ export function EmployeeDetailModal({
     ? `${employee.userEmail} · ${employee.userRoleName}${employee.userActive ? "" : " (đã khóa)"}`
     : "Không có";
   const rows: [string, string][] = [
-    ["Vai trò chuyên môn", POSITION_LABELS[employee.position]],
+    ["Chức danh", POSITION_LABELS[employee.position]],
     ["Chuyên môn", employee.specialty ?? "—"],
     ["Số điện thoại", employee.phone ?? "—"],
     ["Email liên hệ", employee.email ?? "—"],

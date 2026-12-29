@@ -7,6 +7,7 @@ from app.modules.auth.deps import require_permission
 from app.modules.hr import service
 from app.modules.hr.schemas import AccountOptionOut, CertificateIn, EmployeeIn, EmployeeOut
 from app.modules.users.models import User
+from app.modules.users.router import super_admin
 
 router = APIRouter(prefix="/hr", tags=["hr"])
 M = "hr"
@@ -21,7 +22,7 @@ async def list_employees(
 
 @router.get("/account-options", response_model=list[AccountOptionOut])
 async def list_account_options(
-    _: User = Depends(require_permission(M, "update")), db: AsyncSession = Depends(get_db)
+    _: User = Depends(super_admin), db: AsyncSession = Depends(get_db)
 ):
     return await service.list_account_options(db)
 

@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends
 
 from app.modules.attendance.router import router as attendance_router
+from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.batches.router import router as batches_router
 from app.modules.cart.router import router as cart_router
@@ -23,6 +24,7 @@ from app.modules.warehouses.router import router as warehouses_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(attendance_router)
+api_router.include_router(audit_router)
 api_router.include_router(auth_router)
 api_router.include_router(batches_router)
 api_router.include_router(cart_router)

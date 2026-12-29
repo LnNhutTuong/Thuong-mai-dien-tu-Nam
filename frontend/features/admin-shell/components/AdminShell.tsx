@@ -80,6 +80,9 @@ function getBreadcrumbs(pathname: string): Crumb[] {
   if (pathname.startsWith("/admin/users")) {
     return [{ label: "Hệ thống" }, { label: "Tài khoản & phân quyền" }];
   }
+  if (pathname.startsWith("/admin/audit")) {
+    return [{ label: "Hệ thống" }, { label: "Nhật ký thao tác" }];
+  }
   if (pathname.startsWith("/admin/dashboard")) {
     return [{ label: "Tổng quan" }];
   }

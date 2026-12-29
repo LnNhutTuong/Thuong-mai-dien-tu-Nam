@@ -9,6 +9,7 @@ from app.modules.users import service
 from app.modules.users.models import User
 from app.modules.users.schemas import (
     AccountOut,
+    EmployeeOption,
     PasswordReset,
     RoleMatrixOut,
     RolePermissionsIn,
@@ -40,6 +41,11 @@ async def create_user(
     actor: User = Depends(super_admin), db: AsyncSession = Depends(get_db),
 ):
     return await service.create_user(db, actor, body, client_ip(request))
+
+
+@router.get("/employee-options", response_model=list[EmployeeOption])
+async def employee_options(_: User = Depends(super_admin), db: AsyncSession = Depends(get_db)):
+    return await service.employee_options(db)
 
 
 @router.get("/roles", response_model=RoleMatrixOut)
