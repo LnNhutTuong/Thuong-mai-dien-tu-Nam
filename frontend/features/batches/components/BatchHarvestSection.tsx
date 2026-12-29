@@ -182,7 +182,8 @@ export function BatchHarvestSection({
               onChange={(e) => setHarvestNote(e.target.value)}
             />
           </div>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-500">Hái thêm cùng ngày sẽ cộng dồn, trừ khi đợt đó đã sấy.</p>
             <Button type="submit" disabled={saving !== null}>
               {saving === "harvest" ? "Đang ghi..." : "Thêm đợt hái"}
             </Button>

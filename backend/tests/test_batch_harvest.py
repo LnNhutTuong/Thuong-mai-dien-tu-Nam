@@ -9,7 +9,7 @@ from tests.conftest import ADMIN, KTV, auth_headers
 TODAY = date.today().isoformat()
 
 
-async def _batch(client, stage="thu_hoach"):
+async def _batch(client, stage="thu_hoach", **extra):
     h = await auth_headers(client, *ADMIN)
     category = (await client.post("/api/v1/product-categories", headers=h,
                                   json={"code": "NL", "name": "Nguyen lieu"})).json()
@@ -19,7 +19,7 @@ async def _batch(client, stage="thu_hoach"):
     formula = (await client.post("/api/v1/batches/formulas", headers=h, json={
         "name": "CT", "base_bag_count": 1000, "items": [{"product_id": material["id"], "quantity": "100"}]})).json()
     batch = (await client.post("/api/v1/batches", headers=h,
-                               json={"formula_id": formula["id"], "bag_count": 1000})).json()
+                               json={"formula_id": formula["id"], "bag_count": 1000, **extra})).json()
     for to in ("hap_121", "uom_soi", "ra_qua_the", "thu_hoach"):
         if stage == "phoi_tron":
             break
@@ -28,8 +28,8 @@ async def _batch(client, stage="thu_hoach"):
     return h, batch["id"]
 
 
-async def _harvest(client, h, batch_id, kg):
-    r = await client.post(f"/api/v1/batches/{batch_id}/harvests", headers=h, json={"fresh_kg": kg})
+async def _harvest(client, h, batch_id, kg, **extra):
+    r = await client.post(f"/api/v1/batches/{batch_id}/harvests", headers=h, json={"fresh_kg": kg, **extra})
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -40,8 +40,9 @@ def _run(ids, **extra):
 
 
 async def test_harvests_and_drying_drive_batch_totals(client, session_factory):
-    h, batch_id = await _batch(client)
-    await _harvest(client, h, batch_id, "5.2")
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    h, batch_id = await _batch(client, start_date=yesterday)
+    await _harvest(client, h, batch_id, "5.2", harvest_date=yesterday)
     data = await _harvest(client, h, batch_id, "3.3")
     assert float(data["fresh_yield_kg"]) == 8.5 and data["dry_yield_kg"] is None
     first, second = (x["id"] for x in data["harvests"])
@@ -65,6 +66,24 @@ async def test_harvests_and_drying_drive_batch_totals(client, session_factory):
     async with session_factory() as db:
         actions = (await db.scalars(select(AuditLog.action))).all()
     assert actions.count("record_batch_harvest") == 2 and actions.count("record_batch_drying") == 2
+
+
+async def test_same_day_harvests_merge_until_dried(client, session_factory):
+    h, batch_id = await _batch(client)
+    await _harvest(client, h, batch_id, "100", note="sáng")
+    data = await _harvest(client, h, batch_id, "23", note="chiều")
+    [row] = data["harvests"]
+    assert (float(row["fresh_kg"]), row["note"], float(data["fresh_yield_kg"])) == (123, "sáng; chiều", 123)
+
+    # đợt đã sấy thì không cộng thêm: hái tiếp cùng ngày mở dòng mới
+    r = await client.post(f"/api/v1/batches/{batch_id}/drying-runs", headers=h, json=_run([row["id"]]))
+    assert r.status_code == 201, r.text
+    data = await _harvest(client, h, batch_id, "7")
+    assert sorted(float(x["fresh_kg"]) for x in data["harvests"]) == [7, 123]
+    assert float(data["fresh_yield_kg"]) == 130
+
+    async with session_factory() as db:
+        assert (await db.scalars(select(AuditLog.action))).all().count("record_batch_harvest") == 3
 
 
 async def test_rejects_bad_input_and_wrong_stage(client):

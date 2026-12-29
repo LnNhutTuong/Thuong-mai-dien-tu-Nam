@@ -417,7 +417,7 @@ async def _build_batches_out(
     ]
 
 
-def _loss_rate_percent(batch: ProductionBatch) -> Decimal:
+def loss_rate_percent(batch: ProductionBatch) -> Decimal:
     if not batch.bag_count:
         return Decimal("0.00")
     return (Decimal(batch.rejected_bag_count) * 100 / Decimal(batch.bag_count)).quantize(Decimal("0.01"))
@@ -451,7 +451,7 @@ def _batch_out(
         bag_count=batch.bag_count,
         rejected_bag_count=batch.rejected_bag_count,
         active_bag_count=max(0, batch.bag_count - batch.rejected_bag_count),
-        loss_rate_percent=_loss_rate_percent(batch),
+        loss_rate_percent=loss_rate_percent(batch),
         # so bằng số nguyên để 3,004% vẫn tính là vượt, còn đúng 3% thì không
         loss_warning=batch.rejected_bag_count * 100 > batch.bag_count * LOSS_WARNING_PERCENT,
         status=batch.status,
@@ -948,22 +948,29 @@ async def _computed_yields(
     return has_harvest, has_run
 
 
-async def drying_blocker(db: AsyncSession, batch_id: int, *, require_harvest: bool) -> str | None:
-    """Lý do lô chưa được coi là sấy xong; None nghĩa là đạt."""
-    run_ids = (await db.scalars(
-        select(ProductionBatchHarvest.drying_run_id).where(ProductionBatchHarvest.batch_id == batch_id)
-    )).all()
+def drying_reason(
+    run_ids: list[int | None], moistures: list[Decimal], *, require_harvest: bool
+) -> str | None:
+    """Như drying_blocker, cho nơi đã nạp sẵn đợt hái và mẻ sấy của lô."""
     if not run_ids:
         return "chưa ghi đợt hái nào" if require_harvest else None
     waiting = sum(1 for run_id in run_ids if run_id is None)
     if waiting:
         return f"còn {waiting} đợt hái chưa sấy"
-    moistures = (await db.scalars(
-        select(ProductionBatchDryingRun.final_moisture_percent).where(ProductionBatchDryingRun.batch_id == batch_id)
-    )).all()
     if any(value >= FINAL_MOISTURE_LIMIT_PERCENT for value in moistures):
         return f"có mẻ sấy độ ẩm cuối chưa dưới {FINAL_MOISTURE_LIMIT_PERCENT}%"
     return None
+
+
+async def drying_blocker(db: AsyncSession, batch_id: int, *, require_harvest: bool) -> str | None:
+    """Lý do lô chưa được coi là sấy xong; None nghĩa là đạt."""
+    run_ids = (await db.scalars(
+        select(ProductionBatchHarvest.drying_run_id).where(ProductionBatchHarvest.batch_id == batch_id)
+    )).all()
+    moistures = (await db.scalars(
+        select(ProductionBatchDryingRun.final_moisture_percent).where(ProductionBatchDryingRun.batch_id == batch_id)
+    )).all()
+    return drying_reason(run_ids, moistures, require_harvest=require_harvest)
 
 
 async def _total(db: AsyncSession, column, batch_id_column, batch_id: int) -> Decimal | None:
@@ -1029,15 +1036,34 @@ async def record_harvest(
         raise UnprocessableError("Ngày hái phải từ ngày bắt đầu lô đến hôm nay")
 
     before = _batch_snapshot(batch)
-    harvest = ProductionBatchHarvest(
-        batch_id=batch.id, harvest_date=harvest_date, fresh_kg=body.fresh_kg,
-        note=body.note.strip() if body.note else None, created_by_id=actor.id,
+    note = (body.note or "").strip() or None
+    # Cùng ngày hái mà đợt còn chờ sấy thì cộng dồn. Đợt đã sấy giữ nguyên để không lệch tỷ lệ tươi/khô.
+    harvest = await db.scalar(
+        select(ProductionBatchHarvest)
+        .where(
+            ProductionBatchHarvest.batch_id == batch.id,
+            ProductionBatchHarvest.harvest_date == harvest_date,
+            ProductionBatchHarvest.drying_run_id.is_(None),
+        )
+        .order_by(ProductionBatchHarvest.id)
+        .limit(1)
+        .execution_options(populate_existing=True)
     )
-    db.add(harvest)
+    if harvest is None:
+        harvest = ProductionBatchHarvest(
+            batch_id=batch.id, harvest_date=harvest_date, fresh_kg=body.fresh_kg,
+            note=note, created_by_id=actor.id,
+        )
+        db.add(harvest)
+    else:
+        harvest.fresh_kg += body.fresh_kg
+        if note:
+            harvest.note = "; ".join(filter(None, [harvest.note, note]))[:500]
     await db.flush()
     await _refresh_fresh_total(db, batch)
     return await _finish_yield_change(
-        db, actor, batch, "record_batch_harvest", before, {"harvest": _harvest_snapshot(harvest)}, ip
+        db, actor, batch, "record_batch_harvest", before,
+        {"harvest": _harvest_snapshot(harvest), "added_kg": str(body.fresh_kg), "added_note": note}, ip,
     )
 
 
