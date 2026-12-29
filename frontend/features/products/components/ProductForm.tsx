@@ -27,6 +27,7 @@ export function ProductForm({ editing, categories, existingSkus, onSubmit, onClo
   const [spec, setSpec] = useState(editing?.spec ?? "");
   const [productType, setProductType] = useState<ProductType>(editing?.productType ?? "other");
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
+  const [minStock, setMinStock] = useState(editing?.minStock != null ? String(editing.minStock) : "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +52,7 @@ export function ProductForm({ editing, categories, existingSkus, onSubmit, onClo
     const result = await onSubmit({
       sku: skuValue.trim(), gtin: gtin.trim(), name: name.trim(), categoryId: Number(categoryId),
       unit: unit.trim(), spec: spec.trim(), productType, isActive,
+      minStock: minStock.trim() === "" ? null : Number(minStock),
     });
     setSaving(false);
     if (result.ok) onClose();
@@ -78,6 +80,15 @@ export function ProductForm({ editing, categories, existingSkus, onSubmit, onClo
           className="cursor-not-allowed bg-slate-50 text-slate-600"
         />
         <TextField label="GTIN (13 hoặc 14 số, có thể bỏ trống)" inputMode="numeric" value={gtin} onChange={(e) => setGtin(e.target.value)} />
+        <TextField
+          label={`Tồn tối thiểu${unit.trim() ? ` (${unit.trim()})` : ""}`}
+          type="number"
+          min="0"
+          step="any"
+          value={minStock}
+          onChange={(e) => setMinStock(e.target.value)}
+          hint="Tồn khả dụng xuống dưới mức này thì cảnh báo. Để trống nếu không theo dõi."
+        />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
           Đang sử dụng

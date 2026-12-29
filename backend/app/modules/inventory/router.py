@@ -16,6 +16,7 @@ from app.modules.inventory.schemas import (
     LotPackagingOut,
     LotReservationActionIn,
     ReceiveLotIn,
+    StockAlertsOut,
     StockMovementOut,
     UpdateLotIn,
 )
@@ -55,6 +56,14 @@ async def list_lots(
         include_empty=include_empty,
         show_cost=show_cost,
     )
+
+
+@router.get("/alerts", response_model=StockAlertsOut)
+async def stock_alerts(
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.stock_alerts(db)
 
 
 @router.get("/movements", response_model=list[StockMovementOut])

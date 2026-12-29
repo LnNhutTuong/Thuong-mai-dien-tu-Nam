@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,8 +26,10 @@ IN_USE_MESSAGE = (
 
 
 def _snapshot(obj) -> dict:
-    return {c.name: getattr(obj, c.name) for c in obj.__table__.columns
-            if c.name not in ("created_at", "updated_at")}
+    values = {c.name: getattr(obj, c.name) for c in obj.__table__.columns
+              if c.name not in ("created_at", "updated_at")}
+    # cột JSON của audit log không nhận Decimal (giá vốn, tồn tối thiểu)
+    return {k: str(v) if isinstance(v, Decimal) else v for k, v in values.items()}
 
 
 def _cat_out(c: ProductCategory, product_count: int) -> CategoryOut:
@@ -36,7 +40,7 @@ def _cat_out(c: ProductCategory, product_count: int) -> CategoryOut:
 def _prod_out(p: Product, category_name: str) -> ProductOut:
     return ProductOut(id=p.id, sku=p.sku, gtin=p.gtin, name=p.name, category_id=p.category_id,
                       category_name=category_name, unit=p.unit, spec=p.spec,
-                      product_type=p.product_type, is_active=p.is_active)
+                      product_type=p.product_type, is_active=p.is_active, min_stock=p.min_stock)
 
 
 # ---------------- Danh mục ----------------
@@ -145,7 +149,7 @@ async def create_product(db: AsyncSession, actor: User, body: ProductIn, ip: str
     cname = await _category_name(db, body.category_id)
     p = Product(sku=body.sku.strip(), gtin=body.gtin, name=body.name.strip(), category_id=body.category_id,
                 unit=body.unit.strip(), spec=body.spec, product_type=body.product_type.value,
-                is_active=body.is_active)
+                is_active=body.is_active, min_stock=body.min_stock)
     db.add(p)
     await _flush_product(db, body)
     await write_audit(db, user_id=actor.id, action="create_product", entity="product",
@@ -162,6 +166,8 @@ async def update_product(db: AsyncSession, actor: User, product_id: int, body: P
     p.sku, p.gtin, p.name, p.category_id = body.sku.strip(), body.gtin, body.name.strip(), body.category_id
     p.unit, p.spec, p.is_active = body.unit.strip(), body.spec, body.is_active
     p.product_type = body.product_type.value
+    if "min_stock" in body.model_fields_set:   # nơi gọi không gửi trường này thì giữ nguyên
+        p.min_stock = body.min_stock
     await _flush_product(db, body)
     await write_audit(db, user_id=actor.id, action="update_product", entity="product",
                       entity_id=str(p.id), before=before, after=_snapshot(p), ip=ip)

@@ -213,3 +213,58 @@ export interface LotCartons {
   syncError: string | null;
 }
 
+// --- Cảnh báo tồn (FR-ERP-12) ---
+export interface StockAlertsDto {
+  near_expiry_days: number;
+  low_stock: {
+    product_id: number;
+    sku: string;
+    product_name: string;
+    product_type: string;
+    unit: string;
+    available_quantity: string | number;
+    min_stock: string | number;
+  }[];
+  near_expiry: {
+    lot_id: number;
+    lot_code: string;
+    sku: string;
+    product_name: string;
+    unit: string;
+    warehouse_name: string;
+    bin_code: string | null;
+    quantity_on_hand: string | number;
+    reserved_quantity: string | number;
+    expiry_date: string;
+    days_left: number;
+  }[];
+}
+
+export interface LowStockItem {
+  productId: number;
+  sku: string;
+  productName: string;
+  unit: string;
+  availableQuantity: number;
+  minStock: number;
+}
+
+export interface NearExpiryLot {
+  lotId: number;
+  lotCode: string;
+  sku: string;
+  productName: string;
+  unit: string;
+  warehouseName: string;
+  binCode: string | null;
+  quantityOnHand: number;
+  reservedQuantity: number;
+  expiryDate: string;
+  daysLeft: number;
+}
+
+export interface StockAlerts {
+  nearExpiryDays: number;
+  lowStock: LowStockItem[];
+  nearExpiry: NearExpiryLot[];
+}

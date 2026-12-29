@@ -19,6 +19,7 @@ export interface ProductDto {
   spec: string | null;
   product_type: ProductType;
   is_active: boolean;
+  min_stock: string | number | null;
 }
 
 export type ProductType = "substrate_material" | "spawn_supply" | "finished_good" | "finished_packaging" | "other";
@@ -56,6 +57,7 @@ export interface Product {
   spec: string;
   productType: ProductType;
   isActive: boolean;
+  minStock: number | null;
 }
 
 // --- Dữ liệu form ---
@@ -75,6 +77,8 @@ export interface ProductInput {
   spec: string;
   productType: ProductType;
   isActive: boolean;
+  /** null = không theo dõi tồn tối thiểu */
+  minStock: number | null;
 }
 
 export interface ProductFilter {

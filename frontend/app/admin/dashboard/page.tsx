@@ -3,6 +3,8 @@
 import { Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "@/features/auth/hooks/useSession";
+import { hasPermission } from "@/features/auth/permissions";
+import { StockAlertsCard } from "@/features/inventory/components/StockAlertsCard";
 
 export default function DashboardPage() {
   const { user } = useSession();
@@ -30,6 +32,7 @@ export default function DashboardPage() {
             </div>
           </div>
         </Link>
+        {hasPermission(user?.permissions ?? [], "warehouse", "view") && <StockAlertsCard />}
       </div>
 
       <p className="text-sm text-slate-500">Các module Lô / Nhân sự / BI sẽ được bổ sung ở các giai đoạn tiếp theo.</p>

@@ -44,6 +44,36 @@ class UpdateLotIn(BaseModel):
         return self
 
 
+class LowStockOut(BaseModel):
+    product_id: int
+    sku: str
+    product_name: str
+    product_type: str
+    unit: str
+    available_quantity: Decimal
+    min_stock: Decimal
+
+
+class NearExpiryOut(BaseModel):
+    lot_id: int
+    lot_code: str
+    sku: str
+    product_name: str
+    unit: str
+    warehouse_name: str
+    bin_code: str | None
+    quantity_on_hand: Decimal
+    reserved_quantity: Decimal
+    expiry_date: date
+    days_left: int
+
+
+class StockAlertsOut(BaseModel):
+    near_expiry_days: int
+    low_stock: list[LowStockOut]
+    near_expiry: list[NearExpiryOut]
+
+
 class InventoryLotOut(BaseModel):
     id: int
     lot_code: str

@@ -5,14 +5,14 @@ import {
   ArrowUpFromLine,
   Bookmark,
   Boxes,
-  Clock,
   History,
   MoreHorizontal,
   PackageCheck,
   Plus,
   Search,
+  TriangleAlert,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -32,10 +32,11 @@ import { LotCartonsModal } from "./LotCartonsModal";
 import { LotPackagingModal } from "./LotPackagingModal";
 import { ReceiveLotModal } from "./ReceiveLotModal";
 import { ReservedActionModal } from "./ReservedActionModal";
+import { StockAlertsPanel } from "./StockAlertsPanel";
 
 const MOVEMENTS_PAGE_SIZE = 10;
 
-type Tab = "lots" | "movements";
+type Tab = "lots" | "movements" | "alerts";
 
 export interface InventoryViewProps {
   canCreate: boolean;
@@ -53,7 +54,7 @@ function formatViDate(isoDate: string | null): string {
 function daysUntil(isoDate: string | null): number | null {
   if (!isoDate) return null;
   const target = new Date(`${isoDate}T00:00:00`).getTime();
-  const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00").getTime();
+  const today = new Date().setHours(0, 0, 0, 0); // ngày theo máy người dùng, không theo giờ UTC
   return Math.round((target - today) / 86400000);
 }
 
@@ -63,6 +64,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
     lots,
     movements,
     options,
+    alerts,
     loading,
     error,
     receive,
@@ -89,6 +91,11 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
   const [deleting, setDeleting] = useState<InventoryLot | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  // Trang Tổng quan mở thẳng tab Cảnh báo bằng ?tab=alerts
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "alerts") setTab("alerts");
+  }, []);
+
   const movementsTotalPages = Math.max(1, Math.ceil(movements.length / MOVEMENTS_PAGE_SIZE));
   const currentMovementsPage = Math.min(movementsPage, movementsTotalPages);
   const paginatedMovements = useMemo(() => {
@@ -106,12 +113,8 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
 
   const stats = useMemo(() => {
     const uniqueProducts = new Set(lots.map((l) => l.productId)).size;
-    const expiringSoon = lots.filter((l) => {
-      const d = daysUntil(l.expiryDate);
-      return d !== null && d <= 30;
-    }).length;
     const inboundCount = movements.filter((m) => m.movementType === "IN").length;
-    return { totalLots: lots.length, uniqueProducts, expiringSoon, inboundCount };
+    return { totalLots: lots.length, uniqueProducts, inboundCount };
   }, [lots, movements]);
 
   const filteredLots = useMemo(() => {
@@ -158,14 +161,22 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
           <div className="mt-1 text-xs text-slate-500">Đang lưu trữ trong các kho</div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setTab("alerts")}
+          className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-amber-300"
+        >
           <div className="flex items-center justify-between text-xs font-medium text-slate-600">
-            <span>Lô sắp hết hạn (&le; 30 ngày)</span>
-            <Clock className="h-4 w-4 text-slate-400" />
+            <span>Cảnh báo tồn &amp; cận date</span>
+            <TriangleAlert className="h-4 w-4 text-slate-400" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold tabular-nums text-amber-700">{stats.expiringSoon}</div>
-          <div className="mt-1 text-xs text-slate-500">Cần ưu tiên xuất hoặc kiểm tra</div>
-        </div>
+          <div className="mt-2.5 text-2xl font-bold tabular-nums text-amber-700">
+            {alerts.lowStock.length + alerts.nearExpiry.length}
+          </div>
+          <div className="mt-1 text-xs text-slate-500">
+            {alerts.lowStock.length} thiếu hàng · {alerts.nearExpiry.length} lô dưới {alerts.nearExpiryDays} ngày
+          </div>
+        </button>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs font-medium text-slate-600">
@@ -201,6 +212,16 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
             <History className="h-4 w-4" />
             Lịch sử nhập / xuất ({movements.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("alerts")}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              tab === "alerts" ? "bg-brand text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <TriangleAlert className="h-4 w-4" />
+            Cảnh báo ({alerts.lowStock.length + alerts.nearExpiry.length})
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -227,7 +248,9 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
 
       {error && <Alert message={error} />}
 
-      {tab === "lots" ? (
+      {tab === "alerts" ? (
+        <StockAlertsPanel alerts={alerts} />
+      ) : tab === "lots" ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
             <div className="relative min-w-[240px] flex-1">
@@ -335,7 +358,8 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                             <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
                               Hết hạn ({formatViDate(lot.expiryDate)})
                             </span>
-                          ) : days !== null && days <= 30 ? (
+                          ) : days !== null &&
+                            (lot.productType === "finished_good" ? days < alerts.nearExpiryDays : days <= 30) ? (
                             <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
                               Còn {days} ngày ({formatViDate(lot.expiryDate)})
                             </span>

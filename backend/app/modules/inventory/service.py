@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_CEILING, Decimal
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import today_vn
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.core.locks import LOT_CODE, get_for_update, xact_lock
 from app.modules.audit.service import write_audit
@@ -24,9 +25,12 @@ from app.modules.inventory.schemas import (
     IssueBatchBomIn,
     IssueFefoIn,
     LotPackagingOut,
+    LowStockOut,
+    NearExpiryOut,
     PackagingLineOut,
     LotReservationActionIn,
     ReceiveLotIn,
+    StockAlertsOut,
     StockMovementOut,
     UpdateLotIn,
 )
@@ -36,6 +40,7 @@ from app.modules.users.models import User
 from app.modules.warehouses.models import Bin, Warehouse
 
 EXPIRY_REQUIRED_TYPES = {"substrate_material", "finished_good"}
+NEAR_EXPIRY_DAYS = 60   # FR-ERP-12: thành phẩm còn dưới 60 ngày
 
 
 def _lot_snapshot(lot: InventoryLot) -> dict:
@@ -270,6 +275,62 @@ async def list_lots(
         _to_lot_out(lot, prod, wh, b, batch, show_cost=show_cost, packaging_issued=lot.lot_code in issued)
         for lot, prod, wh, b, batch in rows
     ]
+
+
+async def stock_alerts(db: AsyncSession) -> StockAlertsOut:
+    """FR-ERP-12. Hàng ở kho lỗi/hủy không tính vào tồn dùng được và không nhắc cận date."""
+    today = today_vn()
+    usable = (
+        select(
+            InventoryLot.product_id,
+            func.sum(InventoryLot.quantity_on_hand - InventoryLot.reserved_quantity).label("quantity"),
+        )
+        .join(Warehouse, Warehouse.id == InventoryLot.warehouse_id)
+        .where(
+            Warehouse.kind != "defective",
+            InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
+            or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
+        )
+        .group_by(InventoryLot.product_id)
+        .subquery()
+    )
+    available = func.coalesce(usable.c.quantity, 0)
+    low_rows = await db.execute(
+        select(Product, available)
+        .outerjoin(usable, usable.c.product_id == Product.id)   # hàng chưa có lô nào vẫn phải nhắc
+        .where(Product.is_active.is_(True), Product.min_stock.is_not(None), available < Product.min_stock)
+        .order_by(Product.sku)
+    )
+    low_stock = [
+        LowStockOut(
+            product_id=p.id, sku=p.sku, product_name=p.name, product_type=p.product_type, unit=p.unit,
+            available_quantity=Decimal(str(quantity)), min_stock=p.min_stock,
+        )
+        for p, quantity in low_rows
+    ]
+    near_rows = await db.execute(
+        select(InventoryLot, Product, Warehouse.name, Bin.code)
+        .join(Product, Product.id == InventoryLot.product_id)
+        .join(Warehouse, Warehouse.id == InventoryLot.warehouse_id)
+        .outerjoin(Bin, Bin.id == InventoryLot.bin_id)
+        .where(
+            Product.product_type == "finished_good",
+            Warehouse.kind != "defective",
+            InventoryLot.quantity_on_hand > 0,
+            InventoryLot.expiry_date < today + timedelta(days=NEAR_EXPIRY_DAYS),
+        )
+        .order_by(InventoryLot.expiry_date, InventoryLot.lot_code)
+    )
+    near_expiry = [
+        NearExpiryOut(
+            lot_id=lot.id, lot_code=lot.lot_code, sku=p.sku, product_name=p.name, unit=p.unit,
+            warehouse_name=warehouse_name, bin_code=bin_code, quantity_on_hand=lot.quantity_on_hand,
+            reserved_quantity=lot.reserved_quantity, expiry_date=lot.expiry_date,
+            days_left=(lot.expiry_date - today).days,
+        )
+        for lot, p, warehouse_name, bin_code in near_rows
+    ]
+    return StockAlertsOut(near_expiry_days=NEAR_EXPIRY_DAYS, low_stock=low_stock, near_expiry=near_expiry)
 
 
 async def list_movements(db: AsyncSession, limit: int = 100) -> list[StockMovementOut]:
