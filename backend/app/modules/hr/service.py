@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
+from app.modules.attendance.models import AttendanceRecord
 from app.modules.audit.service import write_audit
 from app.modules.hr.models import Employee, EmployeeCertificate
 from app.modules.hr.schemas import (
@@ -155,6 +156,8 @@ async def update_employee(
 async def delete_employee(db: AsyncSession, actor: User, employee_id: int, ip: str | None) -> None:
     """Chỉ để xóa hồ sơ nhập nhầm; người nghỉ việc thì ghi ngày nghỉ."""
     employee = await _get(db, employee_id, lock=True)
+    if await db.scalar(select(AttendanceRecord.id).where(AttendanceRecord.employee_id == employee.id).limit(1)):
+        raise ConflictError("Nhân viên đã có dữ liệu chấm công, không xóa được. Hãy ghi ngày nghỉ.")
     before = _snapshot(employee) | {"certificates": [_certificate_snapshot(c) for c in employee.certificates]}
     await db.delete(employee)
     await db.flush()

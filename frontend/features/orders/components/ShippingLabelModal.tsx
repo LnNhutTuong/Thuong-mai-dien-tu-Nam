@@ -6,7 +6,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Skeleton } from "@/shared/ui/Skeleton";
 import { useSender } from "../hooks/useSender";
 import type { Order, OrderItem, Sender } from "../types";
-import { PrintModal } from "./PrintModal";
+import { PrintModal } from "@/shared/ui/PrintModal";
 
 // Đơn gộp có thể có hai dòng cùng một hàng: trên phiếu giao cộng lại thành một
 function packingLines(items: OrderItem[]) {

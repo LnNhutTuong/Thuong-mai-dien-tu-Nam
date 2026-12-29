@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { REFRESH_MS, useAutoRefresh } from "@/shared/useAutoRefresh";
 import {
   cancelOrder,
   completeOrder,
@@ -37,7 +38,19 @@ export function useOrders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Giá bán ít đổi nên nạp ngầm chỉ lấy đơn và số tồn đặt được
+  const discard = useAutoRefresh(
+    () => Promise.all([listOrders(), listOrderProducts()]),
+    ([nextOrders, nextProducts]) => {
+      setOrders(nextOrders);
+      setProducts(nextProducts);
+      setError(null);
+    },
+    { everyMs: REFRESH_MS.shared },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setLoading(true);
     setError(null);
     try {
@@ -56,7 +69,7 @@ export function useOrders() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [discard]);
 
   useEffect(() => {
     void reload();

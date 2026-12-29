@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, ShieldCheck, Sprout, User } from "lucide-react";
+import { ChevronDown, LogOut, ScanLine, ShieldCheck, Sprout, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
@@ -69,6 +69,12 @@ function getBreadcrumbs(pathname: string): Crumb[] {
       { label: "Sản xuất", href: "/admin/batches" },
       { label: "Sản xuất lô & Công thức phôi" },
     ];
+  }
+  if (pathname.startsWith("/admin/hr")) {
+    return [{ label: "Nhân sự", href: "/admin/hr" }, { label: "Hồ sơ & chứng chỉ" }];
+  }
+  if (pathname.startsWith("/admin/shifts")) {
+    return [{ label: "Nhân sự", href: "/admin/hr" }, { label: "Ca trực & chấm công" }];
   }
   if (pathname.startsWith("/admin/dashboard")) {
     return [{ label: "Tổng quan" }];
@@ -158,6 +164,12 @@ export function AdminShell({
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="/check-in">
+                  <ScanLine className="h-4 w-4 text-slate-500" />
+                  <span>Chấm công của tôi</span>
+                </Link>
+              </DropdownMenuItem>
               {onOpenMfa && (
                 <DropdownMenuItem onClick={onOpenMfa}>
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />

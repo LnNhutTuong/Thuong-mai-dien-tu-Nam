@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { useAutoRefresh } from "@/shared/useAutoRefresh";
 import * as service from "../service";
 import type { ActionResult, Category, CategoryInput } from "../types";
 
@@ -21,7 +22,16 @@ export function useCategories(): UseCategories {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const discard = useAutoRefresh(
+    service.listCategories,
+    (next) => {
+      setCategories(next);
+      setError(null);
+    },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setLoading(true);
     setError(null);
     try {
@@ -33,7 +43,7 @@ export function useCategories(): UseCategories {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [discard]);
 
   useEffect(() => {
     void reload();

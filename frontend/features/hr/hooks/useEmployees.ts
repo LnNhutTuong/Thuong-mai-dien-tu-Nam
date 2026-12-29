@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { useAutoRefresh } from "@/shared/useAutoRefresh";
 import {
   addCertificate,
   createEmployee,
@@ -21,6 +22,11 @@ export function useEmployees() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const discard = useAutoRefresh(getEmployees, (rows) => {
+    setEmployees(rows);
+    setError(null);
+  });
+
   useEffect(() => {
     let active = true;
     getEmployees()
@@ -35,6 +41,7 @@ export function useEmployees() {
   const run = useCallback(async (action: () => Promise<void>, success: string): Promise<ActionResult> => {
     try {
       await action();
+      discard();
       notify.success(success);
       return { ok: true };
     } catch (e) {
@@ -42,7 +49,7 @@ export function useEmployees() {
       notify.error("Thao tác nhân sự thất bại", msg);
       return { ok: false, error: msg };
     }
-  }, []);
+  }, [discard]);
 
   const replace = (next: Employee) =>
     setEmployees((rows) =>
