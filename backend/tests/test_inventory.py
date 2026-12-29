@@ -219,7 +219,7 @@ async def test_receive_finished_good_from_batch_and_permissions(client):
     b = await client.post(
         "/api/v1/batches",
         headers=quanly_h,
-        json={"formula_id": f.json()["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+        json={"formula_id": f.json()["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": "2026-12-21"},
     )
     bid = b.json()["id"]
 
@@ -402,7 +402,7 @@ async def test_fefo_issue_reservation_and_batch_bom_issue(client):
     b = await client.post(
         "/api/v1/batches",
         headers=quanly_h,
-        json={"formula_id": f.json()["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+        json={"formula_id": f.json()["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": "2026-12-21"},
     )
     bid = b.json()["id"]
     assert b.json()["materials_issued"] is False

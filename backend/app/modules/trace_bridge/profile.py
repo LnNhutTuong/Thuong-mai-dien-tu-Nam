@@ -155,6 +155,9 @@ async def build_profiles(
             ],
             "finished_lots": lots[b.id],
         }
+        # chỉ thêm khi có, để hồ sơ các lô cũ đã gửi không bị tính là "có thay đổi"
+        if b.strain_source:
+            profile["strain_source"] = b.strain_source
         if b.status != BATCH_STAGE_ORDER[-1]:
             blocker = f"đang ở chặng {BATCH_STAGE_LABELS.get(b.status, b.status)}"
         else:

@@ -9,6 +9,7 @@ import {
   Layers,
   Package,
   QrCode,
+  ShieldCheck,
   ShoppingBag,
   Siren,
   Users,
@@ -33,6 +34,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   shifts: CalendarClock,
   tasks: Siren,
   trace: QrCode,
+  users: ShieldCheck,
   finance: BarChart3,
 };
 

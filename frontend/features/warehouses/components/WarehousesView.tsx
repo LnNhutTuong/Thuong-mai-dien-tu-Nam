@@ -38,6 +38,7 @@ export interface WarehousesViewProps {
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+  canExport: boolean;
 }
 
 type StatusFilter = "all" | "active" | "inactive";
@@ -76,7 +77,7 @@ function exportWarehousesCsv(rows: readonly Warehouse[]) {
   URL.revokeObjectURL(url);
 }
 
-export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesViewProps) {
+export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: WarehousesViewProps) {
   const { warehouses, loading, error, reload, create, update, remove } = useWarehouses();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -142,14 +143,16 @@ export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesVi
           </p>
         </div>
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="tonal"
-            onClick={() => exportWarehousesCsv(filteredWarehouses)}
-            disabled={filteredWarehouses.length === 0}
-          >
-            <Download className="h-4 w-4" />
-            Xuất Excel
-          </Button>
+          {canExport && (
+            <Button
+              variant="tonal"
+              onClick={() => exportWarehousesCsv(filteredWarehouses)}
+              disabled={filteredWarehouses.length === 0}
+            >
+              <Download className="h-4 w-4" />
+              Xuất Excel
+            </Button>
+          )}
           {canCreate && (
             <Button
               onClick={() => {

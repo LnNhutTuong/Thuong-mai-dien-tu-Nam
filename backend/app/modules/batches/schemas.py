@@ -56,9 +56,19 @@ class FormulaProductOut(BaseModel):
     product_type: str
 
 
+def _strain(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("Nguồn giống gốc không được để trống")
+    return value
+
+
 class BatchCreateIn(BaseModel):
     formula_id: int = Field(gt=0)
     bag_count: int = Field(gt=0)
+    strain_source: str = Field(min_length=1, max_length=255)
+
+    _check_strain = field_validator("strain_source")(_strain)
     warehouse_id: int | None = Field(default=None, gt=0)
     bin_id: int | None = Field(default=None, gt=0)
     assignee_id: int | None = Field(default=None, gt=0)
@@ -74,6 +84,8 @@ class BatchCreateIn(BaseModel):
 
 
 class BatchUpdateIn(BaseModel):
+    # không gửi hoặc null -> giữ nguyên
+    strain_source: str | None = Field(default=None, max_length=255)
     warehouse_id: int | None = Field(default=None, gt=0)
     bin_id: int | None = Field(default=None, gt=0)
     assignee_id: int | None = Field(default=None, gt=0)
@@ -185,6 +197,7 @@ class ProductionBatchOut(BaseModel):
     batch_code: str
     formula_id: int
     formula_name: str
+    strain_source: str | None
     bag_count: int
     rejected_bag_count: int
     active_bag_count: int

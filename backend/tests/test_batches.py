@@ -77,7 +77,7 @@ async def test_create_batch_scales_and_snapshots_bom(client):
         "/api/v1/batches",
         headers=h,
         json={
-            "formula_id": formula["id"],
+            "formula_id": formula["id"], "strain_source": "VCD-F1",
             "bag_count": 2500,
             "warehouse_id": wid,
             "bin_id": bid,
@@ -116,7 +116,7 @@ async def test_create_batch_scales_and_snapshots_bom(client):
         "/api/v1/batches",
         headers=h,
         json={
-            "formula_id": formula["id"],
+            "formula_id": formula["id"], "strain_source": "VCD-F1",
             "bag_count": 1000,
             "start_date": "2026-12-21",
             "expected_end_date": "2026-12-21",
@@ -128,7 +128,7 @@ async def test_create_batch_scales_and_snapshots_bom(client):
     r2 = await client.post(
         "/api/v1/batches",
         headers=h,
-        json={"formula_id": formula["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+        json={"formula_id": formula["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": "2026-12-21"},
     )
     assert r2.status_code == 201
     assert r2.json()["batch_code"] == "VCD-2026-002"
@@ -143,7 +143,7 @@ async def test_batch_six_stage_sequential_flow_and_guards(client):
     created = await client.post(
         "/api/v1/batches",
         headers=h,
-        json={"formula_id": formula["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+        json={"formula_id": formula["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": "2026-12-21"},
     )
     assert created.status_code == 201
     bid = created.json()["id"]
@@ -199,6 +199,6 @@ async def test_batch_six_stage_sequential_flow_and_guards(client):
         await client.post(
             "/api/v1/batches",
             headers=ktv_h,
-            json={"formula_id": formula["id"], "bag_count": 500},
+            json={"formula_id": formula["id"], "strain_source": "VCD-F1", "bag_count": 500},
         )
     ).status_code == 403

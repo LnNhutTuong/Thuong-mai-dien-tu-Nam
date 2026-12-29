@@ -69,6 +69,7 @@ function AdminGate({ children }: { children: ReactNode }) {
     <>
       <AdminShell
         userName={user.fullName}
+        role={user.role}
         roleName={user.roleName}
         mfaEnabled={user.mfaEnabled}
         permissions={user.permissions}

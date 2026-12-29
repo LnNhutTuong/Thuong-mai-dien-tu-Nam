@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     thingsboard_username: str = ""  # hoặc dùng credentials, service tự login và làm mới JWT
     thingsboard_password: str = ""
     thingsboard_device_id: str = ""  # UUID thiết bị/Asset tổng hợp telemetry nhà nấm
+    thingsboard_target_device_id: str = ""  # thiết bị nhận ngưỡng môi trường; để trống thì giả lập
     thingsboard_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     redis_url: str = ""  # vd: redis://redis:6379/0 ; để trống -> cache trong bộ nhớ tiến trình
     iot_cache_ttl_seconds: int = Field(default=45, ge=30, le=60)  # SRS: cache ticker 30–60s

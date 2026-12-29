@@ -20,7 +20,12 @@ from app.core.totp import build_otpauth_uri, generate_totp_secret, verify_totp
 from app.modules.audit.service import write_audit
 from app.modules.auth import throttle
 from app.modules.auth.models import RevokedToken
-from app.modules.auth.policy import mfa_required_for_role, mfa_setup_required, session_passed_mfa
+from app.modules.auth.policy import (
+    mfa_required_for_role,
+    mfa_setup_required,
+    session_passed_mfa,
+    session_revoked,
+)
 from app.modules.auth.schemas import MeOut, MfaSetupOut
 from app.modules.users.models import User
 from app.modules.users.service import get_permission_codes, to_user_out
@@ -76,7 +81,7 @@ async def verify_mfa_login(
         raise err
 
     user = await db.scalar(select(User).where(User.id == int(payload["sub"])))
-    if not user or not user.is_active or not user.mfa_enabled or not user.mfa_secret:
+    if not user or not user.is_active or session_revoked(user, payload) or not user.mfa_enabled or not user.mfa_secret:
         raise err
 
     key = f"mfa:{user.id}"
@@ -115,7 +120,7 @@ async def refresh_access_token(db: AsyncSession, refresh_token: str | None) -> s
     if await db.get(RevokedToken, _token_id(refresh_token, payload)) is not None:
         raise err
     user = await db.scalar(select(User).where(User.id == int(payload["sub"])))
-    if not user or not user.is_active or not session_passed_mfa(user, payload):
+    if not user or not user.is_active or session_revoked(user, payload) or not session_passed_mfa(user, payload):
         raise err
     return create_access_token(user.id, payload.get("mfa"))
 

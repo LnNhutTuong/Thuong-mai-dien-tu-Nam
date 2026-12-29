@@ -19,6 +19,7 @@ from app.modules.batches.schemas import (
     SubstrateFormulaIn,
     SubstrateFormulaOut,
 )
+from app.modules.climate import service as climate
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/batches", tags=["batches"])
@@ -134,7 +135,9 @@ async def advance_batch_stage(
     actor: User = Depends(require_permission(M, "update")),
     db: AsyncSession = Depends(get_db),
 ):
-    return await service.advance_batch_stage(db, actor, batch_id, body, client_ip(request))
+    result = await service.advance_batch_stage(db, actor, batch_id, body, client_ip(request))
+    await climate.sync_after_stage_change(db, actor, batch_id, client_ip(request))
+    return result
 
 
 @router.post("/{batch_id}/discards", response_model=ProductionBatchOut, status_code=201)

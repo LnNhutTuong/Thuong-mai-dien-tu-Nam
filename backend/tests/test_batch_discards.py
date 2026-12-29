@@ -57,7 +57,7 @@ async def _batch(client, bag_count=1000):
         "name": "CT", "base_bag_count": 1000, "items": [{"product_id": material["id"], "quantity": "100"}]})
     assert formula.status_code == 201, formula.text
     r = await client.post("/api/v1/batches", headers=h,
-                          json={"formula_id": formula.json()["id"], "bag_count": bag_count})
+                          json={"formula_id": formula.json()["id"], "strain_source": "VCD-F1", "bag_count": bag_count})
     assert r.status_code == 201, r.text
     return h, r.json()
 

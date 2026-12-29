@@ -29,6 +29,7 @@ const PROVIDER_NAMES: Record<ShippingProviderCode, string> = {
 export interface OrderDetailModalProps {
   order: Order;
   canUpdate: boolean;
+  canApprove: boolean;
   /** Quyền quét mã xác nhận lô: thủ kho hoặc người được sửa đơn. */
   canScan: boolean;
   onConfirm: (id: number) => Promise<ActionResult>;
@@ -50,6 +51,7 @@ const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 export function OrderDetailModal({
   order,
   canUpdate,
+  canApprove,
   canScan,
   onConfirm,
   onCreateShipment,
@@ -402,7 +404,7 @@ export function OrderDetailModal({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
           <div className="flex flex-wrap gap-2">
-            {canUpdate && order.status === "pending" && (
+            {canApprove && order.status === "pending" && (
               <Button disabled={busy || held} onClick={() => void runAction(() => onConfirm(order.id))}>
                 Xác nhận đơn
               </Button>

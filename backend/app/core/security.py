@@ -32,7 +32,8 @@ def mfa_fingerprint(mfa_secret: str) -> str:
 def create_token(user_id: int, token_type: str, expires: timedelta, mfa: str | None = None) -> str:
     now = datetime.now(timezone.utc)
     payload = {
-        "sub": str(user_id), "type": token_type, "iat": now, "exp": now + expires,
+        # iat có phần lẻ giây để so đúng với mốc thu hồi phiên
+        "sub": str(user_id), "type": token_type, "iat": now.timestamp(), "exp": now + expires,
         "jti": uuid.uuid4().hex,  # mỗi token một mã riêng để thu hồi được
     }
     if mfa:

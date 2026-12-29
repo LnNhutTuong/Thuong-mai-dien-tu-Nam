@@ -16,6 +16,7 @@ export default function WarehousesPage() {
       canCreate={hasPermission(permissions, "warehouse", "create")}
       canUpdate={hasPermission(permissions, "warehouse", "update")}
       canDelete={hasPermission(permissions, "warehouse", "delete")}
+      canExport={hasPermission(permissions, "warehouse", "export")}
     />
   );
 }

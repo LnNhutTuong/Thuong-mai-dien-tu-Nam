@@ -31,7 +31,7 @@ async def _setup(client):
         "product_id": ids["NL-1"], "warehouse_id": wid, "quantity": "100", "expiry_date": EXPIRY})
     quanly = await auth_headers(client, QUANLY)
     b = await client.post("/api/v1/batches", headers=quanly,
-                          json={"formula_id": f.json()["id"], "bag_count": 1000, "start_date": TODAY})
+                          json={"formula_id": f.json()["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": TODAY})
     assert b.status_code == 201, b.text
     batch = b.json()
     for status in ("hap_121", "uom_soi", "ra_qua_the", "thu_hoach", "say_lanh_dong_goi"):

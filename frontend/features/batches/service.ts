@@ -77,6 +77,7 @@ function toBatch(dto: ProductionBatchDto): ProductionBatch {
     batchCode: dto.batch_code,
     formulaId: dto.formula_id,
     formulaName: dto.formula_name,
+    strainSource: dto.strain_source,
     bagCount: dto.bag_count,
     rejectedBagCount: dto.rejected_bag_count,
     activeBagCount: dto.active_bag_count,
@@ -172,6 +173,7 @@ export async function createBatch(input: BatchCreateInput): Promise<ProductionBa
   return toBatch(
     await apiRequest<ProductionBatchDto>("POST", "/batches", {
       formula_id: input.formulaId,
+      strain_source: input.strainSource,
       bag_count: input.bagCount,
       warehouse_id: input.warehouseId,
       bin_id: input.binId,
@@ -186,6 +188,7 @@ export async function createBatch(input: BatchCreateInput): Promise<ProductionBa
 export async function updateBatch(id: number, input: BatchUpdateInput): Promise<ProductionBatch> {
   return toBatch(
     await apiRequest<ProductionBatchDto>("PUT", `/batches/${id}`, {
+      strain_source: input.strainSource,
       warehouse_id: input.warehouseId,
       bin_id: input.binId,
       assignee_id: input.assigneeId,
