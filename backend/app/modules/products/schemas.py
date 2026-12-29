@@ -37,6 +37,7 @@ class ProductIn(BaseModel):
     spec: str | None = Field(default=None, max_length=100)
     product_type: ProductType = ProductType.other
     is_active: bool = True
+    min_stock: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
 
     @field_validator("gtin")
     @classmethod
@@ -61,6 +62,7 @@ class ProductOut(BaseModel):
     spec: str | None
     product_type: ProductType
     is_active: bool
+    min_stock: Decimal | None
 
 
 class PackagingBomItemIn(BaseModel):

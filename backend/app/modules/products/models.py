@@ -35,6 +35,8 @@ class Product(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # giá vốn bình quân gia quyền (VND / đơn vị tính), do module tồn kho tính từ các phiếu nhập
     average_cost: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    # FR-ERP-12: tồn khả dụng dưới mức này thì cảnh báo; None = không theo dõi
+    min_stock: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
 
 
 class PackagingBom(Base, TimestampMixin):

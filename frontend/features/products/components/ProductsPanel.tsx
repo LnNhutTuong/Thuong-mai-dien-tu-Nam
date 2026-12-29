@@ -155,6 +155,7 @@ export function ProductsPanel({
                 <th className="px-3 py-2.5">Loại hàng</th>
                 <th className="px-3 py-2.5">Đơn vị</th>
                 <th className="px-3 py-2.5">Quy cách</th>
+                <th className="px-3 py-2.5">Tồn tối thiểu</th>
                 <th className="px-3 py-2.5">GTIN</th>
                 <th className="px-3 py-2.5">Trạng thái</th>
                 {(canUpdate || canDelete) && (
@@ -172,6 +173,7 @@ export function ProductsPanel({
                     <td className="px-3 py-3"><Skeleton className="h-4 w-28" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-12" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-20" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-12" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-24" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-5 w-20 rounded-full" /></td>
                     {(canUpdate || canDelete) && (
@@ -182,7 +184,7 @@ export function ProductsPanel({
               ) : paginatedProducts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canUpdate || canDelete ? 9 : 8}
+                    colSpan={canUpdate || canDelete ? 10 : 9}
                     className="px-3 py-10 text-center text-sm text-slate-400"
                   >
                     {products.length === 0
@@ -205,6 +207,9 @@ export function ProductsPanel({
                     <td className="whitespace-nowrap px-3 py-3 text-slate-700">{PRODUCT_TYPE_LABELS[p.productType]}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-slate-700">{p.unit}</td>
                     <td className="px-3 py-3 text-slate-600">{p.spec || "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-700">
+                      {p.minStock === null ? "—" : p.minStock.toLocaleString("vi-VN")}
+                    </td>
                     <td className="whitespace-nowrap px-3 py-3 text-sm tabular-nums text-slate-600">
                       {p.gtin || "—"}
                     </td>

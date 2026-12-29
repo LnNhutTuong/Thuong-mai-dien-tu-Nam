@@ -12,6 +12,8 @@ import type {
   LotPackagingDto,
   LotReservationInput,
   ReceiveLotInput,
+  StockAlerts,
+  StockAlertsDto,
   StockMovement,
   StockMovementDto,
   UpdateLotInput,
@@ -71,6 +73,34 @@ function toMovement(dto: StockMovementDto): StockMovement {
     createdById: dto.created_by_id,
     createdByName: dto.created_by_name,
     createdAt: dto.created_at,
+  };
+}
+
+export async function getStockAlerts(): Promise<StockAlerts> {
+  const dto = await apiRequest<StockAlertsDto>("GET", "/inventory/alerts");
+  return {
+    nearExpiryDays: dto.near_expiry_days,
+    lowStock: dto.low_stock.map((item) => ({
+      productId: item.product_id,
+      sku: item.sku,
+      productName: item.product_name,
+      unit: item.unit,
+      availableQuantity: Number(item.available_quantity),
+      minStock: Number(item.min_stock),
+    })),
+    nearExpiry: dto.near_expiry.map((lot) => ({
+      lotId: lot.lot_id,
+      lotCode: lot.lot_code,
+      sku: lot.sku,
+      productName: lot.product_name,
+      unit: lot.unit,
+      warehouseName: lot.warehouse_name,
+      binCode: lot.bin_code,
+      quantityOnHand: Number(lot.quantity_on_hand),
+      reservedQuantity: Number(lot.reserved_quantity),
+      expiryDate: lot.expiry_date,
+      daysLeft: lot.days_left,
+    })),
   };
 }
 

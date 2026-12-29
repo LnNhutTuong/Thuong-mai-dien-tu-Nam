@@ -13,6 +13,7 @@ function toProduct(d: ProductDto): Product {
     id: d.id, sku: d.sku, gtin: d.gtin ?? "", name: d.name, categoryId: d.category_id,
     categoryName: d.category_name, unit: d.unit, spec: d.spec ?? "",
     productType: d.product_type, isActive: d.is_active,
+    minStock: d.min_stock === null ? null : Number(d.min_stock),
   };
 }
 
@@ -20,6 +21,7 @@ const categoryBody = (i: CategoryInput) => ({ code: i.code, name: i.name, descri
 const productBody = (i: ProductInput) => ({
   sku: i.sku, gtin: i.gtin || null, name: i.name, category_id: i.categoryId,
   unit: i.unit, spec: i.spec || null, product_type: i.productType, is_active: i.isActive,
+  min_stock: i.minStock,
 });
 
 export async function listCategories(): Promise<Category[]> {

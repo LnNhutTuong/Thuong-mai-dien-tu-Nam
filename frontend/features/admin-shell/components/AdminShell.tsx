@@ -42,7 +42,7 @@ interface Crumb {
 function getBreadcrumbs(pathname: string): Crumb[] {
   if (pathname.startsWith("/admin/warehouses")) {
     return [
-      { label: "Kho WMS", href: "/admin/warehouses" },
+      { label: "Kho", href: "/admin/warehouses" },
       { label: "Kho & vị trí kệ" },
     ];
   }
@@ -54,7 +54,7 @@ function getBreadcrumbs(pathname: string): Crumb[] {
   }
   if (pathname.startsWith("/admin/inventory")) {
     return [
-      { label: "Kho WMS", href: "/admin/warehouses" },
+      { label: "Kho", href: "/admin/warehouses" },
       { label: "Tồn kho & Nhập kho" },
     ];
   }
