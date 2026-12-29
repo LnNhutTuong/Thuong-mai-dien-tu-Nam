@@ -16,6 +16,7 @@ from app.modules.orders.issue_note import guard_carrier_shipment
 from app.modules.payments.router import router as payments_router
 from app.modules.products.router import router as products_router
 from app.modules.shipping.router import router as shipping_router
+from app.modules.trace_bridge.router import router as trace_bridge_router
 from app.modules.users.router import router as users_router
 from app.modules.warehouses.router import router as warehouses_router
 
@@ -34,6 +35,7 @@ api_router.include_router(orders_router)
 api_router.include_router(payments_router)
 # tạo vận đơn 3PL cũng là xuất kho: gắn chốt quét mã FR-10 ở đây
 api_router.include_router(shipping_router, dependencies=[Depends(guard_carrier_shipment)])
+api_router.include_router(trace_bridge_router)
 api_router.include_router(users_router)
 api_router.include_router(warehouses_router)
 api_router.include_router(products_router)

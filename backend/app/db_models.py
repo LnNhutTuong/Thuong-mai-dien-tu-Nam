@@ -22,6 +22,7 @@ from app.modules.iot_bridge.models import IotBatchSnapshot
 from app.modules.orders.models import Order, OrderIssueNote, OrderItem, OrderLotAllocation
 from app.modules.payments.models import PaymentTransaction
 from app.modules.products.models import PackagingBom, PackagingBomItem, Product, ProductCategory
+from app.modules.trace_bridge.models import BatchTraceSync
 from app.modules.users.models import Role, RolePermission, User
 from app.modules.warehouses.models import Bin, Warehouse
 
@@ -54,6 +55,7 @@ __all__ = [
     "AttendanceRecord", "AttendanceSetting", "ShiftAssignment",
     "StockMovement",
     "IotBatchSnapshot",
+    "BatchTraceSync",
     "Order",
     "OrderItem",
     "OrderLotAllocation",

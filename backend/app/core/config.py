@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # FR-ERP-09: gửi lô thành phẩm và mã thùng sang Dự án 3. Để trống URL -> chưa gửi
     trace_sync_url: str = ""
     trace_sync_token: str = ""
+    # FR-ERP-22: gửi hồ sơ lô sản xuất đã chốt sang Dự án 3. Để trống -> giả lập, không gửi đi đâu
+    trace_batch_sync_url: str = ""
+    # Khóa Dự án 3 gửi kèm khi báo trạng thái NBC-Trace. Để trống -> không nhận
+    trace_webhook_key: str = ""
     # Mã doanh nghiệp GS1 (7-10 số, VN bắt đầu bằng 893). Để trống -> sinh mã thùng thử nghiệm
     sscc_company_prefix: str = ""
     # FR-ERP-10: phải quét mã hộp/thùng đủ các lô của đơn thì mới xuất kho được (false để tắt chốt)
