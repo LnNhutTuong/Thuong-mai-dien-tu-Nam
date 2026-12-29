@@ -49,6 +49,8 @@ export function FefoActionModal({
     return lots.filter((l) => {
       if (String(l.productId) !== productId) return false;
       if (warehouseId && String(l.warehouseId) !== warehouseId) return false;
+      // hàng kho lỗi/hủy chỉ xuất được khi chọn đích danh kho đó
+      if (l.warehouseKind === "defective" && !warehouseId) return false;
       if (l.availableQuantity <= 0) return false;
       if (l.expiryDate && l.expiryDate <= today) return false;
       return true;
@@ -65,9 +67,12 @@ export function FefoActionModal({
     label: `${p.sku} · ${p.name} (${p.unit})`,
   }));
 
+  // giữ chỗ không cho chọn kho lỗi/hủy; xuất thì cho, để xuất hủy
   const warehouseOptions: SelectOption[] = [
-    { value: "", label: "Tất cả kho (tự chọn FEFO toàn hệ thống)" },
-    ...options.warehouses.map((w) => ({ value: String(w.id), label: `${w.code} · ${w.name}` })),
+    { value: "", label: "Tất cả kho (trừ kho lỗi/hủy)" },
+    ...options.warehouses
+      .filter((w) => mode === "issue" || w.kind !== "defective")
+      .map((w) => ({ value: String(w.id), label: `${w.code} · ${w.name}` })),
   ];
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
