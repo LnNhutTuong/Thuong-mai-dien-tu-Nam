@@ -76,6 +76,44 @@ class OrderActionIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+class ShipScanIn(BaseModel):
+    code: str = Field(min_length=1, max_length=300)
+
+
+class ShipScanLotOut(BaseModel):
+    lot_id: int
+    lot_code: str
+    batch_code: str | None = None
+    expiry_date: date | None = None
+    warehouse_name: str
+    bin_code: str | None = None
+    sku: str
+    product_name: str
+    unit: str
+    quantity: Decimal
+    scanned_at: datetime | None = None
+    scanned_code: str | None = None
+
+
+class ShipScanOut(BaseModel):
+    """FR-ERP-10: lô nào của đơn đã quét mã xác nhận."""
+
+    required: bool
+    complete: bool
+    lots: list[ShipScanLotOut]
+
+
+class IssueNoteOut(BaseModel):
+    """Phiếu xuất kho của đơn: đã lập chưa và các dòng hàng để in."""
+
+    required: bool
+    ready: bool
+    note_no: str
+    issued_at: datetime | None = None
+    issued_by: str | None = None
+    lines: list[ShipScanLotOut]
+
+
 class OrderMergeIn(BaseModel):
     order_ids: list[int] = Field(min_length=2, max_length=50)
 

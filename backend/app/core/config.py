@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     trace_sync_token: str = ""
     # Mã doanh nghiệp GS1 (7-10 số, VN bắt đầu bằng 893). Để trống -> sinh mã thùng thử nghiệm
     sscc_company_prefix: str = ""
+    # FR-ERP-10: phải quét mã hộp/thùng đủ các lô của đơn thì mới xuất kho được (false để tắt chốt)
+    require_ship_scan: bool = True
+    # FR-ERP-10: phải lập phiếu xuất kho rồi mới xuất được đơn (false để tắt chốt)
+    require_issue_note: bool = True
     cart_reservation_minutes: int = Field(default=15, ge=1, le=120)  # FR-EC-05: giữ chỗ tồn kho 15 phút
 
     # --- Thanh toán đa kênh (T08): VietQR / VNPay / MoMo ---
@@ -105,6 +109,11 @@ class Settings(BaseSettings):
         if v and not (v.isascii() and v.isdigit() and 7 <= len(v) <= 10):
             raise ValueError("SSCC_COMPANY_PREFIX phải là 7-10 chữ số")
         return v
+
+    @field_validator("require_ship_scan", "require_issue_note", mode="before")
+    @classmethod
+    def _blank_gate_is_on(cls, v):
+        return True if isinstance(v, str) and not v.strip() else v
 
     @field_validator("trace_base_url", mode="before")
     @classmethod

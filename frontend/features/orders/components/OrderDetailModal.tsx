@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Modal } from "@/shared/ui/Modal";
-import { canEditRecipient, canPick, canPrintLabel, isHeld } from "../eligibility";
+import { canEditRecipient, canPick, canPrintLabel, isHeld, isSelfDelivery } from "../eligibility";
+import { useIssueNote } from "../hooks/useIssueNote";
+import { useShipScan } from "../hooks/useShipScan";
 import type {
   ActionResult,
   Order,
@@ -13,8 +15,10 @@ import type {
   OrderReturnInput,
   ShippingProviderCode,
 } from "../types";
+import { IssueNotePanel } from "./IssueNotePanel";
 import { OrderRecipientForm } from "./OrderRecipientForm";
 import { OrderReturnForm } from "./OrderReturnForm";
+import { ShipScanPanel } from "./ShipScanPanel";
 
 const PROVIDER_NAMES: Record<ShippingProviderCode, string> = {
   ghtk: "GHTK",
@@ -25,6 +29,8 @@ const PROVIDER_NAMES: Record<ShippingProviderCode, string> = {
 export interface OrderDetailModalProps {
   order: Order;
   canUpdate: boolean;
+  /** Quyền quét mã xác nhận lô: thủ kho hoặc người được sửa đơn. */
+  canScan: boolean;
   onConfirm: (id: number) => Promise<ActionResult>;
   onCreateShipment: (id: number, provider: ShippingProviderCode) => Promise<ActionResult>;
   onShip: (id: number) => Promise<ActionResult>;
@@ -35,6 +41,7 @@ export interface OrderDetailModalProps {
   onRefund: (id: number) => Promise<ActionResult>;
   onPrintPickList: (id: number) => void;
   onPrintLabel: (id: number) => void;
+  onPrintIssueNote: (id: number, withDelivery: boolean) => void;
   onClose: () => void;
 }
 
@@ -43,6 +50,7 @@ const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 export function OrderDetailModal({
   order,
   canUpdate,
+  canScan,
   onConfirm,
   onCreateShipment,
   onShip,
@@ -53,6 +61,7 @@ export function OrderDetailModal({
   onRefund,
   onPrintPickList,
   onPrintLabel,
+  onPrintIssueNote,
   onClose,
 }: OrderDetailModalProps) {
   const [returning, setReturning] = useState(false);
@@ -67,9 +76,13 @@ export function OrderDetailModal({
     setBusy(false);
   }
 
-  async function createShipment() {
-    await runAction(() => onCreateShipment(order.id, provider));
+  // Xuất kho xong thì mở luôn khung in; tự giao cần thêm phiếu giao cho người đi giao
+  async function exportOrder(fn: () => Promise<ActionResult>, withDelivery: boolean) {
+    setBusy(true);
+    const result = await fn();
+    setBusy(false);
     setConfirmingShip(false);
+    if (result.ok) onPrintIssueNote(order.id, withDelivery);
   }
 
   const editable = canUpdate && canEditRecipient(order);
@@ -81,6 +94,16 @@ export function OrderDetailModal({
     .join(" và ");
 
   const held = isHeld(order);
+  const awaitingShip = !held && (order.status === "confirmed" || order.status === "paid");
+  const shipScan = useShipScan(order.id, awaitingShip);
+  // Chưa biết trạng thái quét thì cũng khóa, tránh bấm xuất kho trước khi kịp kiểm tra
+  const scanBlocked =
+    awaitingShip && (!shipScan.data || (shipScan.data.required && !shipScan.data.complete));
+  const shipped = order.status === "shipping" || order.status === "completed";
+  const issueNote = useIssueNote(order.id, { enabled: awaitingShip, live: true });
+  // Chưa lập phiếu xuất kho thì không xuất được, cả tự giao lẫn 3PL
+  const exportBlocked =
+    scanBlocked || (awaitingShip && (!issueNote.data || (issueNote.data.required && !issueNote.data.ready)));
   const canCreate3pl =
     canUpdate &&
     !held &&
@@ -137,6 +160,14 @@ export function OrderDetailModal({
               )}
             </div>
           )}
+          {isSelfDelivery(order) && (
+            <div className="rounded-md bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">
+              Giao hàng nội bộ · Thu hộ COD:{" "}
+              {order.paymentMethod === "cod" && order.paymentStatus !== "paid"
+                ? `${order.totalAmount.toLocaleString("vi-VN")} đ`
+                : "0 đ"}
+            </div>
+          )}
           {order.trackingNo && (
             <div className="rounded-md bg-emerald-50 px-2.5 py-1 font-mono font-semibold text-emerald-800">
               Vận đơn {order.shippingProvider?.toUpperCase()}: {order.trackingNo}
@@ -169,6 +200,29 @@ export function OrderDetailModal({
           <p className="break-words text-xs text-slate-600">
             <strong>Ghi chú:</strong> {order.note}
           </p>
+        )}
+
+        {(canPick(order) || canPrintLabel(order) || (shipped && !order.isReturned)) && (
+          <div className="flex flex-wrap gap-2">
+            {canPick(order) && (
+              <Button size="sm" variant="tonal" onClick={() => onPrintPickList(order.id)}>
+                <Printer className="h-3.5 w-3.5" />
+                Phiếu nhặt hàng
+              </Button>
+            )}
+            {shipped && !order.isReturned && (
+              <Button size="sm" variant="tonal" onClick={() => onPrintIssueNote(order.id, false)}>
+                <Printer className="h-3.5 w-3.5" />
+                Phiếu xuất kho
+              </Button>
+            )}
+            {(canPrintLabel(order) || (isSelfDelivery(order) && !order.isReturned)) && (
+              <Button size="sm" variant="tonal" onClick={() => onPrintLabel(order.id)}>
+                <Printer className="h-3.5 w-3.5" />
+                In phiếu giao hàng nội bộ
+              </Button>
+            )}
+          </div>
         )}
 
         <div className="overflow-x-auto rounded-lg border border-slate-200">
@@ -254,6 +308,29 @@ export function OrderDetailModal({
           </div>
         </dl>
 
+        {awaitingShip && (
+          <ShipScanPanel
+            scan={shipScan.data}
+            loadError={shipScan.error}
+            canScan={canScan}
+            onScan={shipScan.scan}
+            onReload={() => void shipScan.reload()}
+          />
+        )}
+
+        {awaitingShip && (
+          <IssueNotePanel
+            note={issueNote.data}
+            loadError={issueNote.error}
+            canCreate={canScan}
+            scanDone={!scanBlocked}
+            busy={busy}
+            onCreate={() => void issueNote.create()}
+            onPrint={() => onPrintIssueNote(order.id, false)}
+            onReload={() => void issueNote.reload()}
+          />
+        )}
+
         {/* Tạo vận đơn 3PL 1 chạm (T09.4 & T10.5) */}
         {canCreate3pl && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
@@ -272,7 +349,7 @@ export function OrderDetailModal({
             </div>
             <Button
               size="sm"
-              disabled={busy || Boolean(missing) || confirmingShip}
+              disabled={busy || Boolean(missing) || confirmingShip || exportBlocked}
               onClick={() => setConfirmingShip(true)}
             >
               Tạo vận đơn &amp; Xuất kho
@@ -293,13 +370,17 @@ export function OrderDetailModal({
                 </p>
                 <p className="mt-1">
                   Kho sẽ bị trừ ngay. Sau đó không sửa được SĐT, địa chỉ, không hủy đơn được và không in được phiếu
-                  nhặt hàng, phiếu giao hàng nội bộ.
+                  nhặt hàng. Phiếu xuất kho vẫn in lại được.
                 </p>
                 <p className="mt-1 font-semibold">
                   Nếu bấm nhầm: hủy vận đơn trên app/web {PROVIDER_NAMES[provider]} trước, rồi bấm “Hoàn hàng” ở đây.
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" disabled={busy} onClick={() => void createShipment()}>
+                  <Button
+                    size="sm"
+                    disabled={busy || exportBlocked}
+                    onClick={() => void exportOrder(() => onCreateShipment(order.id, provider), false)}
+                  >
                     {busy ? "Đang tạo..." : "Xác nhận tạo vận đơn"}
                   </Button>
                   <Button size="sm" variant="neutral" disabled={busy} onClick={() => setConfirmingShip(false)}>
@@ -319,23 +400,6 @@ export function OrderDetailModal({
           />
         )}
 
-        {(canPick(order) || canPrintLabel(order)) && (
-          <div className="flex flex-wrap gap-2">
-            {canPick(order) && (
-              <Button size="sm" variant="tonal" onClick={() => onPrintPickList(order.id)}>
-                <Printer className="h-3.5 w-3.5" />
-                Phiếu nhặt hàng
-              </Button>
-            )}
-            {canPrintLabel(order) && (
-              <Button size="sm" variant="tonal" onClick={() => onPrintLabel(order.id)}>
-                <Printer className="h-3.5 w-3.5" />
-                In phiếu giao hàng nội bộ
-              </Button>
-            )}
-          </div>
-        )}
-
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
           <div className="flex flex-wrap gap-2">
             {canUpdate && order.status === "pending" && (
@@ -346,8 +410,8 @@ export function OrderDetailModal({
             {canUpdate && (order.status === "confirmed" || order.status === "paid") && (
               <Button
                 variant="tonal"
-                disabled={busy || held}
-                onClick={() => void runAction(() => onShip(order.id))}
+                disabled={busy || held || exportBlocked}
+                onClick={() => void exportOrder(() => onShip(order.id), true)}
               >
                 Xuất kho tự giao (không qua 3PL)
               </Button>

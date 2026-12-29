@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   PackageCheck,
   Plus,
+  QrCode,
   Search,
   TriangleAlert,
 } from "lucide-react";
@@ -24,11 +25,13 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/DropdownMenu";
 import { Skeleton } from "@/shared/ui/Skeleton";
+import { formatViDate } from "../format";
 import { useInventory } from "../hooks/useInventory";
-import type { InventoryLot } from "../types";
+import type { InventoryLot, ReceiveLotInput } from "../types";
 import { EditLotModal } from "./EditLotModal";
 import { FefoActionModal } from "./FefoActionModal";
 import { LotCartonsModal } from "./LotCartonsModal";
+import { LotLabelModal } from "./LotLabelModal";
 import { LotPackagingModal } from "./LotPackagingModal";
 import { ReceiveLotModal } from "./ReceiveLotModal";
 import { ReservedActionModal } from "./ReservedActionModal";
@@ -42,13 +45,6 @@ export interface InventoryViewProps {
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
-}
-
-function formatViDate(isoDate: string | null): string {
-  if (!isoDate) return "—";
-  const parts = isoDate.split("-");
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
 function daysUntil(isoDate: string | null): number | null {
@@ -88,6 +84,8 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
   const [editing, setEditing] = useState<InventoryLot | null>(null);
   const [packagingLot, setPackagingLot] = useState<InventoryLot | null>(null);
   const [cartonLot, setCartonLot] = useState<InventoryLot | null>(null);
+  const [labelLots, setLabelLots] = useState<InventoryLot[] | null>(null);
+  const [checkedIds, setCheckedIds] = useState<number[]>([]);
   const [deleting, setDeleting] = useState<InventoryLot | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -102,6 +100,16 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
     const start = (currentMovementsPage - 1) * MOVEMENTS_PAGE_SIZE;
     return movements.slice(start, start + MOVEMENTS_PAGE_SIZE);
   }, [movements, currentMovementsPage]);
+
+  // Nhập xong thành phẩm thì mở luôn tem QR để in và dán lên hộp
+  async function handleReceive(input: ReceiveLotInput) {
+    let created = null as InventoryLot | null;
+    const result = await receive(input, (lot) => {
+      created = lot;
+    });
+    if (result.ok && created?.productType === "finished_good") setLabelLots([created]);
+    return result;
+  }
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -132,6 +140,15 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
       return true;
     });
   }, [lots, warehouseFilter, search]);
+
+  // Lô đã hết tồn hoặc bị xóa thì tự rời khỏi danh sách đang chọn
+  const checked = lots.filter((lot) => checkedIds.includes(lot.id));
+  const filteredIds = filteredLots.map((lot) => lot.id);
+  const allChecked = filteredIds.length > 0 && filteredIds.every((id) => checkedIds.includes(id));
+
+  function toggle(id: number) {
+    setCheckedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
 
   return (
     <div className="space-y-5">
@@ -277,6 +294,19 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
             </select>
           </div>
 
+          {checked.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-emerald-50/60 px-5 py-2.5 text-xs">
+              <span className="font-semibold text-slate-800">Đã chọn {checked.length} lô</span>
+              <Button size="sm" onClick={() => setLabelLots(checked)}>
+                <QrCode className="h-3.5 w-3.5" />
+                In tem QR
+              </Button>
+              <Button size="sm" variant="neutral" onClick={() => setCheckedIds([])}>
+                Bỏ chọn
+              </Button>
+            </div>
+          )}
+
           {loading && lots.length === 0 ? (
             <div className="space-y-3 p-4">
               <Skeleton className="h-8 w-full" />
@@ -289,6 +319,14 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                   <tr>
+                    <th className="w-8 py-3 pl-5">
+                      <input
+                        type="checkbox"
+                        aria-label="Chọn tất cả lô đang hiện"
+                        checked={allChecked}
+                        onChange={() => setCheckedIds(allChecked ? [] : filteredIds)}
+                      />
+                    </th>
                     <th className="px-5 py-3">Mã lô kho</th>
                     <th className="px-4 py-3">Hàng hóa</th>
                     <th className="px-4 py-3">Kho / Kệ</th>
@@ -303,8 +341,27 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                     const days = daysUntil(lot.expiryDate);
                     return (
                       <tr key={lot.id} className="hover:bg-slate-50/60">
+                        <td className="w-8 py-3.5 pl-5">
+                          <input
+                            type="checkbox"
+                            aria-label={`Chọn lô ${lot.lotCode}`}
+                            checked={checkedIds.includes(lot.id)}
+                            onChange={() => toggle(lot.id)}
+                          />
+                        </td>
                         <td className="px-5 py-3.5">
-                          <div className="font-mono font-semibold text-slate-900">{lot.lotCode}</div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-semibold text-slate-900">{lot.lotCode}</span>
+                            <button
+                              type="button"
+                              aria-label={`Tem QR lô ${lot.lotCode}`}
+                              title="Xem và in tem QR"
+                              onClick={() => setLabelLots([lot])}
+                              className="rounded-md border border-slate-300 bg-white p-1 text-slate-700 hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800"
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                           {lot.productionBatchCode && (
                             <div className="text-xs text-emerald-700">
                               Từ lô SX: {lot.productionBatchCode}
@@ -563,7 +620,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
       {receiveOpen && (
         <ReceiveLotModal
           options={options}
-          onSubmit={receive}
+          onSubmit={handleReceive}
           onClose={() => setReceiveOpen(false)}
         />
       )}
@@ -596,6 +653,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
         />
       )}
 
+      {labelLots && <LotLabelModal lots={labelLots} onClose={() => setLabelLots(null)} />}
       {cartonLot && (
         <LotCartonsModal lot={cartonLot} canUpdate={canUpdate} onClose={() => setCartonLot(null)} />
       )}

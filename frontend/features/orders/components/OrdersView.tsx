@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, ClipboardList, MoreHorizontal, Package, Plus, Search, Truck } from "lucide-react";
+import { CheckCircle2, ClipboardList, MoreHorizontal, Package, Plus, Printer, Search, Truck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
@@ -14,17 +14,27 @@ import {
 } from "@/shared/ui/DropdownMenu";
 import { Modal } from "@/shared/ui/Modal";
 import { Skeleton } from "@/shared/ui/Skeleton";
-import { canMerge, canPick, canPrintLabel, isHeld, isSelectable, sameRecipient } from "../eligibility";
+import {
+  canMerge,
+  canPick,
+  canPrintLabel,
+  isHeld,
+  isSelectable,
+  isSelfDelivery,
+  sameRecipient,
+} from "../eligibility";
 import { useOrders } from "../hooks/useOrders";
 import type { Order, OrderStatus } from "../types";
 import { OrderCreateModal } from "./OrderCreateModal";
 import { OrderDetailModal } from "./OrderDetailModal";
+import { IssueNoteModal } from "./IssueNoteModal";
 import { PickListModal } from "./PickListModal";
 import { ShippingLabelModal } from "./ShippingLabelModal";
 
 export interface OrdersViewProps {
   canCreate: boolean;
   canUpdate: boolean;
+  canScan: boolean;
   canDelete: boolean;
 }
 
@@ -35,7 +45,7 @@ function statusVariant(status: OrderStatus): "default" | "brand" | "success" | "
   return "default";
 }
 
-export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps) {
+export function OrdersView({ canCreate, canUpdate, canScan, canDelete }: OrdersViewProps) {
   const {
     orders,
     products,
@@ -57,6 +67,7 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
   const [checkedIds, setCheckedIds] = useState<number[]>([]);
   const [pickIds, setPickIds] = useState<number[] | null>(null);
   const [labelIds, setLabelIds] = useState<number[] | null>(null);
+  const [issuePrint, setIssuePrint] = useState<{ id: number; withDelivery: boolean; reopen: boolean } | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [merging, setMerging] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
@@ -119,6 +130,7 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
   const pickable = checked.filter(canPick);
   const labelable = checked.filter(canPrintLabel);
   const labelOrders = orders.filter((o) => labelIds?.includes(o.id));
+  const issueOrder = orders.find((o) => o.id === issuePrint?.id);
 
   function toggle(id: number) {
     setCheckedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -357,6 +369,21 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
                             {order.shippingProvider}
                           </div>
                         </div>
+                      ) : isSelfDelivery(order) ? (
+                        <div className="space-y-1">
+                          <div className="font-semibold text-slate-800">Giao nội bộ</div>
+                          {!order.isReturned && (
+                            <Button
+                              size="sm"
+                              variant="tonal"
+                              aria-label={`In phiếu giao đơn ${order.orderCode}`}
+                              onClick={() => setIssuePrint({ id: order.id, withDelivery: true, reopen: false })}
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                              In phiếu
+                            </Button>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-slate-400">Chưa tạo</span>
                       )}
@@ -412,6 +439,7 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
         <OrderDetailModal
           order={selectedOrder}
           canUpdate={canUpdate}
+          canScan={canScan}
           onConfirm={confirm}
           onCreateShipment={createShipment}
           onShip={ship}
@@ -428,11 +456,26 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
             setSelectedId(null);
             setLabelIds([id]);
           }}
+          onPrintIssueNote={(id, withDelivery) => {
+            setSelectedId(null);
+            setIssuePrint({ id, withDelivery, reopen: true });
+          }}
           onClose={() => setSelectedId(null)}
         />
       )}
 
       {pickIds && <PickListModal orderIds={pickIds} onClose={() => setPickIds(null)} />}
+      {issuePrint && issueOrder && (
+        <IssueNoteModal
+          order={issueOrder}
+          withDelivery={issuePrint.withDelivery}
+          onClose={() => {
+            // đóng khung in thì quay lại đúng đơn đang xử lý
+            if (issuePrint.reopen) setSelectedId(issuePrint.id);
+            setIssuePrint(null);
+          }}
+        />
+      )}
       {labelOrders.length > 0 && (
         <ShippingLabelModal orders={labelOrders} onClose={() => setLabelIds(null)} />
       )}

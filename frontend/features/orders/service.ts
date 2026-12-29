@@ -12,6 +12,11 @@ import type {
   PickListDto,
   ShipmentCreatedDto,
   ShippingProviderCode,
+  ShipScan,
+  ShipScanDto,
+  ShipScanLot,
+  IssueNote,
+  IssueNoteDto,
   Sender,
 } from "./types";
 
@@ -211,4 +216,52 @@ export async function getPickList(orderIds: number[]): Promise<PickList> {
       orders: l.orders.map((s) => ({ orderCode: s.order_code, quantity: Number(s.quantity) })),
     })),
   };
+}
+
+function toShipScanLot(l: ShipScanDto["lots"][number]): ShipScanLot {
+  return {
+    lotId: l.lot_id,
+    lotCode: l.lot_code,
+    batchCode: l.batch_code,
+    expiryDate: l.expiry_date,
+    warehouseName: l.warehouse_name,
+    binCode: l.bin_code,
+    sku: l.sku,
+    productName: l.product_name,
+    unit: l.unit,
+    quantity: Number(l.quantity),
+    scannedAt: l.scanned_at,
+    scannedCode: l.scanned_code,
+  };
+}
+
+function toShipScan(dto: ShipScanDto): ShipScan {
+  return { required: dto.required, complete: dto.complete, lots: dto.lots.map(toShipScanLot) };
+}
+
+function toIssueNote(dto: IssueNoteDto): IssueNote {
+  return {
+    required: dto.required,
+    ready: dto.ready,
+    noteNo: dto.note_no,
+    issuedAt: dto.issued_at,
+    issuedBy: dto.issued_by,
+    lines: dto.lines.map(toShipScanLot),
+  };
+}
+
+export async function getShipScan(orderId: number): Promise<ShipScan> {
+  return toShipScan(await apiRequest<ShipScanDto>("GET", `/admin/orders/${orderId}/scan`));
+}
+
+export async function scanShipCode(orderId: number, code: string): Promise<ShipScan> {
+  return toShipScan(await apiRequest<ShipScanDto>("POST", `/admin/orders/${orderId}/scan`, { code }));
+}
+
+export async function getIssueNote(orderId: number): Promise<IssueNote> {
+  return toIssueNote(await apiRequest<IssueNoteDto>("GET", `/admin/orders/${orderId}/issue-note`));
+}
+
+export async function createIssueNote(orderId: number): Promise<IssueNote> {
+  return toIssueNote(await apiRequest<IssueNoteDto>("POST", `/admin/orders/${orderId}/issue-note`));
 }

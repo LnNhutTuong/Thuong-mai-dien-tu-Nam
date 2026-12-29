@@ -20,17 +20,20 @@ export interface PrintModalProps {
   title: string;
   ready: boolean;
   onClose: () => void;
+  /** Nút chọn, ô nhập phía trên bản xem trước; không bị in ra */
+  toolbar?: ReactNode;
   children: ReactNode;
 }
 
-export function PrintModal({ title, ready, onClose, children }: PrintModalProps) {
+export function PrintModal({ title, ready, onClose, toolbar, children }: PrintModalProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
   return (
     <Modal title={title} onClose={onClose} className="max-w-4xl">
       <div className="space-y-4">
-        <div className="overflow-x-auto rounded-lg border border-slate-200 p-4">{children}</div>
+        {toolbar}
+        <div className="max-h-[45vh] overflow-auto rounded-lg border border-slate-200 p-4">{children}</div>
         <div className="flex justify-end gap-2">
           <Button variant="neutral" onClick={onClose}>
             Đóng

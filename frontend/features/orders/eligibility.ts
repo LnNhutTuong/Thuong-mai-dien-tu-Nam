@@ -18,12 +18,16 @@ export const isHeld = (o: Order) =>
 
 export const canPick = (o: Order) => (o.status === "confirmed" || o.status === "paid") && !isHeld(o);
 
-// Phiếu giao hàng nội bộ chỉ dành cho đơn tự giao, không thay được vận đơn của hãng
+// Đã xuất kho mà không tạo vận đơn hãng nghĩa là trại tự giao
+export const isSelfDelivery = (o: Order) =>
+  (o.status === "shipping" || o.status === "completed") && !o.shippingProvider && !o.trackingNo;
+
+// Phiếu giao hàng nội bộ chỉ dành cho đơn tự giao, không thay được vận đơn của hãng.
+// Đơn đã xuất kho không sửa được địa chỉ nữa, nên vẫn cho in để ghi tay.
 export const canPrintLabel = (o: Order) =>
-  Boolean(o.shippingAddress) &&
   !o.shippingProvider &&
   !o.trackingNo &&
-  (canPick(o) || o.status === "shipping");
+  ((canPick(o) && Boolean(o.shippingAddress)) || o.status === "shipping");
 
 export const isSelectable = (o: Order) => canMerge(o) || canPick(o) || canPrintLabel(o);
 

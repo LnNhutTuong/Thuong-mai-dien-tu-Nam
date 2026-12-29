@@ -31,6 +31,13 @@ async def _no_forced_2fa(monkeypatch):
     monkeypatch.setattr(settings, "enforce_admin_2fa", False)
 
 
+@pytest_asyncio.fixture(autouse=True)
+async def _no_ship_scan(monkeypatch):
+    """Test luồng đơn hàng không quét mã, không lập phiếu; test_ship_scan và test_issue_note bật lại chốt FR-10."""
+    monkeypatch.setattr(settings, "require_ship_scan", False)
+    monkeypatch.setattr(settings, "require_issue_note", False)
+
+
 @pytest_asyncio.fixture
 async def session_factory():
     engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool,

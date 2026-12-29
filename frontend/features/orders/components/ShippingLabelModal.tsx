@@ -1,9 +1,8 @@
 "use client";
 
-import QRCode from "qrcode";
-import { useEffect, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Skeleton } from "@/shared/ui/Skeleton";
+import { useOrderQr } from "../hooks/useOrderQr";
 import { useSender } from "../hooks/useSender";
 import type { Order, OrderItem, Sender } from "../types";
 import { PrintModal } from "@/shared/ui/PrintModal";
@@ -20,7 +19,7 @@ function packingLines(items: OrderItem[]) {
   return [...lines.values()];
 }
 
-function DeliverySlip({
+export function DeliverySlip({
   order,
   sender,
   qr,
@@ -58,8 +57,8 @@ function DeliverySlip({
         <div>
           <span className="font-semibold">Người nhận:</span> {order.customerName}
         </div>
-        <div className="text-base font-bold">{order.customerPhone ?? "Chưa có số điện thoại"}</div>
-        <div className="text-sm">{order.shippingAddress}</div>
+        <div className="text-base font-bold">{order.customerPhone ?? "SĐT (ghi tay): .................."}</div>
+        <div className="text-sm">{order.shippingAddress ?? "Địa chỉ (ghi tay): ............................................"}</div>
       </div>
       <div className="border-b border-slate-900 py-2">
         {packingLines(order.items).map((line) => (
@@ -68,34 +67,26 @@ function DeliverySlip({
           </div>
         ))}
       </div>
-      <div className="pt-2 text-base font-bold">Thu hộ COD: {cod.toLocaleString("vi-VN")} đ</div>
+      <div className="border-b border-slate-900 py-2 text-base font-bold">
+        Thu hộ COD: {cod.toLocaleString("vi-VN")} đ
+      </div>
+      <div className="grid grid-cols-2 gap-3 pt-2 text-center">
+        <div className="h-20">
+          <div className="font-semibold">Người giao</div>
+          <div>(ký, ghi rõ họ tên)</div>
+        </div>
+        <div className="h-20">
+          <div className="font-semibold">Khách nhận hàng</div>
+          <div>(ký, ghi rõ họ tên)</div>
+        </div>
+      </div>
     </div>
   );
 }
 
 export function ShippingLabelModal({ orders, onClose }: { orders: Order[]; onClose: () => void }) {
-  const [qrByOrder, setQrByOrder] = useState<Record<number, string> | null>(null);
+  const qrByOrder = useOrderQr(orders);
   const { sender, error } = useSender();
-  const key = orders.map((o) => `${o.id}:${o.orderCode}`).join(",");
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all(
-      key.split(",").map(async (entry) => {
-        const [id, code] = entry.split(":");
-        return [Number(id), await QRCode.toDataURL(code, { width: 200, margin: 0 })] as const;
-      }),
-    )
-      .then((pairs) => {
-        if (!cancelled) setQrByOrder(Object.fromEntries(pairs));
-      })
-      .catch(() => {
-        if (!cancelled) setQrByOrder({});
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [key]);
 
   return (
     <PrintModal
