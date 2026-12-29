@@ -11,7 +11,7 @@ function toCategory(d: CategoryDto): Category {
 function toProduct(d: ProductDto): Product {
   return {
     id: d.id, sku: d.sku, gtin: d.gtin ?? "", name: d.name, categoryId: d.category_id,
-    categoryName: d.category_name, unit: d.unit, spec: d.spec ?? "",
+    categoryName: d.category_name ?? "", unit: d.unit, spec: d.spec ?? "",
     productType: d.product_type, isActive: d.is_active,
     minStock: d.min_stock === null ? null : Number(d.min_stock),
   };

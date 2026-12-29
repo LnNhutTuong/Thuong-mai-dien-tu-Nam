@@ -28,7 +28,9 @@ class Product(Base, TimestampMixin):
     sku: Mapped[str] = mapped_column(String(50), unique=True)
     gtin: Mapped[str | None] = mapped_column(String(14), unique=True, nullable=True)
     name: Mapped[str] = mapped_column(String(255))
-    category_id: Mapped[int] = mapped_column(ForeignKey("product_categories.id", ondelete="RESTRICT"), index=True)
+    # chỉ thành phẩm bắt buộc có danh mục; nguyên liệu, bao bì... để trống
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_categories.id", ondelete="RESTRICT"), index=True, nullable=True)
     unit: Mapped[str] = mapped_column(String(30))                    # đơn vị tính: kg, hộp, thùng, bịch...
     spec: Mapped[str | None] = mapped_column(String(100), nullable=True)  # quy cách: 100g, 20 hộp/thùng...
     product_type: Mapped[str] = mapped_column(String(30), default="other", server_default="other")

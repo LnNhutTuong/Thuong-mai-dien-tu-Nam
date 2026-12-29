@@ -200,9 +200,13 @@ export function ProductsPanel({
                     </td>
                     <td className="px-3 py-3 font-medium text-slate-900">{p.name}</td>
                     <td className="whitespace-nowrap px-3 py-3">
-                      <Badge variant="default" className="rounded-md font-normal">
-                        {p.categoryName}
-                      </Badge>
+                      {p.categoryName ? (
+                        <Badge variant="default" className="rounded-md font-normal">
+                          {p.categoryName}
+                        </Badge>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-slate-700">{PRODUCT_TYPE_LABELS[p.productType]}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-slate-700">{p.unit}</td>
