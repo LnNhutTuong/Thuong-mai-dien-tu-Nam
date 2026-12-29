@@ -4,11 +4,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.request import client_ip
-from app.modules.auth.deps import get_optional_user, require_permission
+from app.core.errors import ForbiddenError
+from app.modules.auth.deps import get_current_user, get_optional_user, has_permission, require_permission
 from app.modules.cart.service import CartOwner
-from app.modules.orders import service
+from app.modules.orders import issue_note, service, ship_scan
 from app.modules.orders.schemas import (
     EcomOrderCreateIn,
+    IssueNoteOut,
     OrderActionIn,
     OrderIn,
     OrderMergeIn,
@@ -18,6 +20,8 @@ from app.modules.orders.schemas import (
     OrderReturnIn,
     PickListOut,
     SenderOut,
+    ShipScanIn,
+    ShipScanOut,
 )
 from app.modules.users.models import User
 
@@ -107,6 +111,54 @@ async def confirm_admin_order(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.confirm_order(db, actor, order_id, body, client_ip(request))
+
+
+async def _can_scan(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> User:
+    """Quét mã, lập phiếu là việc của kho: thủ kho (quyền kho) hoặc người được sửa đơn."""
+    if await has_permission(db, user, "warehouse", "update") or await has_permission(db, user, M, "update"):
+        return user
+    raise ForbiddenError("Bạn không có quyền thực hiện thao tác này")
+
+
+@router.get("/admin/orders/{order_id}/scan", response_model=ShipScanOut, tags=["admin-orders"])
+async def get_ship_scan(
+    order_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ship_scan.scan_status(db, order_id)
+
+
+@router.post("/admin/orders/{order_id}/scan", response_model=ShipScanOut, tags=["admin-orders"])
+async def scan_ship_code(
+    order_id: int,
+    body: ShipScanIn,
+    request: Request,
+    actor: User = Depends(_can_scan),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ship_scan.scan_code(db, actor, order_id, body.code, client_ip(request))
+
+
+@router.get("/admin/orders/{order_id}/issue-note", response_model=IssueNoteOut, tags=["admin-orders"])
+async def get_issue_note(
+    order_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await issue_note.note_status(db, order_id)
+
+
+@router.post("/admin/orders/{order_id}/issue-note", response_model=IssueNoteOut, tags=["admin-orders"])
+async def create_issue_note(
+    order_id: int,
+    request: Request,
+    actor: User = Depends(_can_scan),
+    db: AsyncSession = Depends(get_db),
+):
+    return await issue_note.create_note(db, actor, order_id, client_ip(request))
 
 
 @router.post("/admin/orders/{order_id}/ship", response_model=OrderOut, tags=["admin-orders"])

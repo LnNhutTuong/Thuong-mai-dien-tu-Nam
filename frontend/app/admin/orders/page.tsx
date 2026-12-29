@@ -15,6 +15,10 @@ export default function OrdersPage() {
       canCreate={hasPermission(permissions, "ecom", "create")}
       canUpdate={hasPermission(permissions, "ecom", "update")}
       canDelete={hasPermission(permissions, "ecom", "delete")}
+      // thủ kho chỉ được xem đơn nhưng là người quét mã khi lấy hàng
+      canScan={
+        hasPermission(permissions, "warehouse", "update") || hasPermission(permissions, "ecom", "update")
+      }
     />
   );
 }

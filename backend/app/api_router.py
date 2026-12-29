@@ -1,5 +1,5 @@
 """Gom router của các module. Thêm module mới thì thêm 1 dòng include_router."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.modules.attendance.router import router as attendance_router
 from app.modules.auth.router import router as auth_router
@@ -12,6 +12,7 @@ from app.modules.hr.router import router as hr_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.iot_bridge.router import router as iot_bridge_router
 from app.modules.orders.router import router as orders_router
+from app.modules.orders.issue_note import guard_carrier_shipment
 from app.modules.payments.router import router as payments_router
 from app.modules.products.router import router as products_router
 from app.modules.shipping.router import router as shipping_router
@@ -31,7 +32,8 @@ api_router.include_router(inventory_router)
 api_router.include_router(iot_bridge_router)
 api_router.include_router(orders_router)
 api_router.include_router(payments_router)
-api_router.include_router(shipping_router)
+# tạo vận đơn 3PL cũng là xuất kho: gắn chốt quét mã FR-10 ở đây
+api_router.include_router(shipping_router, dependencies=[Depends(guard_carrier_shipment)])
 api_router.include_router(users_router)
 api_router.include_router(warehouses_router)
 api_router.include_router(products_router)

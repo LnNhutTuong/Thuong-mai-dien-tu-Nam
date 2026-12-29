@@ -19,7 +19,7 @@ from app.modules.farm_tasks.models import FarmTask
 from app.modules.hr.models import Employee, EmployeeCertificate
 from app.modules.inventory.models import InventoryLot, LotCarton, StockMovement
 from app.modules.iot_bridge.models import IotBatchSnapshot
-from app.modules.orders.models import Order, OrderItem, OrderLotAllocation
+from app.modules.orders.models import Order, OrderIssueNote, OrderItem, OrderLotAllocation
 from app.modules.payments.models import PaymentTransaction
 from app.modules.products.models import PackagingBom, PackagingBomItem, Product, ProductCategory
 from app.modules.users.models import Role, RolePermission, User

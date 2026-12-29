@@ -27,6 +27,8 @@ from app.modules.orders.models import (
     OrderItem,
     OrderLotAllocation,
 )
+from app.modules.orders.issue_note import require_issue_note
+from app.modules.orders.ship_scan import require_ship_scan
 from app.modules.orders.schemas import (
     EcomOrderCreateIn,
     OrderActionIn,
@@ -984,6 +986,8 @@ async def ship_order(
         raise UnprocessableError("Đơn hàng chưa có phân bổ giữ chỗ kho")
     if order.source == "erp":
         await _require_no_defective_lot(db, order)
+    await require_ship_scan(db, order.id)
+    await require_issue_note(db, order.id)
 
     before = _order_snapshot(order, list(items))
     reserved_allocs = [a for a in all_allocs if a.status == "reserved"]
@@ -1310,6 +1314,8 @@ async def merge_orders(
             item.position = position
     for a in allocs:
         a.order_id = target.id
+        # gộp đơn thì lấy hàng lại, phải quét lại từ đầu
+        a.scanned_at = a.scanned_code = None
 
     for field in ("subtotal_amount", "shipping_fee", "discount_amount", "total_amount"):
         setattr(target, field, sum((getattr(o, field) for o in orders), Decimal("0.00")))

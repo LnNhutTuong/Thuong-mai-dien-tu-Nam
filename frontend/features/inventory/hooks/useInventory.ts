@@ -114,8 +114,8 @@ export function useInventory() {
     loading,
     error,
     reload,
-    receive: (input: ReceiveLotInput) =>
-      run(() => receiveInventoryLot(input), {
+    receive: (input: ReceiveLotInput, onCreated: (lot: InventoryLot) => void) =>
+      run(async () => onCreated(await receiveInventoryLot(input)), {
         success: "Nhập kho theo lô thành công",
         error: "Nhập kho thất bại",
       }),
