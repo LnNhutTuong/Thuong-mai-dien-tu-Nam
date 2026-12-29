@@ -4,13 +4,13 @@ import { assignShift, getSchedule, unassignShift } from "../service";
 import { addDays } from "../time";
 import type { AssignInput, Assignment } from "../types";
 import { runAction } from "./runAction";
-import { useLoad } from "./useLoad";
+import { LIVE_REFRESH_MS, useLoad } from "./useLoad";
 
 const NONE: Assignment[] = [];
 
 /** Lịch ca của tuần bắt đầu từ thứ Hai `monday`. */
 export function useSchedule(monday: string) {
-  const { data, loading, error, reload } = useLoad(() => getSchedule(monday, addDays(monday, 6)), monday);
+  const { data, loading, error, reload } = useLoad(() => getSchedule(monday, addDays(monday, 6)), monday, LIVE_REFRESH_MS);
 
   return {
     assignments: data ?? NONE,

@@ -15,7 +15,7 @@ export interface CheckInViewProps {
 }
 
 export function CheckInView({ token }: CheckInViewProps) {
-  const { me, loading, error: loadError, scan } = useMyAttendance();
+  const { me, loading, error: loadError, scan } = useMyAttendance({ live: true });
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);

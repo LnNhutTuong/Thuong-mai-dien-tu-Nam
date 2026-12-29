@@ -3,12 +3,12 @@
 import { getRecords, saveRecord } from "../service";
 import type { AttendanceRecord, RecordInput } from "../types";
 import { runAction } from "./runAction";
-import { useLoad } from "./useLoad";
+import { LIVE_REFRESH_MS, useLoad } from "./useLoad";
 
 const NONE: AttendanceRecord[] = [];
 
 export function useRecords(from: string, to: string) {
-  const { data, loading, error, reload } = useLoad(() => getRecords(from, to), `${from}:${to}`);
+  const { data, loading, error, reload } = useLoad(() => getRecords(from, to), `${from}:${to}`, LIVE_REFRESH_MS);
 
   return {
     records: data ?? NONE,
