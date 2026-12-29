@@ -14,7 +14,7 @@ import {
 } from "@/shared/ui/DropdownMenu";
 import { Modal } from "@/shared/ui/Modal";
 import { Skeleton } from "@/shared/ui/Skeleton";
-import { canMerge, canPick, canPrintLabel, isSelectable, sameRecipient } from "../eligibility";
+import { canMerge, canPick, canPrintLabel, isHeld, isSelectable, sameRecipient } from "../eligibility";
 import { useOrders } from "../hooks/useOrders";
 import type { Order, OrderStatus } from "../types";
 import { OrderCreateModal } from "./OrderCreateModal";
@@ -345,6 +345,9 @@ export function OrdersView({ canCreate, canUpdate, canDelete }: OrdersViewProps)
                     </td>
                     <td className="px-4 py-3.5 font-semibold tabular-nums text-slate-900">
                       {order.totalAmount.toLocaleString("vi-VN")} đ
+                      {isHeld(order) && (
+                        <div className="text-[11px] font-semibold text-rose-700">Giảm giá bất thường</div>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 text-xs">
                       {order.trackingNo ? (
