@@ -171,23 +171,23 @@ export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelet
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="admin-metrics grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Tổng đơn hàng</span>
             <ClipboardList className="h-4 w-4 text-slate-400" />
           </div>
           <div className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900">{stats.total}</div>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Chờ xử lý</span>
             <Package className="h-4 w-4 text-slate-400" />
           </div>
           <div className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900">{stats.pending}</div>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Đã thanh toán / Đang giao</span>
             <Truck className="h-4 w-4 text-slate-400" />
           </div>
@@ -196,7 +196,7 @@ export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelet
           </div>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Hoàn thành</span>
             <CheckCircle2 className="h-4 w-4 text-slate-400" />
           </div>
@@ -208,7 +208,7 @@ export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelet
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-100 px-5 py-3.5">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative min-w-0 basis-full sm:min-w-[220px] sm:flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
@@ -293,17 +293,20 @@ export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelet
           <p className="p-8 text-center text-sm text-slate-500">Không có đơn hàng phù hợp bộ lọc.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
+            <table className="admin-list w-full min-w-[960px] text-left text-sm">
+              <thead className="admin-selection border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                 <tr>
                   <th className="w-8 py-3 pl-5">
-                    <input
-                      type="checkbox"
-                      aria-label="Chọn tất cả đơn đang hiện"
-                      checked={allChecked}
-                      disabled={selectableIds.length === 0}
-                      onChange={() => setCheckedIds(allChecked ? [] : selectableIds)}
-                    />
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Chọn tất cả đơn đang hiện"
+                        checked={allChecked}
+                        disabled={selectableIds.length === 0}
+                        onChange={() => setCheckedIds(allChecked ? [] : selectableIds)}
+                      />
+                      <span className="md:hidden">Chọn tất cả</span>
+                    </label>
                   </th>
                   <th className="px-5 py-3">Mã đơn</th>
                   <th className="px-4 py-3">Khách hàng</th>
@@ -318,7 +321,7 @@ export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelet
               <tbody className="divide-y divide-slate-100">
                 {filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-slate-50/60">
-                    <td className="w-8 py-3.5 pl-5">
+                    <td data-label="Chọn" className="py-3.5 pl-5 md:w-8">
                       {isSelectable(order) && (
                         <input
                           type="checkbox"
@@ -328,22 +331,22 @@ export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelet
                         />
                       )}
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td data-label="Mã đơn" className="px-5 py-3.5">
                       <div className="font-mono font-semibold text-slate-900">{order.orderCode}</div>
                       <div className="text-[11px] uppercase text-slate-400">{order.source}</div>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td data-label="Khách hàng" className="px-4 py-3.5">
                       <div className="font-medium text-slate-900">{order.customerName}</div>
                       {order.customerPhone && (
                         <div className="text-xs text-slate-500">{order.customerPhone}</div>
                       )}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td data-label="Kênh" className="px-4 py-3.5">
                       <Badge variant={order.channel === "b2b" ? "brand" : "default"}>
                         {order.orderTypeLabel}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3.5 text-xs">
+                    <td data-label="Thanh toán" className="px-4 py-3.5 text-xs">
                       <div className="font-medium uppercase text-slate-700">{order.paymentMethod}</div>
                       <span
                         className={
@@ -357,13 +360,13 @@ export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelet
                         {order.paymentStatusLabel}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 font-semibold tabular-nums text-slate-900">
+                    <td data-label="Tổng tiền" className="px-4 py-3.5 font-semibold tabular-nums text-slate-900">
                       {order.totalAmount.toLocaleString("vi-VN")} đ
                       {isHeld(order) && (
                         <div className="text-[11px] font-semibold text-rose-700">Giảm giá bất thường</div>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 text-xs">
+                    <td data-label="Vận đơn 3PL" className="px-4 py-3.5 text-xs">
                       {order.trackingNo ? (
                         <div>
                           <div className="font-mono font-semibold text-slate-800">{order.trackingNo}</div>
@@ -390,10 +393,10 @@ export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelet
                         <span className="text-slate-400">Chưa tạo</span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td data-label="Trạng thái" className="px-4 py-3.5">
                       <Badge variant={statusVariant(order.status)}>{order.statusLabel}</Badge>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                    <td data-actions="" className="whitespace-nowrap px-5 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <Button size="sm" variant="tonal" onClick={() => setSelectedId(order.id)}>
                           Chi tiết / Xử lý

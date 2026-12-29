@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/DropdownMenu";
 import { useNavItems } from "../hooks/useNavItems";
+import { MobileNav } from "./MobileNav";
 import { Sidebar } from "./Sidebar";
 
 export interface AdminShellProps {
@@ -40,7 +41,7 @@ interface Crumb {
   href?: string;
 }
 
-function getBreadcrumbs(pathname: string): Crumb[] {
+function getBreadcrumbs(pathname: string, currentLabel?: string): Crumb[] {
   if (pathname.startsWith("/admin/warehouses")) {
     return [
       { label: "Kho", href: "/admin/warehouses" },
@@ -86,7 +87,7 @@ function getBreadcrumbs(pathname: string): Crumb[] {
   if (pathname.startsWith("/admin/dashboard")) {
     return [{ label: "Tổng quan" }];
   }
-  return [{ label: "Hệ thống" }];
+  return [{ label: currentLabel ?? "Hệ thống" }];
 }
 
 export function AdminShell({
@@ -101,12 +102,12 @@ export function AdminShell({
 }: AdminShellProps) {
   const pathname = usePathname();
   const items = useNavItems(permissions, role);
-  const crumbs = getBreadcrumbs(pathname);
+  const crumbs = getBreadcrumbs(pathname, items.find((item) => item.href === pathname)?.label);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
-      <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div className="flex h-14 items-center gap-2.5 border-b border-slate-200 px-4">
+    <div className="flex h-dvh overflow-hidden bg-slate-50">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200 px-4">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/10 text-brand">
             <Sprout className="h-4 w-4" />
           </div>
@@ -126,16 +127,17 @@ export function AdminShell({
           </div>
         </div>
       </aside>
-      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6">
-          <Breadcrumb>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 sm:px-5 lg:px-6">
+          <MobileNav items={items} currentPath={pathname} />
+          <Breadcrumb className="min-w-0 flex-1">
             <BreadcrumbList>
               {crumbs.map((crumb, index) => {
                 const isLast = index === crumbs.length - 1;
                 return (
                   <Fragment key={crumb.label}>
-                    {index > 0 && <BreadcrumbSeparator />}
-                    <BreadcrumbItem>
+                    {index > 0 && <BreadcrumbSeparator className="hidden sm:block" />}
+                    <BreadcrumbItem className={isLast ? "min-w-0" : "hidden sm:inline-flex"}>
                       {isLast || !crumb.href ? (
                         <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
                       ) : (
@@ -154,18 +156,19 @@ export function AdminShell({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-2.5 text-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+                aria-label={`Tài khoản ${userName}, ${roleName}`}
+                className="flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-2.5 text-sm transition-colors sm:gap-2.5 lg:min-h-0 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
               >
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                   <User className="h-3.5 w-3.5" />
                 </div>
-                <span className="font-medium text-slate-900">{userName}</span>
-                <Badge variant="brand">{roleName}</Badge>
+                <span className="hidden max-w-40 truncate font-medium text-slate-900 md:block">{userName}</span>
+                <Badge variant="brand" className="hidden lg:inline-flex">{roleName}</Badge>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="font-normal">
+              <DropdownMenuLabel className="break-words font-normal">
                 <div className="flex flex-col space-y-1">
                   <p className="text-sm font-medium leading-none text-slate-900">{userName}</p>
                   <p className="text-xs leading-none text-slate-500">{roleName}</p>
@@ -197,8 +200,8 @@ export function AdminShell({
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <div className="flex-1 overflow-y-auto">
-          <main className="mx-auto w-full max-w-[1400px] p-6">{children}</main>
+        <div key={pathname} className="min-h-0 flex-1 overflow-y-auto">
+          <main className="admin-surface mx-auto w-full max-w-[1400px] break-words p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 lg:p-6">{children}</main>
         </div>
       </div>
     </div>

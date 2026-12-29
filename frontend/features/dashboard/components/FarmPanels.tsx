@@ -43,7 +43,7 @@ function CleanSummary({ cleanRate }: { cleanRate: CleanRate }) {
 function CleanTable({ cleanRate }: { cleanRate: CleanRate }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="admin-list w-full text-left text-sm">
         <thead className="border-b border-slate-200 text-xs text-slate-500">
           <tr>
             <th className="py-2 pr-3 font-medium">Lô</th>
@@ -55,16 +55,16 @@ function CleanTable({ cleanRate }: { cleanRate: CleanRate }) {
         <tbody>
           {cleanRate.batches.map((b) => (
             <tr key={b.batchId} className="border-b border-slate-100 last:border-0">
-              <td className="py-2 pr-3">
+              <td data-label="Lô" className="py-2 pr-3">
                 <Link href="/admin/batches" className="font-medium text-slate-900 hover:underline">
                   {b.batchCode}
                 </Link>
               </td>
-              <td className="py-2 pr-3 text-slate-600">{b.statusLabel}</td>
-              <td className="py-2 pr-3 text-right tabular-nums text-slate-600">
+              <td data-label="Chặng" className="py-2 pr-3 text-slate-600">{b.statusLabel}</td>
+              <td data-label="Bịch loại" className="py-2 pr-3 text-right tabular-nums text-slate-600">
                 {formatNumber(b.rejectedBagCount)} / {formatNumber(b.bagCount)}
               </td>
-              <td className="py-2 text-right tabular-nums">
+              <td data-label="Sạch" className="py-2 text-right tabular-nums">
                 {b.lossWarning ? (
                   <span
                     className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-800 ring-1 ring-amber-200"
@@ -117,7 +117,7 @@ export function FarmPanels({ harvest, cleanRate, granularity }: {
         {cleanRate.batches.length === 0 ? (
           <p className="text-sm text-slate-500">Không có lô nào đang nuôi trong khoảng này.</p>
         ) : (
-          <div className="grid items-start gap-5 xl:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[18rem_minmax(0,1fr)]">
             <CleanSummary cleanRate={cleanRate} />
             <CleanTable cleanRate={cleanRate} />
           </div>

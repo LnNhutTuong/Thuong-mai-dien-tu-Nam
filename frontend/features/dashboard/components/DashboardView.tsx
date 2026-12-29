@@ -19,7 +19,7 @@ import { RevenuePanels } from "./RevenuePanels";
 import { StockPanel } from "./StockPanel";
 
 const dateInput =
-  "h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15";
+  "h-8 min-w-0 rounded-lg border border-slate-200 bg-white px-1 text-xs text-slate-800 sm:px-2 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15";
 
 export function DashboardView() {
   const today = useToday();
@@ -72,14 +72,14 @@ export function DashboardView() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label="Khoảng thời gian" className="flex rounded-lg border border-slate-200 bg-white p-0.5">
+        <div role="group" aria-label="Khoảng thời gian" className="grid w-full grid-cols-5 rounded-lg border sm:flex sm:w-auto border-slate-200 bg-white p-0.5">
           {PRESETS.map((p) => (
             <button
               key={p.key}
               type="button"
               aria-pressed={preset === p.key}
               onClick={() => choosePreset(p.key)}
-              className={`h-7 rounded-md px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 ${
+              className={`rounded-md px-1 py-1 sm:h-7 sm:px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 ${
                 preset === p.key ? "bg-brand/10 text-brand-dark" : "text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -87,7 +87,7 @@ export function DashboardView() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1.5 text-xs text-slate-500">
+        <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-1.5 text-xs text-slate-500 sm:flex sm:w-auto">
           <input
             type="date"
             aria-label="Từ ngày"
@@ -108,7 +108,7 @@ export function DashboardView() {
         </div>
         {draftInvalid && <span className="text-xs text-red-600">Ngày bắt đầu phải trước ngày kết thúc</span>}
         {canExport && (
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
             <Button variant="neutral" size="sm" disabled={exporting || loading} onClick={() => void exportExcel()}>
               <Download className="h-3.5 w-3.5" />
               {exporting ? "Đang xuất..." : "Xuất Excel"}

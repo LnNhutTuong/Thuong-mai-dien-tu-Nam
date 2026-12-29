@@ -177,7 +177,7 @@ export function ReceiveLotModal({ options, onSubmit, onClose }: ReceiveLotModalP
   return (
     <Modal title="Nhập kho theo lô" onClose={onClose} className="max-w-2xl">
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+        <div className="admin-tabs grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => {

@@ -108,7 +108,7 @@ export function RevenuePanels({ revenue, granularity }: { revenue: Revenue; gran
                     <div className="text-slate-900" title={p.sku}>
                       {p.productName}
                     </div>
-                    <div className="flex items-baseline justify-between gap-3 text-xs tabular-nums text-slate-500">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs tabular-nums text-slate-500">
                       <span>
                         {formatNumber(p.quantity)} {p.unit}
                       </span>

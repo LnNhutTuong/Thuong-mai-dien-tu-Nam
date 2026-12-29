@@ -100,7 +100,7 @@ export function KpiStrip({ data }: { data: Dashboard }) {
   const items = useMemo(() => kpisOf(data), [data]);
   if (items.length === 0) return null;
   return (
-    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+    <dl className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
       {items.map(({ icon: Icon, ...item }) => (
         <div key={item.label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" title={item.hint}>
           <dt className="flex items-center gap-2 text-xs text-slate-500">
@@ -109,7 +109,7 @@ export function KpiStrip({ data }: { data: Dashboard }) {
             </span>
             {item.label}
           </dt>
-          <dd className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{item.value}</dd>
+          <dd className="mt-2 text-xl font-semibold [overflow-wrap:anywhere] 2xl:text-2xl tabular-nums tracking-tight text-slate-900">{item.value}</dd>
           {item.extra && <dd className={`mt-0.5 text-xs ${item.extra.className}`}>{item.extra.text}</dd>}
           {item.trend && (
             <dd className="mt-1">

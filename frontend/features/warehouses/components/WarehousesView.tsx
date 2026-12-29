@@ -142,7 +142,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
             Quản lý danh sách kho bãi và sơ đồ vị trí kệ lưu trữ nguyên vật liệu, thành phẩm
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {canExport && (
             <Button
               variant="tonal"
@@ -168,9 +168,9 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="admin-metrics grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500">
             <span>Tổng số kho</span>
             <WarehouseIcon className="h-4 w-4 text-slate-400" />
           </div>
@@ -193,7 +193,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500">
             <span>Kho đang dùng</span>
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           </div>
@@ -214,7 +214,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500">
             <span>Kho ngưng</span>
             <PauseCircle className="h-4 w-4 text-slate-400" />
           </div>
@@ -235,7 +235,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500">
             <span>Tổng vị trí kệ</span>
             <LayoutGrid className="h-4 w-4 text-slate-400" />
           </div>
@@ -262,9 +262,9 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
       {actionError && <Alert message={actionError} />}
 
       {/* 2-Column Main Content */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         {/* Left: Danh sách kho */}
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-7">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm xl:col-span-7">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">Danh sách kho</h2>
@@ -279,7 +279,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
 
           <div className="space-y-3 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative min-w-[200px] flex-1">
+              <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
@@ -314,8 +314,8 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
               </select>
             </div>
 
-            <div className="min-h-[300px] overflow-x-auto rounded-lg border border-slate-100">
-              <table className="w-full text-left text-sm">
+            <div className="overflow-x-auto rounded-lg border border-slate-100 md:min-h-[300px]">
+              <table className="admin-list w-full text-left text-sm">
                 <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                   <tr>
                     <th className="px-3 py-2.5">Mã kho</th>
@@ -329,7 +329,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
                     Array.from({ length: 5 }).map((_, i) => (
-                      <tr key={i}>
+                      <tr key={i} className="admin-loading">
                         <td className="px-3 py-3"><Skeleton className="h-4 w-16" /></td>
                         <td className="px-3 py-3"><Skeleton className="h-4 w-32" /></td>
                         <td className="px-3 py-3"><Skeleton className="h-5 w-24 rounded-md" /></td>
@@ -365,6 +365,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
                           }`}
                         >
                           <td
+                            data-label="Mã kho"
                             className={`whitespace-nowrap px-3 py-3 text-sm font-semibold tabular-nums ${
                               isSelected
                                 ? "border-l-2 border-l-brand text-brand-dark"
@@ -373,14 +374,14 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
                           >
                             {w.code}
                           </td>
-                          <td className="px-3 py-3 font-medium text-slate-900">{w.name}</td>
-                          <td className="whitespace-nowrap px-3 py-3">
+                          <td data-label="Tên kho" className="px-3 py-3 font-medium text-slate-900">{w.name}</td>
+                          <td data-label="Loại kho" className="whitespace-nowrap px-3 py-3">
                             <Badge variant="default" className="rounded-md font-normal">
                               {WAREHOUSE_KIND_LABELS[w.kind]}
                             </Badge>
                           </td>
-                          <td className="px-3 py-3 text-center text-slate-700">{w.binCount}</td>
-                          <td className="whitespace-nowrap px-3 py-3">
+                          <td data-label="Số kệ" className="px-3 py-3 text-center text-slate-700">{w.binCount}</td>
+                          <td data-label="Trạng thái" className="whitespace-nowrap px-3 py-3">
                             <Badge variant={w.isActive ? "success" : "muted"}>
                               <span
                                 className={`h-1.5 w-1.5 rounded-full ${
@@ -392,6 +393,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
                           </td>
                           {(canUpdate || canDelete) && (
                             <td
+                              data-actions=""
                               className="px-3 py-3 text-right"
                               onClick={(e) => e.stopPropagation()}
                             >
@@ -438,7 +440,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
               </table>
             </div>
 
-            <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
               <span>
                 Hiển thị {filteredWarehouses.length} / {warehouses.length} kho
               </span>
@@ -448,7 +450,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: W
         </section>
 
         {/* Right: Vị trí kệ */}
-        <div className="lg:col-span-5">
+        <div className="xl:col-span-5">
           {loading && warehouses.length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
               <div className="flex items-start justify-between border-b border-slate-100 pb-4">

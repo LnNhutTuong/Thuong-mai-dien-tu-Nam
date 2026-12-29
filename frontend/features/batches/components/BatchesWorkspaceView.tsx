@@ -132,9 +132,9 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="admin-metrics grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Tổng lô sản xuất</span>
             <Layers className="h-4 w-4 text-slate-400" />
           </div>
@@ -143,7 +143,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Lô đang chạy</span>
             <Activity className="h-4 w-4 text-slate-400" />
           </div>
@@ -152,7 +152,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Công thức phôi (BOM)</span>
             <FlaskConical className="h-4 w-4 text-slate-400" />
           </div>
@@ -161,7 +161,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Tổng bịch phôi quy đổi</span>
             <Box className="h-4 w-4 text-slate-400" />
           </div>
@@ -176,7 +176,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+        <div className="admin-tabs grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => {
@@ -206,7 +206,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto max-sm:[&>button]:flex-1">
           {tab === "batches" && (
             <Button variant="neutral" onClick={() => setTargetsOpen(true)}>
               <Thermometer className="h-4 w-4" />
@@ -239,7 +239,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
         />
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <div className="grid grid-cols-2 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-3 shadow-sm sm:grid-cols-3 sm:px-4 xl:flex xl:flex-wrap xl:justify-between">
             {BATCH_STAGES.map((stage, idx) => {
               const isSelected = statusFilter === stage.code;
               const isLast = idx === BATCH_STAGES.length - 1;
@@ -248,7 +248,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                   <button
                     type="button"
                     onClick={() => setStatusFilter(isSelected ? "" : stage.code)}
-                    className={`inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
+                    className={`inline-flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium transition-colors ${
                       isSelected
                         ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
                         : isLast
@@ -257,7 +257,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                     }`}
                   >
                     <span
-                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-semibold ${
+                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold ${
                         isSelected || isLast
                           ? "border-emerald-500 bg-emerald-50 text-emerald-700"
                           : "border-slate-300 text-slate-500"
@@ -267,7 +267,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                     </span>
                     <span>{stage.label}</span>
                   </button>
-                  {!isLast && <ArrowRight className="hidden h-3.5 w-3.5 text-slate-300 lg:block" />}
+                  {!isLast && <ArrowRight className="hidden h-3.5 w-3.5 text-slate-300 xl:block" />}
                 </div>
               );
             })}
@@ -277,7 +277,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
-              <div className="relative min-w-[240px] flex-1">
+              <div className="relative min-w-0 basis-full sm:min-w-[240px] sm:flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
@@ -310,7 +310,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
               <p className="p-8 text-center text-sm text-slate-500">Chưa có lô sản xuất phù hợp.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] text-left text-sm">
+                <table className="admin-list w-full min-w-[820px] text-left text-sm">
                   <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                     <tr>
                       <th className="px-5 py-3">Mã lô</th>
@@ -328,13 +328,13 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                       const isDone = batch.status === "say_lanh_dong_goi";
                       return (
                         <tr key={batch.id} className="hover:bg-slate-50/60">
-                          <td className="px-5 py-3.5 font-mono font-semibold text-slate-900">
+                          <td data-label="Mã lô" className="px-5 py-3.5 font-mono font-semibold text-slate-900">
                             {batch.batchCode}
                           </td>
-                          <td className="px-4 py-3.5 font-medium text-slate-800">
+                          <td data-label="Công thức áp dụng" className="px-4 py-3.5 font-medium text-slate-800">
                             {batch.formulaName}
                           </td>
-                          <td className="px-4 py-3.5 tabular-nums text-slate-800">
+                          <td data-label="Số bịch" className="px-4 py-3.5 tabular-nums text-slate-800">
                             {batch.bagCount.toLocaleString("vi-VN")} bịch
                             {batch.rejectedBagCount > 0 && (
                               <div
@@ -349,8 +349,8 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-3.5">
-                            <div className="w-48 space-y-1.5">
+                          <td data-label="Chặng hiện tại" className="px-4 py-3.5">
+                            <div className="w-full max-w-48 space-y-1.5 md:w-48">
                               <div className="flex items-center justify-between gap-2">
                                 <span
                                   className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${stageBadgeClass(
@@ -369,10 +369,10 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-3.5 tabular-nums text-slate-700">
+                          <td data-label="Ngày bắt đầu" className="px-4 py-3.5 tabular-nums text-slate-700">
                             {formatViDate(batch.startDate)}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                          <td data-actions="" className="whitespace-nowrap px-5 py-3.5 text-right">
                             <div className="inline-flex items-center gap-1.5">
                               {isDone ? (
                                 <button

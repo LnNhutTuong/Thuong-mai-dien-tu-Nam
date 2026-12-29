@@ -37,7 +37,7 @@ export function RecordsPanel({ canManage }: RecordsPanelProps) {
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="grid w-full grid-cols-1 items-end gap-3 sm:flex sm:w-auto sm:flex-wrap">
           <TextField label="Từ ngày" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
           <TextField label="Đến ngày" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
           <TextField label="Tìm nhân viên" placeholder="Mã hoặc tên" value={search} onChange={(e) => setSearch(e.target.value)} />

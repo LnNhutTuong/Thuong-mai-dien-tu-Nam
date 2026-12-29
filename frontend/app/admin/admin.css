@@ -1,0 +1,178 @@
+/* Các hộp thoại Radix nằm ngoài main nên cũng cần phạm vi admin-surface. */
+.admin-surface :where(label, fieldset, input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media screen and (max-width: 639px) {
+  .admin-surface h1 {
+    font-size: 1.25rem;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+
+  .admin-surface button {
+    min-height: 2.5rem;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .admin-surface button[aria-label] {
+    min-width: 2.5rem;
+  }
+
+  .admin-surface button > svg {
+    flex-shrink: 0;
+  }
+
+  .admin-surface :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .admin-surface select {
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+
+  .admin-surface input:is([type="checkbox"], [type="radio"]) {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .admin-metrics > * {
+    min-width: 0;
+    padding: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-metrics > * > :first-child {
+    align-items: flex-start;
+    min-height: 2rem;
+  }
+
+  .admin-metrics .animate-pulse {
+    max-width: 100%;
+  }
+
+  .admin-tabs > button {
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .admin-tabs > button > svg {
+    display: none;
+  }
+}
+
+/* Dùng cùng dữ liệu và nút thao tác cho hàng trên desktop và thẻ trên điện thoại. */
+@media screen and (max-width: 767px) {
+  /* Giữ phần tiêu đề ẩn trong khung bảng khi cuộn đến từng thẻ. */
+  table.admin-list {
+    position: relative;
+  }
+
+  table.admin-list,
+  .admin-list > tbody,
+  .admin-list > tbody > tr,
+  .admin-list > tbody > tr > td[colspan] {
+    display: block;
+    min-width: 0;
+  }
+
+  .admin-list > thead:not(.admin-selection),
+  .admin-selection th:not(:first-child) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-selection,
+  .admin-selection tr,
+  .admin-selection th:first-child {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-list > tbody > tr {
+    padding: 0.625rem 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-list .admin-loading > td {
+    display: block;
+    padding: 0.25rem 0;
+  }
+
+  .admin-list .admin-loading > td:nth-child(n+3) {
+    display: none;
+  }
+
+  .admin-list > tbody > tr + tr {
+    border-top: 4px solid #f1f5f9;
+  }
+
+  .admin-list > tbody > tr > td[colspan] {
+    padding-inline: 0;
+  }
+
+  .admin-list td[data-label] {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+    justify-items: start;
+    align-items: baseline;
+    column-gap: 0.625rem;
+    padding: 0.25rem 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .admin-list td[data-label]:has(> input[type="checkbox"]) {
+    align-items: center;
+  }
+
+  .admin-list td[data-label]::before {
+    content: attr(data-label);
+    color: #475569;
+    font: 500 0.75rem/1rem Tahoma, Geneva, sans-serif;
+  }
+
+  .admin-list td[data-label] > * {
+    grid-column: 2;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .admin-list td[data-actions] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    border-top: 1px solid #e2e8f0;
+    padding: 0.625rem 0 0;
+    white-space: normal;
+  }
+
+  .admin-list td[data-actions] > * {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+
+  .admin-list td[data-actions] button {
+    min-width: 2.5rem;
+  }
+
+  .admin-list td[data-label]:empty,
+  .admin-list td[data-actions]:empty {
+    display: none;
+  }
+}

@@ -78,13 +78,13 @@ export function AuditLogView() {
 
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-40">
+          <div className="w-full sm:w-40">
             <TextField label="Từ ngày" type="date" max={query.dateTo || undefined} value={query.dateFrom} onChange={(e) => filter({ dateFrom: e.target.value })} />
           </div>
-          <div className="w-40">
+          <div className="w-full sm:w-40">
             <TextField label="Đến ngày" type="date" min={query.dateFrom || undefined} value={query.dateTo} onChange={(e) => filter({ dateTo: e.target.value })} />
           </div>
-          <div className="w-52">
+          <div className="w-full sm:w-52">
             <SelectField
               label="Người làm"
               value={query.userId}
@@ -92,7 +92,7 @@ export function AuditLogView() {
               options={[{ value: "", label: "Tất cả" }, ...options.actors.map((a) => ({ value: String(a.id), label: a.name }))]}
             />
           </div>
-          <div className="w-52">
+          <div className="w-full sm:w-52">
             <SelectField
               label="Hành động"
               value={query.action}

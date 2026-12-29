@@ -78,19 +78,19 @@ export function EmployeesView({ canCreate, canUpdate, canDelete }: EmployeesView
 
       {error && <Alert message={error} />}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3 sm:gap-4">
         {(["active", "renewal", "left"] as const).map((key) => (
           <button
             key={key}
             type="button"
             onClick={() => setFilter(key)}
-            className={`rounded-xl border bg-white p-4 text-left shadow-sm transition-colors hover:border-brand ${
+            className={`rounded-xl border bg-white p-3 text-left sm:p-4 max-[419px]:flex max-[419px]:items-center max-[419px]:justify-between shadow-sm transition-colors hover:border-brand ${
               filter === key ? "border-brand" : "border-slate-200"
             }`}
           >
             <span className="text-xs font-medium text-slate-600">{FILTERS[key].label}</span>
             <span
-              className={`mt-2 block text-2xl font-bold tabular-nums ${
+              className={`block text-xl min-[420px]:mt-2 sm:text-2xl font-bold tabular-nums ${
                 key === "renewal" ? "text-amber-700" : "text-slate-900"
               }`}
             >
@@ -102,7 +102,7 @@ export function EmployeesView({ canCreate, canUpdate, canDelete }: EmployeesView
 
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="relative min-w-[14rem] flex-1">
+          <label className="relative min-w-0 basis-full sm:min-w-[14rem] sm:flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               aria-label="Tìm nhân viên"

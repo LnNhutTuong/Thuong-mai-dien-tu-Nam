@@ -153,7 +153,7 @@ export function FormulaForm({ editing, products, onSubmit, onClose }: FormulaFor
           hint="Ví dụ: 1.000 hoặc 2.000 bịch."
         />
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-medium text-slate-700">Nguyên liệu và vật tư phôi</span>
             <Button
               type="button"
@@ -174,8 +174,8 @@ export function FormulaForm({ editing, products, onSubmit, onClose }: FormulaFor
               const selectedProduct = products.find((product) => String(product.id) === item.productId);
               const rowErr = itemErrors[index];
               return (
-                <div key={index} className="grid grid-cols-[minmax(0,1fr)_7.5rem_2rem] items-start gap-2">
-                  <label className="block text-xs font-medium text-slate-600">
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_2rem]">
+                  <label className="col-span-full block text-xs font-medium text-slate-600 sm:col-span-1">
                     Hàng hóa
                     <select
                       value={item.productId}

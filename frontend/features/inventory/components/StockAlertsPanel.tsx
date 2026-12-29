@@ -4,7 +4,7 @@ function formatViDate(isoDate: string): string {
   return isoDate.split("-").reverse().join("/");
 }
 
-const TABLE = "w-full min-w-[720px] text-left text-sm";
+const TABLE = "admin-list w-full min-w-[720px] text-left text-sm";
 const HEAD = "border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500";
 const CARD = "overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm";
 
@@ -36,17 +36,17 @@ export function StockAlertsPanel({ alerts }: { alerts: StockAlerts }) {
               <tbody className="divide-y divide-slate-100">
                 {alerts.lowStock.map((item) => (
                   <tr key={item.productId} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-3">
+                    <td data-label="Hàng hóa" className="px-5 py-3">
                       <div className="font-medium text-slate-900">{item.productName}</div>
                       <div className="font-mono text-xs text-slate-500">{item.sku}</div>
                     </td>
-                    <td className="px-4 py-3 font-semibold tabular-nums text-red-700">
+                    <td data-label="Tồn khả dụng" className="px-4 py-3 font-semibold tabular-nums text-red-700">
                       {item.availableQuantity.toLocaleString("vi-VN")} {item.unit}
                     </td>
-                    <td className="px-4 py-3 tabular-nums text-slate-700">
+                    <td data-label="Mức tối thiểu" className="px-4 py-3 tabular-nums text-slate-700">
                       {item.minStock.toLocaleString("vi-VN")} {item.unit}
                     </td>
-                    <td className="px-5 py-3 tabular-nums text-slate-700">
+                    <td data-label="Còn thiếu" className="px-5 py-3 tabular-nums text-slate-700">
                       {(item.minStock - item.availableQuantity).toLocaleString("vi-VN")} {item.unit}
                     </td>
                   </tr>
@@ -84,16 +84,16 @@ export function StockAlertsPanel({ alerts }: { alerts: StockAlerts }) {
               <tbody className="divide-y divide-slate-100">
                 {alerts.nearExpiry.map((lot) => (
                   <tr key={lot.lotId} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-3 font-mono font-semibold text-slate-900">{lot.lotCode}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="Mã lô kho" className="px-5 py-3 font-mono font-semibold text-slate-900">{lot.lotCode}</td>
+                    <td data-label="Hàng hóa" className="px-4 py-3">
                       <div className="font-medium text-slate-900">{lot.productName}</div>
                       <div className="font-mono text-xs text-slate-500">{lot.sku}</div>
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td data-label="Kho / Kệ" className="px-4 py-3 text-slate-700">
                       {lot.warehouseName}
                       {lot.binCode ? ` · ${lot.binCode}` : ""}
                     </td>
-                    <td className="px-4 py-3 tabular-nums text-slate-900">
+                    <td data-label="Tồn" className="px-4 py-3 tabular-nums text-slate-900">
                       {lot.quantityOnHand.toLocaleString("vi-VN")} {lot.unit}
                       {lot.reservedQuantity > 0 && (
                         <div className="text-xs text-amber-700">
@@ -101,8 +101,8 @@ export function StockAlertsPanel({ alerts }: { alerts: StockAlerts }) {
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 tabular-nums text-slate-600">{formatViDate(lot.expiryDate)}</td>
-                    <td className="px-5 py-3">
+                    <td data-label="Hạn sử dụng" className="px-4 py-3 tabular-nums text-slate-600">{formatViDate(lot.expiryDate)}</td>
+                    <td data-label="Còn lại" className="px-5 py-3">
                       {lot.daysLeft <= 0 ? (
                         <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
                           Đã hết hạn

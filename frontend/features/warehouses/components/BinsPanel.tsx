@@ -72,10 +72,10 @@ export function BinsPanel({ warehouse, canCreate, canUpdate, canDelete, onChange
 
   return (
     <section className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="break-words text-base font-semibold text-slate-900">
               Vị trí kệ — {warehouse.name}
             </h2>
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
@@ -119,8 +119,8 @@ export function BinsPanel({ warehouse, canCreate, canUpdate, canDelete, onChange
         {error && <Alert message={error} />}
         {actionError && <Alert message={actionError} />}
 
-        <div className="min-h-[300px] overflow-x-auto rounded-lg border border-slate-100">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto rounded-lg border border-slate-100 md:min-h-[300px]">
+          <table className="admin-list w-full text-left text-sm">
             <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
               <tr>
                 <th className="px-3 py-2.5">Mã kệ</th>
@@ -132,7 +132,7 @@ export function BinsPanel({ warehouse, canCreate, canUpdate, canDelete, onChange
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i}>
+                  <tr key={i} className="admin-loading">
                     <td className="px-3 py-3"><Skeleton className="h-4 w-16" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-36" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-5 w-20 rounded-full" /></td>
@@ -155,11 +155,11 @@ export function BinsPanel({ warehouse, canCreate, canUpdate, canDelete, onChange
               ) : (
                 paginatedBins.map((b) => (
                   <tr key={b.id} className="transition-colors hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-3 py-3 text-sm font-medium tabular-nums text-slate-900">
+                    <td data-label="Mã kệ" className="whitespace-nowrap px-3 py-3 text-sm font-medium tabular-nums text-slate-900">
                       {b.code}
                     </td>
-                    <td className="px-3 py-3 text-sm text-slate-600">{b.description || "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td data-label="Mô tả vị trí" className="px-3 py-3 text-sm text-slate-600">{b.description || "—"}</td>
+                    <td data-label="Trạng thái" className="whitespace-nowrap px-3 py-2.5">
                       <Badge variant={b.isActive ? "success" : "muted"}>
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
@@ -170,7 +170,7 @@ export function BinsPanel({ warehouse, canCreate, canUpdate, canDelete, onChange
                       </Badge>
                     </td>
                     {(canUpdate || canDelete) && (
-                      <td className="px-3 py-2.5 text-right">
+                      <td data-actions="" className="px-3 py-2.5 text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button
@@ -213,7 +213,7 @@ export function BinsPanel({ warehouse, canCreate, canUpdate, canDelete, onChange
           </table>
         </div>
 
-        <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
           <span>
             Hiển thị {paginatedBins.length} / {filteredBins.length} vị trí kệ
           </span>

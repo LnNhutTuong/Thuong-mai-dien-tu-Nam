@@ -1,5 +1,6 @@
 "use client";
 
+import "./admin.css";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminShell } from "@/features/admin-shell/components/AdminShell";
@@ -37,8 +38,8 @@ function AdminGate({ children }: { children: ReactNode }) {
 
   if (status !== "authenticated" || !user || !allowed) {
     return (
-      <div className="flex h-screen bg-slate-50">
-        <div className="w-64 shrink-0 border-r border-slate-200 bg-white p-4">
+      <div className="flex h-dvh bg-slate-50">
+        <div className="hidden w-64 shrink-0 border-r border-slate-200 bg-white p-4 lg:block">
           <Skeleton className="mb-6 h-10 w-full" />
           <div className="space-y-2">
             <Skeleton className="h-9 w-full" />
@@ -46,8 +47,8 @@ function AdminGate({ children }: { children: ReactNode }) {
             <Skeleton className="h-9 w-full" />
           </div>
         </div>
-        <div className="flex-1 p-6">
-          <Skeleton className="mb-6 h-10 w-64" />
+        <div className="min-w-0 flex-1 p-3 sm:p-6">
+          <Skeleton className="mb-6 h-10 w-full max-w-64" />
           <Skeleton className="h-48 w-full" />
         </div>
       </div>

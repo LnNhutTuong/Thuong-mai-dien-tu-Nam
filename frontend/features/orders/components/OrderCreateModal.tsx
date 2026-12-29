@@ -247,7 +247,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
         />
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-medium text-slate-700">Sản phẩm thành phẩm</span>
             <Button
               type="button"
@@ -280,9 +280,9 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
               return (
                 <div
                   key={idx}
-                  className="grid grid-cols-[minmax(0,1fr)_6.5rem_8rem_2rem] items-start gap-2"
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_6.5rem_8rem_2rem]"
                 >
-                  <label className="block text-xs font-medium text-slate-600">
+                  <label className="col-span-full block text-xs font-medium text-slate-600 sm:col-span-1">
                     Thành phẩm
                     <select
                       value={item.productId}
@@ -358,7 +358,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
           )}
         </div>
 
-        <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
           <span className="text-slate-600">Tổng tiền dự kiến</span>
           <strong className="text-base tabular-nums text-slate-900">
             {totalAmount.toLocaleString("vi-VN")} đ

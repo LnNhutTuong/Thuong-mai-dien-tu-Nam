@@ -63,7 +63,7 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative min-w-0 basis-full sm:min-w-[220px] sm:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -90,7 +90,7 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
       {error && <Alert message={error} />}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
+        <table className="admin-list w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
             <tr>
               <th className="w-8 px-3 py-3" />
@@ -121,7 +121,7 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
                 return (
                   <Fragment key={p.id}>
                     <tr className="hover:bg-slate-50/70">
-                      <td className="px-3 py-3">
+                      <td className="hidden px-3 py-3 md:table-cell">
                         <button
                           type="button"
                           aria-label="Mở biến thể"
@@ -131,7 +131,7 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
                           {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         </button>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Sản phẩm TMĐT" className="px-4 py-3">
                         <div className="font-medium text-slate-900">
                           {p.name}{" "}
                           {p.isCombo && (
@@ -142,8 +142,8 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
                         </div>
                         <div className="font-mono text-xs text-slate-400">/{p.slug}</div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{p.categoryName}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Danh mục" className="px-4 py-3 text-slate-700">{p.categoryName}</td>
+                      <td data-label="Chứng nhận / Lô" className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {p.certifications.map((c) => (
                             <Badge key={c} variant="success">
@@ -155,21 +155,23 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
                           <div className="mt-1 font-mono text-xs text-slate-500">Lô: {p.defaultBatchCode}</div>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Biến thể" className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() => setExpandedId(expanded ? null : p.id)}
-                          className="text-xs font-medium text-brand hover:underline"
+                          aria-expanded={expanded}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
                         >
                           {p.variants.length} quy cách
+                          <ChevronDown className={`h-4 w-4 md:hidden ${expanded ? "rotate-180" : ""}`} />
                         </button>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Trạng thái" className="px-4 py-3">
                         <Badge variant={p.isPublished ? "success" : "muted"}>
                           {p.isPublished ? "Đang mở bán" : "Đang ẩn"}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td data-actions="" className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           {canUpdate && (
                             <Button
@@ -197,7 +199,7 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
                     {expanded && (
                       <tr className="bg-slate-50/60">
                         <td colSpan={7} className="px-6 py-4">
-                          <div className="mb-2 flex items-center justify-between">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                               Danh sách biến thể quy cách ({p.variants.length})
                             </span>
@@ -214,8 +216,8 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
                           {p.variants.length === 0 ? (
                             <p className="text-xs text-slate-500">Chưa có quy cách đóng gói nào.</p>
                           ) : (
-                            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                              <table className="w-full text-left text-xs">
+                            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                              <table className="admin-list w-full text-left text-xs">
                                 <thead className="border-b bg-slate-50 text-slate-500">
                                   <tr>
                                     <th className="px-3 py-2">SKU</th>
@@ -230,19 +232,19 @@ export function EcomProductsView({ canCreate, canUpdate, canDelete }: EcomProduc
                                 <tbody className="divide-y divide-slate-100">
                                   {p.variants.map((v) => (
                                     <tr key={v.id}>
-                                      <td className="px-3 py-2 font-mono">{v.sku}</td>
-                                      <td className="px-3 py-2 font-medium">{v.packLabel}</td>
-                                      <td className="px-3 py-2">{v.weightGrams}g</td>
-                                      <td className="px-3 py-2 font-medium text-brand">{formatVnd(v.retailPrice)}</td>
-                                      <td className="px-3 py-2 text-slate-400 line-through">
+                                      <td data-label="SKU" className="px-3 py-2 font-mono">{v.sku}</td>
+                                      <td data-label="Quy cách" className="px-3 py-2 font-medium">{v.packLabel}</td>
+                                      <td data-label="Khối lượng" className="px-3 py-2">{v.weightGrams}g</td>
+                                      <td data-label="Giá lẻ" className="px-3 py-2 font-medium text-brand">{formatVnd(v.retailPrice)}</td>
+                                      <td data-label="Giá gốc" className="px-3 py-2 text-slate-400 md:line-through">
                                         {v.compareAtPrice ? formatVnd(v.compareAtPrice) : "—"}
                                       </td>
-                                      <td className="px-3 py-2">
+                                      <td data-label="Trạng thái" className="px-3 py-2">
                                         <Badge variant={v.isActive ? "success" : "muted"}>
                                           {v.isActive ? "Bật" : "Tắt"}
                                         </Badge>
                                       </td>
-                                      <td className="px-3 py-2 text-right">
+                                      <td data-actions="" className="px-3 py-2 text-right">
                                         {canUpdate && (
                                           <Button
                                             size="icon"

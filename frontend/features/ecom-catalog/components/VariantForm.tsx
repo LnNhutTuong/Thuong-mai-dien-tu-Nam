@@ -77,7 +77,7 @@ export function VariantForm({ initial, skus, onSubmit, onClose }: VariantFormPro
             label: `${s.sku} — ${s.name}${s.spec ? ` (${s.spec})` : ""}`,
           }))}
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <TextField
             label="Quy cách hiển thị"
             required
@@ -94,7 +94,7 @@ export function VariantForm({ initial, skus, onSubmit, onClose }: VariantFormPro
             onChange={(e) => setWeightGrams(e.target.value)}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <TextField
             label="Giá bán lẻ (VNĐ)"
             type="number"
@@ -113,7 +113,7 @@ export function VariantForm({ initial, skus, onSubmit, onClose }: VariantFormPro
         </div>
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
           <p className="mb-2 text-xs font-medium text-slate-700">Giá sỉ B2B bậc thang (tùy chọn)</p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <TextField label="SL tối thiểu" type="number" min={1} value={b2bMinQty} onChange={(e) => setB2bMinQty(e.target.value)} />
             <TextField label="Giá Cấp 1" type="number" min={1} value={b2bTier1} onChange={(e) => setB2bTier1(e.target.value)} />
             <TextField label="Giá Cấp 2" type="number" min={1} value={b2bTier2} onChange={(e) => setB2bTier2(e.target.value)} />

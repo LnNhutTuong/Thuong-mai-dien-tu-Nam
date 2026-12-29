@@ -117,7 +117,7 @@ export function SubstrateFormulasView({
           <p className="p-8 text-center text-sm text-slate-500">Chưa có công thức phôi phù hợp.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="admin-list w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                 <tr>
                   <th className="px-5 py-3">Công thức</th>
@@ -130,11 +130,11 @@ export function SubstrateFormulasView({
               <tbody className="divide-y divide-slate-100">
                 {filteredFormulas.map((formula) => (
                   <tr key={formula.id} className="align-top hover:bg-slate-50/60">
-                    <td className="px-5 py-3.5 font-semibold text-slate-900">{formula.name}</td>
-                    <td className="px-4 py-3.5 tabular-nums text-slate-800">
+                    <td data-label="Công thức" className="px-5 py-3.5 font-semibold text-slate-900">{formula.name}</td>
+                    <td data-label="Số bịch cơ sở" className="px-4 py-3.5 tabular-nums text-slate-800">
                       {formula.baseBagCount.toLocaleString("vi-VN")} bịch
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td data-label="Nguyên liệu" className="px-4 py-3.5">
                       <ul className="space-y-1.5 text-slate-700">
                         {formula.items.map((item) => (
                           <li key={item.id} className="flex flex-wrap items-center gap-1.5">
@@ -150,7 +150,7 @@ export function SubstrateFormulasView({
                         ))}
                       </ul>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td data-label="Lô đang dùng" className="px-4 py-3.5">
                       {(() => {
                         const count = batchCounts?.[formula.id] ?? 0;
                         return count > 0 ? (
@@ -160,7 +160,7 @@ export function SubstrateFormulasView({
                         );
                       })()}
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                    <td data-actions="" className="whitespace-nowrap px-5 py-3.5 text-right">
                       {canUpdate && (
                         <Button
                           size="sm"

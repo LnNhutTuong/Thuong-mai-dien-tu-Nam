@@ -228,7 +228,7 @@ export function OrderDetailModal({
         )}
 
         <div className="overflow-x-auto rounded-lg border border-slate-200">
-          <table className="w-full text-left text-xs">
+          <table className="admin-list w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500">
               <tr>
                 <th className="px-3 py-2">Sản phẩm</th>
@@ -241,23 +241,23 @@ export function OrderDetailModal({
             <tbody className="divide-y divide-slate-100">
               {order.items.map((item) => (
                 <tr key={item.id}>
-                  <td className="px-3 py-2">
+                  <td data-label="Sản phẩm" className="px-3 py-2">
                     <div className="font-medium text-slate-900">{item.productName}</div>
                     <div className="font-mono text-slate-500">
                       {item.sku}
                       {item.batchCode ? ` · Batch: ${item.batchCode}` : ""}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  <td data-label="SL" className="px-3 py-2 text-right tabular-nums">
                     {item.quantity.toLocaleString("vi-VN")} {item.unit}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  <td data-label="Đơn giá" className="px-3 py-2 text-right tabular-nums">
                     {item.unitPrice.toLocaleString("vi-VN")} đ
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                  <td data-label="Thành tiền" className="px-3 py-2 text-right font-semibold tabular-nums">
                     {item.lineTotal.toLocaleString("vi-VN")} đ
                   </td>
-                  <td className="px-3 py-2">
+                  <td data-label="Lô kho (FEFO)" className="px-3 py-2">
                     {item.allocations.length === 0 ? (
                       <span className="text-slate-400">Chưa giữ chỗ</span>
                     ) : (

@@ -29,7 +29,7 @@ function Summary({ data }: { data: BatchProfile }) {
     ["Nấm khô / tươi", `${formatNumber(data.dry_yield_kg ?? 0)} / ${formatNumber(data.fresh_yield_kg ?? 0)} kg`],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
       {facts.map(([label, value]) => (
         <div key={label}>
           <dt className="text-xs text-slate-500">{label}</dt>

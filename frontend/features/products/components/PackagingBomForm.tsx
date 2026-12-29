@@ -97,7 +97,7 @@ export function PackagingBomForm({ bom, boms, products, onSubmit, onClose }: Pac
 
         <div className="space-y-2">
           {lines.map((line, index) => (
-            <div key={line.key} className="grid grid-cols-[2fr_1fr_auto] items-end gap-2">
+            <div key={line.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[2fr_1fr_auto] max-sm:[&>label:first-child]:col-span-full">
               <SelectField
                 label={`Bao bì ${index + 1}`}
                 options={[

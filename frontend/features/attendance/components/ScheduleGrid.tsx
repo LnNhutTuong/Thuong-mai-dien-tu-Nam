@@ -30,7 +30,7 @@ export function ScheduleGrid({ canManage }: ScheduleGridProps) {
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="neutral" size="sm" aria-label="Tuần trước" onClick={() => setMonday(addDays(monday, -7))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -56,11 +56,11 @@ export function ScheduleGrid({ canManage }: ScheduleGridProps) {
       {loading ? (
         <p className="text-sm text-slate-500">Đang tải...</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Lịch theo ca và ngày" tabIndex={0}>
           <table className="w-full min-w-[56rem] table-fixed border-collapse text-sm">
             <thead>
               <tr>
-                <th className="w-24 border border-slate-200 bg-slate-50 p-2 text-left font-medium text-slate-600">Ca</th>
+                <th className="sticky left-0 z-10 w-24 border border-slate-200 bg-slate-50 p-2 text-left font-medium text-slate-600">Ca</th>
                 {days.map((day) => (
                   <th
                     key={day}
@@ -76,7 +76,7 @@ export function ScheduleGrid({ canManage }: ScheduleGridProps) {
             <tbody>
               {SHIFT_CODES.map((shift) => (
                 <tr key={shift}>
-                  <th className="border border-slate-200 p-2 text-left align-top font-medium text-slate-800">
+                  <th scope="row" className="sticky left-0 z-10 border border-slate-200 bg-white p-2 text-left align-top font-medium text-slate-800">
                     {SHIFT_LABELS[shift]}
                   </th>
                   {days.map((day) => (

@@ -159,9 +159,9 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="admin-metrics grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Lô đang có tồn</span>
             <Boxes className="h-4 w-4 text-slate-400" />
           </div>
@@ -170,7 +170,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Mặt hàng có tồn</span>
             <PackageCheck className="h-4 w-4 text-slate-400" />
           </div>
@@ -183,7 +183,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
           onClick={() => setTab("alerts")}
           className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-amber-300"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Cảnh báo tồn &amp; cận date</span>
             <TriangleAlert className="h-4 w-4 text-slate-400" />
           </div>
@@ -196,7 +196,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
         </button>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-600">
             <span>Phiếu nhập gần đây</span>
             <ArrowDownToLine className="h-4 w-4 text-slate-400" />
           </div>
@@ -206,7 +206,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+        <div className="admin-tabs grid w-full grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setTab("lots")}
@@ -241,7 +241,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
           {canUpdate && (
             <>
               <Button variant="tonal" onClick={() => setFefoMode("reserve")}>
@@ -255,7 +255,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
             </>
           )}
           {canCreate && (
-            <Button onClick={() => setReceiveOpen(true)}>
+            <Button className="col-span-full" onClick={() => setReceiveOpen(true)}>
               <Plus className="h-4 w-4" />
               Nhập kho theo lô
             </Button>
@@ -270,7 +270,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
       ) : tab === "lots" ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
-            <div className="relative min-w-[240px] flex-1">
+            <div className="relative min-w-0 basis-full sm:min-w-[240px] sm:flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
@@ -316,16 +316,19 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
             <p className="p-8 text-center text-sm text-slate-500">Chưa có lô tồn kho nào.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
+              <table className="admin-list w-full min-w-[860px] text-left text-sm">
+                <thead className="admin-selection border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                   <tr>
                     <th className="w-8 py-3 pl-5">
-                      <input
-                        type="checkbox"
-                        aria-label="Chọn tất cả lô đang hiện"
-                        checked={allChecked}
-                        onChange={() => setCheckedIds(allChecked ? [] : filteredIds)}
-                      />
+                      <label className="inline-flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          aria-label="Chọn tất cả lô đang hiện"
+                          checked={allChecked}
+                          onChange={() => setCheckedIds(allChecked ? [] : filteredIds)}
+                        />
+                        <span className="md:hidden">Chọn tất cả</span>
+                      </label>
                     </th>
                     <th className="px-5 py-3">Mã lô kho</th>
                     <th className="px-4 py-3">Hàng hóa</th>
@@ -341,7 +344,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                     const days = daysUntil(lot.expiryDate);
                     return (
                       <tr key={lot.id} className="hover:bg-slate-50/60">
-                        <td className="w-8 py-3.5 pl-5">
+                        <td data-label="Chọn" className="py-3.5 pl-5 md:w-8">
                           <input
                             type="checkbox"
                             aria-label={`Chọn lô ${lot.lotCode}`}
@@ -349,7 +352,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                             onChange={() => toggle(lot.id)}
                           />
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td data-label="Mã lô kho" className="px-5 py-3.5">
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono font-semibold text-slate-900">{lot.lotCode}</span>
                             <button
@@ -357,7 +360,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                               aria-label={`Tem QR lô ${lot.lotCode}`}
                               title="Xem và in tem QR"
                               onClick={() => setLabelLots([lot])}
-                              className="rounded-md border border-slate-300 bg-white p-1 text-slate-700 hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800"
+                              className="grid shrink-0 place-items-center rounded-md border border-slate-300 bg-white p-1 text-slate-700 hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800"
                             >
                               <QrCode className="h-3.5 w-3.5" />
                             </button>
@@ -380,7 +383,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td data-label="Hàng hóa" className="px-4 py-3.5">
                           <div className="font-medium text-slate-900">{lot.productName}</div>
                           <div className="font-mono text-xs text-slate-500">{lot.sku}</div>
                           {lot.averageCost !== null && (
@@ -390,25 +393,25 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-slate-700">
+                        <td data-label="Kho / Kệ" className="px-4 py-3.5 text-slate-700">
                           {lot.warehouseName}
                           {lot.binCode ? ` · ${lot.binCode}` : ""}
                         </td>
-                        <td className="px-4 py-3.5 tabular-nums">
-                          <span className="font-semibold text-slate-900">
-                            {lot.availableQuantity.toLocaleString("vi-VN")}
-                          </span>{" "}
-                          <span className="text-slate-500">{lot.unit}</span>
+                        <td data-label="Tồn khả dụng" className="px-4 py-3.5 tabular-nums">
+                          <div>
+                            <span className="font-semibold text-slate-900">{lot.availableQuantity.toLocaleString("vi-VN")}</span>{" "}
+                            <span className="text-slate-500">{lot.unit}</span>
+                          </div>
                           {lot.reservedQuantity > 0 && (
                             <div className="text-xs text-amber-700">
                               Giữ chỗ: {lot.reservedQuantity.toLocaleString("vi-VN")}
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 tabular-nums text-slate-600">
+                        <td data-label="Ngày nhập" className="px-4 py-3.5 tabular-nums text-slate-600">
                           {formatViDate(lot.receivedDate)}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td data-label="Hạn sử dụng (FEFO)" className="px-4 py-3.5">
                           {!lot.expiryDate ? (
                             <Badge variant="muted">Không HSD</Badge>
                           ) : days !== null && days < 0 ? (
@@ -425,7 +428,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                           )}
                         </td>
                         {(canUpdate || canDelete) && (
-                          <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                          <td data-actions="" className="whitespace-nowrap px-5 py-3.5 text-right">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <button
@@ -513,7 +516,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
             <p className="p-8 text-center text-sm text-slate-500">Chưa có biến động kho nào.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left text-sm">
+              <table className="admin-list w-full min-w-[820px] text-left text-sm">
                 <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                   <tr>
                     <th className="px-5 py-3">Thời gian</th>
@@ -528,10 +531,10 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                 <tbody className="divide-y divide-slate-100">
                   {paginatedMovements.map((mv) => (
                     <tr key={mv.id} className="hover:bg-slate-50/60">
-                      <td className="px-5 py-3 text-xs tabular-nums text-slate-600">
+                      <td data-label="Thời gian" className="px-5 py-3 text-xs tabular-nums text-slate-600">
                         {new Date(mv.createdAt).toLocaleString("vi-VN")}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Loại" className="px-4 py-3">
                         <Badge
                           variant={
                             mv.movementType === "IN"
@@ -552,7 +555,7 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                                   : mv.movementType}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Mã lô / Hàng hóa" className="px-4 py-3">
                         <div className="font-mono text-xs font-semibold text-slate-900">
                           {mv.lotCode}
                         </div>
@@ -560,8 +563,9 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                           {mv.sku} · {mv.productName}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{mv.warehouseName}</td>
+                      <td data-label="Kho" className="px-4 py-3 text-slate-700">{mv.warehouseName}</td>
                       <td
+                        data-label="Số lượng"
                         className={`px-4 py-3 font-semibold tabular-nums ${
                           mv.movementType === "OUT" ? "text-red-600" : "text-emerald-700"
                         }`}
@@ -569,10 +573,10 @@ export function InventoryView({ canCreate, canUpdate, canDelete }: InventoryView
                         {mv.movementType === "OUT" ? "-" : mv.movementType === "IN" ? "+" : ""}
                         {mv.quantity.toLocaleString("vi-VN")} {mv.unit}
                       </td>
-                      <td className="px-4 py-3 tabular-nums text-slate-700">
+                      <td data-label="Tồn sau" className="px-4 py-3 tabular-nums text-slate-700">
                         {mv.balanceAfter.toLocaleString("vi-VN")} {mv.unit}
                       </td>
-                      <td className="px-5 py-3 text-xs text-slate-600">{mv.createdByName}</td>
+                      <td data-label="Người thực hiện" className="px-5 py-3 text-xs text-slate-600">{mv.createdByName}</td>
                     </tr>
                   ))}
                 </tbody>

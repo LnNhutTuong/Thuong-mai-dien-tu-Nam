@@ -85,9 +85,9 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="admin-metrics grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500">
             <span>Tổng số hàng hóa</span>
             <Package className="h-4 w-4 text-slate-400" />
           </div>
@@ -108,7 +108,7 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500">
             <span>Hàng hóa đang hoạt động</span>
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           </div>
@@ -129,7 +129,7 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500">
             <span>Tổng số danh mục</span>
             <FolderTree className="h-4 w-4 text-slate-400" />
           </div>
@@ -150,7 +150,7 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500">
             <span>Danh mục đang hoạt động</span>
             <Layers className="h-4 w-4 text-emerald-500" />
           </div>
@@ -172,11 +172,11 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
       </div>
 
       {/* Segmented Tabs */}
-      <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+      <div className="admin-tabs grid w-full grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:inline-flex sm:w-auto">
         <button
           type="button"
           onClick={() => setTab("products")}
-          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`inline-flex min-w-0 flex-col items-center gap-2 rounded-lg sm:flex-row px-3 py-1.5 text-sm font-medium transition-colors ${
             tab === "products"
               ? "bg-white text-brand shadow-sm"
               : "text-slate-600 hover:text-slate-900"
@@ -196,7 +196,7 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
         <button
           type="button"
           onClick={() => setTab("categories")}
-          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`inline-flex min-w-0 flex-col items-center gap-2 rounded-lg sm:flex-row px-3 py-1.5 text-sm font-medium transition-colors ${
             tab === "categories"
               ? "bg-white text-brand shadow-sm"
               : "text-slate-600 hover:text-slate-900"
@@ -216,7 +216,7 @@ export function ProductsView({ canCreate, canUpdate, canDelete }: ProductsViewPr
         <button
           type="button"
           onClick={() => setTab("packaging")}
-          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`inline-flex min-w-0 flex-col items-center gap-2 rounded-lg sm:flex-row px-3 py-1.5 text-sm font-medium transition-colors ${
             tab === "packaging" ? "bg-white text-brand shadow-sm" : "text-slate-600 hover:text-slate-900"
           }`}
         >

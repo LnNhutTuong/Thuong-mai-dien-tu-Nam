@@ -107,7 +107,7 @@ export function ProductsPanel({
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative min-w-0 basis-full sm:min-w-[220px] sm:flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -145,8 +145,8 @@ export function ProductsPanel({
         {error && <Alert message={error} />}
         {actionError && <Alert message={actionError} />}
 
-        <div className="min-h-[300px] overflow-x-auto rounded-lg border border-slate-100">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto rounded-lg border border-slate-100 md:min-h-[300px]">
+          <table className="admin-list w-full text-left text-sm">
             <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
               <tr>
                 <th className="px-3 py-2.5">SKU</th>
@@ -166,7 +166,7 @@ export function ProductsPanel({
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i}>
+                  <tr key={i} className="admin-loading">
                     <td className="px-3 py-3"><Skeleton className="h-4 w-24" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-40" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-5 w-24 rounded-md" /></td>
@@ -195,11 +195,11 @@ export function ProductsPanel({
               ) : (
                 paginatedProducts.map((p) => (
                   <tr key={p.id} className="transition-colors hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-3 py-3 text-sm font-semibold tabular-nums text-slate-900">
+                    <td data-label="SKU" className="whitespace-nowrap px-3 py-3 text-sm font-semibold tabular-nums text-slate-900">
                       {p.sku}
                     </td>
-                    <td className="px-3 py-3 font-medium text-slate-900">{p.name}</td>
-                    <td className="whitespace-nowrap px-3 py-3">
+                    <td data-label="Tên hàng hóa" className="px-3 py-3 font-medium text-slate-900">{p.name}</td>
+                    <td data-label="Danh mục" className="whitespace-nowrap px-3 py-3">
                       {p.categoryName ? (
                         <Badge variant="default" className="rounded-md font-normal">
                           {p.categoryName}
@@ -208,16 +208,16 @@ export function ProductsPanel({
                         <span className="text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-slate-700">{PRODUCT_TYPE_LABELS[p.productType]}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-slate-700">{p.unit}</td>
-                    <td className="px-3 py-3 text-slate-600">{p.spec || "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-700">
+                    <td data-label="Loại hàng" className="whitespace-nowrap px-3 py-3 text-slate-700">{PRODUCT_TYPE_LABELS[p.productType]}</td>
+                    <td data-label="Đơn vị" className="whitespace-nowrap px-3 py-3 text-slate-700">{p.unit}</td>
+                    <td data-label="Quy cách" className="px-3 py-3 text-slate-600">{p.spec || "—"}</td>
+                    <td data-label="Tồn tối thiểu" className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-700">
                       {p.minStock === null ? "—" : p.minStock.toLocaleString("vi-VN")}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-sm tabular-nums text-slate-600">
+                    <td data-label="GTIN" className="whitespace-nowrap px-3 py-3 text-sm tabular-nums text-slate-600">
                       {p.gtin || "—"}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3">
+                    <td data-label="Trạng thái" className="whitespace-nowrap px-3 py-3">
                       <Badge variant={p.isActive ? "success" : "muted"}>
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
@@ -228,7 +228,7 @@ export function ProductsPanel({
                       </Badge>
                     </td>
                     {(canUpdate || canDelete) && (
-                      <td className="px-3 py-3 text-right">
+                      <td data-actions="" className="px-3 py-3 text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button
@@ -271,7 +271,7 @@ export function ProductsPanel({
           </table>
         </div>
 
-        <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
           <span>
             Hiển thị {paginatedProducts.length} / {filteredProducts.length} hàng hóa
           </span>

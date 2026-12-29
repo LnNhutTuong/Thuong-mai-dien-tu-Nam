@@ -61,11 +61,11 @@ export function PermissionMatrix({ matrix, saving, onSave }: Props) {
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" role="region" aria-label="Quyền theo chức năng" tabIndex={0}>
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-slate-50 text-xs text-slate-600">
             <tr>
-              <th className="px-4 py-2.5 text-left font-medium">Chức năng</th>
+              <th className="sticky left-0 z-10 bg-slate-50 px-4 py-2.5 text-left font-medium">Chức năng</th>
               {matrix.actions.map((a) => (
                 <th key={a.code} className="px-3 py-2.5 text-center font-medium">{a.label}</th>
               ))}
@@ -74,7 +74,7 @@ export function PermissionMatrix({ matrix, saving, onSave }: Props) {
           <tbody className="divide-y divide-slate-100">
             {matrix.modules.map((m) => (
               <tr key={m.code}>
-                <th scope="row" className="px-4 py-2.5 text-left font-medium text-slate-800">{m.label}</th>
+                <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-2.5 text-left font-medium text-slate-800">{m.label}</th>
                 {matrix.actions.map((a) => (
                   <td key={a.code} className="px-3 py-2.5 text-center">
                     <input
@@ -100,7 +100,7 @@ export function PermissionMatrix({ matrix, saving, onSave }: Props) {
             : "Super Admin luôn có toàn quyền."}
         </p>
         {role.editable && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {dirty && (
               <Button variant="neutral" onClick={() => setDrafts(({ [role.code]: _d, ...rest }) => rest)}>
                 Bỏ thay đổi

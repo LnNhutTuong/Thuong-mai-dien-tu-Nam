@@ -82,7 +82,7 @@ export function EcomProductForm({ initial, categories, onSubmit, onClose }: Ecom
       description="Chọn danh mục dùng chung và cấu hình thông tin hiển thị bán hàng"
       onClose={onClose}
     >
-      <form onSubmit={handleSubmit} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
+      <form onSubmit={handleSubmit} className="space-y-3">
         <SelectField
           label="Danh mục"
           value={String(categoryId)}
@@ -134,7 +134,7 @@ export function EcomProductForm({ initial, categories, onSubmit, onClose }: Ecom
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <TextField
             label="Mã lô mặc định"
             placeholder="VCD-2026-012"
@@ -150,7 +150,7 @@ export function EcomProductForm({ initial, categories, onSubmit, onClose }: Ecom
         </div>
         <TextField label="SEO Title" value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} />
         <TextField label="SEO Description" value={seoDesc} onChange={(e) => setSeoDesc(e.target.value)} />
-        <div className="flex items-center gap-5 pt-1 text-sm">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm">
           <label className="inline-flex cursor-pointer items-center gap-2">
             <input type="checkbox" checked={isCombo} onChange={(e) => setIsCombo(e.target.checked)} />
             <span>Là gói Combo</span>

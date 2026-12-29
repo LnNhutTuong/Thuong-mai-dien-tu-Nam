@@ -24,7 +24,7 @@ export function DataTable<T>({
   if (rows.length === 0) return <p className="text-sm text-gray-500">{emptyText}</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="admin-list w-full text-left text-sm">
         <thead className="border-b text-gray-500">
           <tr>
             {columns.map((c) => (
@@ -37,9 +37,9 @@ export function DataTable<T>({
           {rows.map((row) => (
             <tr key={rowKey(row)} className={`border-b last:border-0 ${rowClassName?.(row) ?? ""}`}>
               {columns.map((c) => (
-                <td key={c.key} className="py-2 pr-3">{c.render(row)}</td>
+                <td key={c.key} data-label={c.header} className="py-2 pr-3">{c.render(row)}</td>
               ))}
-              {actions && <td className="space-x-2 whitespace-nowrap text-right">{actions(row)}</td>}
+              {actions && <td data-actions="" className="md:space-x-2 whitespace-nowrap text-right">{actions(row)}</td>}
             </tr>
           ))}
         </tbody>

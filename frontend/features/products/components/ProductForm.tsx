@@ -83,7 +83,7 @@ export function ProductForm({ editing, categories, existingSkus, onSubmit, onClo
             Loại này không dùng danh mục. Danh mục cũ “{editing.categoryName}” sẽ được gỡ khi lưu.
           </p>
         ) : null}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <TextField label="Đơn vị tính" required placeholder="kg, hộp, thùng..." value={unit} onChange={(e) => setUnit(e.target.value)} />
           <TextField label="Khối lượng / Đóng gói" placeholder="100g, 20 hộp/thùng..." value={spec} onChange={(e) => setSpec(e.target.value)} />
         </div>

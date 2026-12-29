@@ -93,7 +93,7 @@ function SettingsForm({ settings, locate, onSave, onRotate }: SettingsFormProps)
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="font-semibold text-slate-900">Mã QR dán ở cửa phòng sơ chế</h2>
         {!hasPlace && <Alert message="Chưa khai vị trí hoặc Wi-Fi của trại nên chưa ai chấm công được." />}
@@ -157,8 +157,8 @@ function SettingsForm({ settings, locate, onSave, onRotate }: SettingsFormProps)
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-slate-900">Giờ ca</legend>
           {SHIFT_CODES.map((code) => (
-            <div key={code} className="grid grid-cols-[6rem_1fr_1fr] items-end gap-3">
-              <span className="pb-2 text-sm text-slate-700">{SHIFT_LABELS[code]}</span>
+            <div key={code} className="grid grid-cols-1 items-end gap-2 min-[400px]:grid-cols-2 sm:grid-cols-[6rem_1fr_1fr] sm:gap-3">
+              <span className="col-span-full text-sm text-slate-700 sm:col-span-1 sm:pb-2">{SHIFT_LABELS[code]}</span>
               {(["start", "end"] as const).map((key) => (
                 <TextField
                   key={key}
