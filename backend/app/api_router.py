@@ -7,6 +7,7 @@ from app.modules.batches.router import router as batches_router
 from app.modules.cart.router import router as cart_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.ecom_catalog.router import router as ecom_catalog_router
+from app.modules.farm_tasks.router import router as farm_tasks_router
 from app.modules.hr.router import router as hr_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.iot_bridge.router import router as iot_bridge_router
@@ -24,6 +25,7 @@ api_router.include_router(batches_router)
 api_router.include_router(cart_router)
 api_router.include_router(dashboard_router)
 api_router.include_router(ecom_catalog_router)
+api_router.include_router(farm_tasks_router)
 api_router.include_router(hr_router)
 api_router.include_router(inventory_router)
 api_router.include_router(iot_bridge_router)

@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     thingsboard_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     redis_url: str = ""  # vd: redis://redis:6379/0 ; để trống -> cache trong bộ nhớ tiến trình
     iot_cache_ttl_seconds: int = Field(default=45, ge=30, le=60)  # SRS: cache ticker 30–60s
+    # FR-ERP-17: khóa ThingsBoard / camera AI gửi kèm khi báo cảnh báo. Để trống -> không nhận
+    iot_webhook_key: str = ""
     trace_base_url: str = "https://trace.mekonggreenai.vn"  # URL TXNG (Dự án 3)
     # FR-ERP-09: gửi lô thành phẩm và mã thùng sang Dự án 3. Để trống URL -> chưa gửi
     trace_sync_url: str = ""
