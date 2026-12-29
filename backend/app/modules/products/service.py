@@ -15,6 +15,7 @@ from app.modules.products.schemas import (
     PackagingBomOut,
     ProductIn,
     ProductOut,
+    ProductType,
 )
 from app.modules.users.models import User
 
@@ -37,7 +38,7 @@ def _cat_out(c: ProductCategory, product_count: int) -> CategoryOut:
                        is_active=c.is_active, product_count=product_count)
 
 
-def _prod_out(p: Product, category_name: str) -> ProductOut:
+def _prod_out(p: Product, category_name: str | None) -> ProductOut:
     return ProductOut(id=p.id, sku=p.sku, gtin=p.gtin, name=p.name, category_id=p.category_id,
                       category_name=category_name, unit=p.unit, spec=p.spec,
                       product_type=p.product_type, is_active=p.is_active, min_stock=p.min_stock)
@@ -120,7 +121,7 @@ async def _get_product(db: AsyncSession, product_id: int) -> Product:
 
 
 async def list_products(db: AsyncSession, category_id: int | None, search: str | None) -> list[ProductOut]:
-    q = select(Product, ProductCategory.name).join(ProductCategory, ProductCategory.id == Product.category_id)
+    q = select(Product, ProductCategory.name).outerjoin(ProductCategory, ProductCategory.id == Product.category_id)
     if category_id is not None:
         q = q.where(Product.category_id == category_id)
     if search and search.strip():
@@ -130,8 +131,12 @@ async def list_products(db: AsyncSession, category_id: int | None, search: str |
     return [_prod_out(p, cname) for p, cname in rows]
 
 
-async def _category_name(db: AsyncSession, category_id: int) -> str:
-    c = await db.get(ProductCategory, category_id)
+async def _category_name(db: AsyncSession, body: ProductIn) -> str | None:
+    if body.category_id is None:
+        if body.product_type == ProductType.finished_good:
+            raise UnprocessableError("Thành phẩm phải chọn danh mục")
+        return None
+    c = await db.get(ProductCategory, body.category_id)
     if not c:
         raise UnprocessableError("Danh mục không tồn tại")
     return c.name
@@ -146,7 +151,7 @@ async def _flush_product(db: AsyncSession, body: ProductIn) -> None:
 
 
 async def create_product(db: AsyncSession, actor: User, body: ProductIn, ip: str | None) -> ProductOut:
-    cname = await _category_name(db, body.category_id)
+    cname = await _category_name(db, body)
     p = Product(sku=body.sku.strip(), gtin=body.gtin, name=body.name.strip(), category_id=body.category_id,
                 unit=body.unit.strip(), spec=body.spec, product_type=body.product_type.value,
                 is_active=body.is_active, min_stock=body.min_stock)
@@ -161,7 +166,7 @@ async def create_product(db: AsyncSession, actor: User, body: ProductIn, ip: str
 async def update_product(db: AsyncSession, actor: User, product_id: int, body: ProductIn,
                          ip: str | None) -> ProductOut:
     p = await _get_product(db, product_id)
-    cname = await _category_name(db, body.category_id)
+    cname = await _category_name(db, body)
     before = _snapshot(p)
     p.sku, p.gtin, p.name, p.category_id = body.sku.strip(), body.gtin, body.name.strip(), body.category_id
     p.unit, p.spec, p.is_active = body.unit.strip(), body.spec, body.is_active

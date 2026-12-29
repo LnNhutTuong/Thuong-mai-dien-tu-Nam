@@ -32,7 +32,7 @@ class ProductIn(BaseModel):
     sku: str = Field(min_length=1, max_length=50)
     gtin: str | None = None
     name: str = Field(min_length=1, max_length=255)
-    category_id: int
+    category_id: int | None = None
     unit: str = Field(min_length=1, max_length=30)
     spec: str | None = Field(default=None, max_length=100)
     product_type: ProductType = ProductType.other
@@ -56,8 +56,8 @@ class ProductOut(BaseModel):
     sku: str
     gtin: str | None
     name: str
-    category_id: int
-    category_name: str
+    category_id: int | None
+    category_name: str | None
     unit: str
     spec: str | None
     product_type: ProductType

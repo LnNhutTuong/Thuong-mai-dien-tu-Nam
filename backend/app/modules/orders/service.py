@@ -16,7 +16,7 @@ from app.modules.cart.models import CartItem, InventoryReservation
 from app.modules.cart.service import CartOwner
 from app.modules.ecom_catalog.models import EcomProduct, ProductVariant
 from app.modules.inventory.models import InventoryLot, StockMovement
-from app.modules.inventory.service import lock_product_lots
+from app.modules.inventory.service import lock_product_lots, not_in_defective_warehouse
 from app.modules.orders.models import (
     ORDER_STATUS_LABELS,
     ORDER_TYPE_LABELS,
@@ -272,6 +272,7 @@ async def _available_by_product(db: AsyncSession, product_ids: list[int]) -> dic
                 InventoryLot.product_id.in_(product_ids),
                 InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
                 or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > date.today()),
+                not_in_defective_warehouse(),
             )
             .group_by(InventoryLot.product_id)
         )
@@ -701,6 +702,26 @@ async def mark_order_paid_in_tx(
 
 
 # ---------------- Dự án 2 ERP + T08.3 Admin Quản trị Đơn hàng ----------------
+async def _require_no_defective_lot(db: AsyncSession, order: Order) -> None:
+    """Chặn đơn đang giữ hàng ở kho lỗi/hủy (giữ từ trước, hoặc kho bị đổi loại sau đó)."""
+    lot_codes = (
+        await db.scalars(
+            select(InventoryLot.lot_code)
+            .join(OrderLotAllocation, OrderLotAllocation.lot_id == InventoryLot.id)
+            .where(
+                OrderLotAllocation.order_id == order.id,
+                OrderLotAllocation.status == "reserved",
+                ~not_in_defective_warehouse(),
+            )
+        )
+    ).all()
+    if lot_codes:
+        raise UnprocessableError(
+            f"Lô {', '.join(sorted(set(lot_codes)))} đang giữ cho đơn này nằm trong kho lỗi/hủy; "
+            "hãy hủy đơn và tạo đơn mới"
+        )
+
+
 async def _reserve_fefo(
     db: AsyncSession, order: Order, items: list[OrderItem], actor_id: int, note: str
 ) -> None:
@@ -714,6 +735,7 @@ async def _reserve_fefo(
                     InventoryLot.product_id == item.product_id,
                     InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
                     or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
+                    not_in_defective_warehouse(),
                 )
                 .order_by(
                     InventoryLot.expiry_date.is_(None),
@@ -909,6 +931,7 @@ async def confirm_order(
             raise UnprocessableError(
                 f"Lô {', '.join(sorted(set(expired)))} đang giữ cho đơn này đã hết hạn; hãy hủy đơn và tạo đơn mới"
             )
+        await _require_no_defective_lot(db, order)
 
     order.status = "confirmed"
     order.confirmed_by_id = actor.id
@@ -949,6 +972,8 @@ async def ship_order(
     ).all()
     if not all_allocs:
         raise UnprocessableError("Đơn hàng chưa có phân bổ giữ chỗ kho")
+    if order.source == "erp":
+        await _require_no_defective_lot(db, order)
 
     before = _order_snapshot(order, list(items))
     reserved_allocs = [a for a in all_allocs if a.status == "reserved"]

@@ -647,6 +647,14 @@ async def delete_lot(db: AsyncSession, actor: User, lot_id: int, ip: str | None)
 
 
 
+def not_in_defective_warehouse():
+    """Điều kiện: lô không nằm trong kho lỗi/hủy.
+
+    Dùng subquery thay vì join để FOR UPDATE chỉ khóa dòng lô, không khóa dòng kho.
+    """
+    return InventoryLot.warehouse_id.not_in(select(Warehouse.id).where(Warehouse.kind == "defective"))
+
+
 async def lock_product_lots(db: AsyncSession, product_ids: list[int]) -> None:
     """Khóa các lô còn hàng của những SKU này theo id tăng dần.
 
@@ -690,6 +698,7 @@ async def _eligible_fefo_lots(
     db: AsyncSession,
     product_id: int,
     warehouse_id: int | None,
+    allow_defective: bool,
 ) -> list[InventoryLot]:
     await lock_product_lots(db, [product_id])
     today = date.today()
@@ -700,6 +709,8 @@ async def _eligible_fefo_lots(
     )
     if warehouse_id is not None:
         stmt = stmt.where(InventoryLot.warehouse_id == warehouse_id)
+    if not allow_defective:
+        stmt = stmt.where(not_in_defective_warehouse())
     stmt = stmt.order_by(
         InventoryLot.expiry_date.is_(None),
         InventoryLot.expiry_date.asc(),
@@ -720,8 +731,9 @@ async def _allocate_fefo(
     reference_type: str,
     reference_id: str | None,
     note: str | None,
+    allow_defective: bool = False,
 ) -> list[FefoAllocationOut]:
-    lots = await _eligible_fefo_lots(db, product.id, warehouse_id)
+    lots = await _eligible_fefo_lots(db, product.id, warehouse_id, allow_defective)
     total_available = sum(
         (lot.quantity_on_hand - lot.reserved_quantity for lot in lots),
         Decimal("0"),
@@ -813,6 +825,8 @@ async def issue_fefo(
         reference_type=body.reference_type or "manual_issue",
         reference_id=body.reference_id,
         note=note,
+        # chọn đích danh kho lỗi/hủy là cách xuất hủy hàng; không chọn kho thì bỏ qua kho đó
+        allow_defective=body.warehouse_id is not None,
     )
     await db.flush()
     await write_audit(
@@ -1149,6 +1163,7 @@ async def get_lot_packaging(db: AsyncSession, lot_id: int) -> LotPackagingOut:
                 InventoryLot.product_id == product.id,
                 InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
                 or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > date.today()),
+                not_in_defective_warehouse(),
             )
         )))
         items.append(PackagingLineOut(
