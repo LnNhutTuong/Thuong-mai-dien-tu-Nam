@@ -10,6 +10,7 @@ import {
   Package,
   QrCode,
   ShoppingBag,
+  Siren,
   Users,
   Warehouse,
   type LucideIcon,
@@ -30,6 +31,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   products: Package,
   hr: Users,
   shifts: CalendarClock,
+  tasks: Siren,
   trace: QrCode,
   finance: BarChart3,
 };
