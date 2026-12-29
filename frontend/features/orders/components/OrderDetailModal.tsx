@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Modal } from "@/shared/ui/Modal";
-import { canEditRecipient, canPick, canPrintLabel } from "../eligibility";
+import { canEditRecipient, canPick, canPrintLabel, isHeld } from "../eligibility";
 import type {
   ActionResult,
   Order,
@@ -37,6 +37,8 @@ export interface OrderDetailModalProps {
   onPrintLabel: (id: number) => void;
   onClose: () => void;
 }
+
+const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 
 export function OrderDetailModal({
   order,
@@ -78,14 +80,24 @@ export function OrderDetailModal({
     .filter(Boolean)
     .join(" và ");
 
+  const held = isHeld(order);
   const canCreate3pl =
     canUpdate &&
+    !held &&
     !order.trackingNo &&
     (order.status === "confirmed" || order.status === "paid");
 
   return (
     <Modal title={`Chi tiết đơn ${order.orderCode}`} onClose={onClose} className="max-w-3xl">
       <div className="space-y-4">
+        {held && (
+          <p role="alert" className="rounded-lg border border-rose-400 bg-rose-50 p-2.5 text-xs font-semibold text-rose-800">
+            Đơn đặt từ web có giảm giá {money(order.discountAmount)}, trong khi web chưa có mã giảm giá. Không xác nhận và
+            không xuất kho được. Hãy hủy đơn để trả hàng đang giữ về kho.
+            {order.paymentStatus === "paid" && " Khách đã trả tiền, nhớ hoàn lại cho khách."}
+          </p>
+        )}
+
         <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-4">
           <div>
             <div className="text-xs text-slate-500">Khách hàng</div>
@@ -107,14 +119,7 @@ export function OrderDetailModal({
           </div>
           <div>
             <div className="text-xs text-slate-500">Tổng thanh toán</div>
-            <div className="font-bold tabular-nums text-slate-900">
-              {order.totalAmount.toLocaleString("vi-VN")} đ
-            </div>
-            {order.shippingFee > 0 && (
-              <div className="text-[11px] text-slate-500">
-                (Gồm ship {order.shippingFee.toLocaleString("vi-VN")} đ)
-              </div>
-            )}
+            <div className="font-bold tabular-nums text-slate-900">{money(order.totalAmount)}</div>
           </div>
         </div>
 
@@ -228,6 +233,27 @@ export function OrderDetailModal({
           </table>
         </div>
 
+        <dl className="ml-auto w-full max-w-64 space-y-1 text-xs tabular-nums text-slate-700">
+          <div className="flex justify-between">
+            <dt>Tạm tính</dt>
+            <dd>{money(order.subtotalAmount)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>Phí ship</dt>
+            <dd>{money(order.shippingFee)}</dd>
+          </div>
+          {order.discountAmount > 0 && (
+            <div className={`flex justify-between ${held ? "font-bold text-rose-700" : ""}`}>
+              <dt>Giảm giá</dt>
+              <dd>-{money(order.discountAmount)}</dd>
+            </div>
+          )}
+          <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900">
+            <dt>Tổng</dt>
+            <dd>{money(order.totalAmount)}</dd>
+          </div>
+        </dl>
+
         {/* Tạo vận đơn 3PL 1 chạm (T09.4 & T10.5) */}
         {canCreate3pl && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
@@ -313,14 +339,14 @@ export function OrderDetailModal({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
           <div className="flex flex-wrap gap-2">
             {canUpdate && order.status === "pending" && (
-              <Button disabled={busy} onClick={() => void runAction(() => onConfirm(order.id))}>
+              <Button disabled={busy || held} onClick={() => void runAction(() => onConfirm(order.id))}>
                 Xác nhận đơn
               </Button>
             )}
             {canUpdate && (order.status === "confirmed" || order.status === "paid") && (
               <Button
                 variant="tonal"
-                disabled={busy}
+                disabled={busy || held}
                 onClick={() => void runAction(() => onShip(order.id))}
               >
                 Xuất kho tự giao (không qua 3PL)

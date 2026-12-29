@@ -175,7 +175,9 @@ class ProductionBatchDiscard(Base):
     photo_type: Mapped[str] = mapped_column(String(30))
     photo_sha256: Mapped[str] = mapped_column(String(64))
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
 
 
 class ProductionBatchDryingRun(Base):
@@ -191,7 +193,7 @@ class ProductionBatchDryingRun(Base):
     batch_id: Mapped[int] = mapped_column(
         ForeignKey("production_batches.id", ondelete="CASCADE"), index=True
     )
-    started_date: Mapped[date] = mapped_column(Date)
+    started_date: Mapped[date] = mapped_column(Date, index=True)
     duration_hours: Mapped[Decimal] = mapped_column(Numeric(5, 1))
     temperature_c: Mapped[Decimal] = mapped_column(Numeric(4, 1))
     final_moisture_percent: Mapped[Decimal] = mapped_column(Numeric(4, 1))
@@ -211,7 +213,7 @@ class ProductionBatchHarvest(Base):
     batch_id: Mapped[int] = mapped_column(
         ForeignKey("production_batches.id", ondelete="CASCADE"), index=True
     )
-    harvest_date: Mapped[date] = mapped_column(Date)
+    harvest_date: Mapped[date] = mapped_column(Date, index=True)
     fresh_kg: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     drying_run_id: Mapped[int | None] = mapped_column(

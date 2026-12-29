@@ -10,7 +10,13 @@ export const canMerge = (o: Order) =>
 export const canEditRecipient = (o: Order) =>
   (o.status === "pending" || o.status === "confirmed" || o.status === "paid") && !o.trackingNo;
 
-export const canPick = (o: Order) => o.status === "confirmed" || o.status === "paid";
+// Web chưa có mã giảm giá, nên đơn web có giảm giá bị chặn xác nhận và xuất kho
+export const isHeld = (o: Order) =>
+  o.source === "storefront" &&
+  o.discountAmount > 0 &&
+  (o.status === "pending" || o.status === "confirmed" || o.status === "paid");
+
+export const canPick = (o: Order) => (o.status === "confirmed" || o.status === "paid") && !isHeld(o);
 
 // Phiếu giao hàng nội bộ chỉ dành cho đơn tự giao, không thay được vận đơn của hãng
 export const canPrintLabel = (o: Order) =>

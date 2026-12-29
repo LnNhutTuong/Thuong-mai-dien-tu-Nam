@@ -722,6 +722,14 @@ async def _require_no_defective_lot(db: AsyncSession, order: Order) -> None:
         )
 
 
+def _require_valid_web_discount(order: Order) -> None:
+    """Web chưa có mã giảm giá, nên đơn web có giảm giá là số bị chèn khi gọi API đặt hàng."""
+    if order.source == "storefront" and order.discount_amount > 0:
+        raise UnprocessableError(
+            f"Đơn {order.order_code} đặt từ web có giảm giá không hợp lệ (web chưa có mã giảm giá). Hãy hủy đơn."
+        )
+
+
 async def _reserve_fefo(
     db: AsyncSession, order: Order, items: list[OrderItem], actor_id: int, note: str
 ) -> None:
@@ -895,6 +903,7 @@ async def confirm_order(
     order = await _get_order(db, order_id, lock=True)
     if order.status not in ("pending", "paid"):
         raise UnprocessableError("Chỉ có thể xác nhận đơn hàng đang ở trạng thái Mới tạo hoặc Đã thanh toán")
+    _require_valid_web_discount(order)
 
     items = (
         await db.scalars(
@@ -959,6 +968,7 @@ async def ship_order(
     order = await _get_order(db, order_id, lock=True)
     if order.status not in ("confirmed", "paid"):
         raise UnprocessableError("Chỉ có thể xuất giao đơn hàng đã xác nhận hoặc đã thanh toán")
+    _require_valid_web_discount(order)
 
     items = (
         await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))
@@ -1350,6 +1360,8 @@ async def pick_list(db: AsyncSession, order_ids: list[int]) -> PickListOut:
         raise UnprocessableError(
             f"Chỉ lập phiếu nhặt cho đơn Đã xác nhận hoặc Đã thanh toán: {', '.join(blocked)}"
         )
+    for order in orders:
+        _require_valid_web_discount(order)
 
     rows = (
         await db.execute(
