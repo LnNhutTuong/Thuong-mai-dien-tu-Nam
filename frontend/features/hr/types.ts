@@ -43,14 +43,6 @@ export interface EmployeeDto {
   certificates: CertificateDto[];
 }
 
-export interface AccountOptionDto {
-  id: number;
-  email: string;
-  full_name: string;
-  role_name: string;
-  employee_id: number | null;
-}
-
 // --- Type dùng trong UI (camelCase) ---
 export interface Certificate {
   id: number;
@@ -83,14 +75,6 @@ export interface Employee {
   certificates: Certificate[];
 }
 
-export interface AccountOption {
-  id: number;
-  email: string;
-  fullName: string;
-  roleName: string;
-  employeeId: number | null;
-}
-
 export interface EmployeeInput {
   fullName: string;
   phone: string;
@@ -100,7 +84,6 @@ export interface EmployeeInput {
   startDate: string;
   endDate: string;
   note: string;
-  userId: number | null;
 }
 
 export interface CertificateInput {

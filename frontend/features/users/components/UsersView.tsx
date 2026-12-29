@@ -32,6 +32,16 @@ const COLUMNS: Column<Account>[] = [
       </div>
     ),
   },
+  {
+    key: "employee",
+    header: "Hồ sơ",
+    render: (u) =>
+      u.employeeCode ? (
+        <span className="font-mono text-xs">{u.employeeCode}</span>
+      ) : (
+        <span className="whitespace-nowrap text-slate-400">Không gắn</span>
+      ),
+  },
   { key: "role", header: "Vai trò", render: (u) => <span className="whitespace-nowrap">{u.roleName}</span> },
   { key: "mfa", header: "2FA", render: (u) => <span className="whitespace-nowrap">{u.mfaEnabled ? "Đã bật" : "Chưa bật"}</span> },
   {

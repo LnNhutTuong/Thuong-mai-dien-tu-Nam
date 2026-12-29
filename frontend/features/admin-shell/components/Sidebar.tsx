@@ -4,6 +4,7 @@ import {
   BarChart3,
   Boxes,
   CalendarClock,
+  History,
   ClipboardList,
   LayoutDashboard,
   Layers,
@@ -35,6 +36,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   tasks: Siren,
   trace: QrCode,
   users: ShieldCheck,
+  audit: History,
   finance: BarChart3,
 };
 

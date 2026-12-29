@@ -113,12 +113,12 @@ export function EmployeesView({ canCreate, canUpdate, canDelete }: EmployeesView
             />
           </label>
           <select
-            aria-label="Lọc theo vai trò"
+            aria-label="Lọc theo chức danh"
             className={selectClass}
             value={position}
             onChange={(e) => setPosition(e.target.value as Position | "all")}
           >
-            <option value="all">Mọi vai trò</option>
+            <option value="all">Mọi chức danh</option>
             {Object.entries(POSITION_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -156,7 +156,7 @@ export function EmployeesView({ canCreate, canUpdate, canDelete }: EmployeesView
                 </div>
               ),
             },
-            { key: "position", header: "Vai trò", render: (e) => POSITION_LABELS[e.position] },
+            { key: "position", header: "Chức danh", render: (e) => POSITION_LABELS[e.position] },
             {
               key: "certificates",
               header: "Chứng chỉ",

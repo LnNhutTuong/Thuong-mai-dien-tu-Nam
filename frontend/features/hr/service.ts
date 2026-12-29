@@ -1,7 +1,5 @@
 import { apiRequest } from "@/shared/http";
 import type {
-  AccountOption,
-  AccountOptionDto,
   Certificate,
   CertificateDto,
   CertificateInput,
@@ -55,7 +53,6 @@ function employeeBody(input: EmployeeInput) {
     start_date: input.startDate || null,
     end_date: input.endDate || null,
     note: input.note || null,
-    user_id: input.userId,
   };
 }
 
@@ -73,17 +70,6 @@ function certificateBody(input: CertificateInput) {
 
 export async function getEmployees(): Promise<Employee[]> {
   return (await apiRequest<EmployeeDto[]>("GET", "/hr/employees")).map(toEmployee);
-}
-
-export async function getAccountOptions(): Promise<AccountOption[]> {
-  const rows = await apiRequest<AccountOptionDto[]>("GET", "/hr/account-options");
-  return rows.map((r) => ({
-    id: r.id,
-    email: r.email,
-    fullName: r.full_name,
-    roleName: r.role_name,
-    employeeId: r.employee_id,
-  }));
 }
 
 export async function createEmployee(input: EmployeeInput): Promise<Employee> {

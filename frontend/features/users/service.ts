@@ -4,6 +4,8 @@ import type {
   AccountCreateInput,
   AccountDto,
   AccountUpdateInput,
+  EmployeeOption,
+  EmployeeOptionDto,
   RoleMatrix,
   RoleMatrixDto,
 } from "./types";
@@ -18,6 +20,8 @@ function toAccount(d: AccountDto): Account {
     isActive: d.is_active,
     mfaEnabled: d.mfa_enabled,
     lastLogin: d.last_login,
+    employeeId: d.employee_id,
+    employeeCode: d.employee_code,
   };
 }
 
@@ -43,6 +47,7 @@ export async function createAccount(input: AccountCreateInput): Promise<void> {
   await apiRequest<unknown>("POST", "/users", {
     email: input.email,
     full_name: input.fullName,
+    employee_id: input.employeeId,
     password: input.password,
     role_code: input.role,
   });
@@ -51,6 +56,7 @@ export async function createAccount(input: AccountCreateInput): Promise<void> {
 export async function updateAccount(id: number, input: AccountUpdateInput): Promise<void> {
   await apiRequest<unknown>("PATCH", `/users/${id}`, {
     full_name: input.fullName,
+    employee_id: input.employeeId,
     role_code: input.role,
     is_active: input.isActive,
   });
@@ -66,4 +72,15 @@ export async function getRoleMatrix(): Promise<RoleMatrix> {
 
 export async function saveRolePermissions(role: string, permissions: string[]): Promise<RoleMatrix> {
   return toMatrix(await apiRequest<RoleMatrixDto>("PUT", `/users/roles/${role}`, { permissions }));
+}
+
+export async function listEmployeeOptions(): Promise<EmployeeOption[]> {
+  return (await apiRequest<EmployeeOptionDto[]>("GET", "/users/employee-options")).map((d) => ({
+    id: d.id,
+    code: d.code,
+    fullName: d.full_name,
+    email: d.email,
+    position: d.position,
+    userId: d.user_id,
+  }));
 }

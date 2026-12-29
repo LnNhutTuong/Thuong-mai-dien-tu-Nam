@@ -10,10 +10,12 @@ from app.core.rbac import ACTIONS, MODULES, ROLES
 from app.core.security import hash_password
 from app.modules.audit.service import write_audit
 from app.modules.auth.models import AuthThrottle
+from app.modules.hr import service as hr
 from app.modules.users.models import Role, RolePermission, User
 from app.modules.users.schemas import (
     AccountOut,
     CodeLabel,
+    EmployeeOption,
     RoleMatrixOut,
     RoleOut,
     UserCreate,
@@ -33,15 +35,27 @@ def to_user_out(u: User) -> UserOut:
                    role_name=u.role.name, is_active=u.is_active)
 
 
-def to_account_out(u: User) -> AccountOut:
-    return AccountOut(**to_user_out(u).model_dump(), mfa_enabled=u.mfa_enabled, last_login=u.last_login)
+def to_account_out(u: User, employee_id: int | None = None) -> AccountOut:
+    return AccountOut(
+        **to_user_out(u).model_dump(), mfa_enabled=u.mfa_enabled, last_login=u.last_login,
+        employee_id=employee_id, employee_code=hr.employee_code(employee_id) if employee_id else None,
+    )
 
 
 async def list_users(db: AsyncSession, viewer: User) -> list[AccountOut]:
     users = (await db.scalars(select(User).order_by(User.id))).all()
     if viewer.role.code == SUPER_ADMIN:
-        return [to_account_out(u) for u in users]
+        links = await hr.account_links(db)
+        return [to_account_out(u, links.get(u.id)) for u in users]
     return [AccountOut(**to_user_out(u).model_dump()) for u in users]
+
+
+async def employee_options(db: AsyncSession) -> list[EmployeeOption]:
+    return [
+        EmployeeOption(id=e.id, code=hr.employee_code(e.id), full_name=e.full_name, email=e.email,
+                       position=e.position, user_id=e.user_id)
+        for e in await hr.employee_rows(db)
+    ]
 
 
 async def create_user(db: AsyncSession, actor: User, body: UserCreate, ip: str | None) -> UserOut:
@@ -49,7 +63,8 @@ async def create_user(db: AsyncSession, actor: User, body: UserCreate, ip: str |
     role = await db.scalar(select(Role).where(Role.code == body.role_code))
     if not role:
         raise UnprocessableError(f"Vai trò không tồn tại: {body.role_code}")
-    user = User(email=body.email, full_name=body.full_name,
+    # có hồ sơ thì tên hiển thị lấy từ hồ sơ; account_name chỉ là chỗ giữ tên khi gỡ liên kết
+    user = User(email=body.email, account_name=body.full_name or "",
                 password_hash=hash_password(body.password), role_id=role.id)
     db.add(user)
     try:
@@ -57,8 +72,12 @@ async def create_user(db: AsyncSession, actor: User, body: UserCreate, ip: str |
     except IntegrityError:
         await db.rollback()
         raise ConflictError("Email đã tồn tại")
+    if body.employee_id is not None:
+        await hr.set_account_link(db, user, body.employee_id)
+        await db.refresh(user)
+        user.account_name = user.full_name
     await write_audit(db, user_id=actor.id, action="create_user", entity="user", entity_id=str(user.id),
-                      after={"email": user.email, "role": role.code}, ip=ip)
+                      after={"email": user.email, "role": role.code, "employee_id": body.employee_id}, ip=ip)
     await db.commit()
     await db.refresh(user)
     return to_user_out(user)
@@ -86,8 +105,9 @@ async def _target(db: AsyncSession, user_id: int) -> User:
     return user
 
 
-def _account_snapshot(u: User) -> dict:
-    return {"email": u.email, "full_name": u.full_name, "role": u.role.code, "is_active": u.is_active}
+def _account_snapshot(u: User, employee_id: int | None) -> dict:
+    return {"email": u.email, "full_name": u.full_name, "role": u.role.code, "is_active": u.is_active,
+            "employee_id": employee_id}
 
 
 async def update_user(db: AsyncSession, actor: User, user_id: int, body: UserUpdate, ip: str | None) -> AccountOut:
@@ -101,22 +121,34 @@ async def update_user(db: AsyncSession, actor: User, user_id: int, body: UserUpd
     if user.id == actor.id and (role is not None or body.is_active is False):
         raise UnprocessableError("Không tự đổi vai trò hay khóa tài khoản của chính mình")
 
-    before = _account_snapshot(user)
-    if body.full_name is not None:
-        user.full_name = body.full_name
+    current_link = (await hr.account_links(db)).get(user.id)
+    new_link = body.employee_id if "employee_id" in body.model_fields_set else current_link
+    before = _account_snapshot(user, current_link)
+
+    if body.full_name is not None and body.full_name != user.full_name:
+        if new_link is not None:
+            raise UnprocessableError(
+                f"Tên lấy từ hồ sơ {hr.employee_code(new_link)}. Hãy sửa ở màn Nhân sự"
+            )
+    if new_link != current_link:
+        await hr.set_account_link(db, user, new_link)
+    if body.full_name is not None and new_link is None:
+        user.account_name = body.full_name
     if role is not None:
         user.role = role
     if body.is_active is not None and body.is_active != user.is_active:
         user.is_active = body.is_active
         if not body.is_active:
             user.sessions_revoked_at = datetime.now(timezone.utc)  # mở lại cũng phải đăng nhập lại
-    after = _account_snapshot(user)
+    await db.flush()
+    await db.refresh(user)   # tên hiển thị là cột dẫn xuất, phải đọc lại
+    after = _account_snapshot(user, new_link)
     if after != before:
         await write_audit(db, user_id=actor.id, action="update_user", entity="user",
                           entity_id=str(user.id), before=before, after=after, ip=ip)
     await db.commit()
     await db.refresh(user)
-    return to_account_out(user)
+    return to_account_out(user, new_link)
 
 
 async def reset_password(db: AsyncSession, actor: User, user_id: int, password: str, ip: str | None) -> None:
