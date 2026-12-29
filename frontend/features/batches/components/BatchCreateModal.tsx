@@ -77,7 +77,7 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
     e.preventDefault();
     const nextErrors: CreateFieldErrors = {};
     if (!formulaId) {
-      nextErrors.formulaId = "Hãy tạo công thức phôi (BOM) trước khi mở Lô sản xuất";
+      nextErrors.formulaId = "Hãy tạo công thức phôi trước khi mở Lô sản xuất";
     }
     if (!bagCount.trim() || !Number.isInteger(parsedBags) || parsedBags <= 0) {
       nextErrors.bagCount = "Số bịch phải là số nguyên lớn hơn 0";
@@ -119,7 +119,7 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SelectField
-            label="Công thức phôi (BOM)"
+            label="Công thức phôi"
             required
             options={formulaOptions}
             value={formulaId}
