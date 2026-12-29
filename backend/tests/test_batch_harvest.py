@@ -19,7 +19,7 @@ async def _batch(client, stage="thu_hoach", **extra):
     formula = (await client.post("/api/v1/batches/formulas", headers=h, json={
         "name": "CT", "base_bag_count": 1000, "items": [{"product_id": material["id"], "quantity": "100"}]})).json()
     batch = (await client.post("/api/v1/batches", headers=h,
-                               json={"formula_id": formula["id"], "bag_count": 1000, **extra})).json()
+                               json={"formula_id": formula["id"], "strain_source": "VCD-F1", "bag_count": 1000, **extra})).json()
     for to in ("hap_121", "uom_soi", "ra_qua_the", "thu_hoach"):
         if stage == "phoi_tron":
             break

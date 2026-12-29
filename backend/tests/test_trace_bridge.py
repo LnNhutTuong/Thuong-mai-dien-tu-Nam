@@ -135,7 +135,7 @@ async def test_unfinished_batch_cannot_be_sent(client):
     quanly = await auth_headers(client, QUANLY)
     formula_id = batch["formula_id"]
     other = (await client.post("/api/v1/batches", headers=quanly,
-                               json={"formula_id": formula_id, "bag_count": 100})).json()
+                               json={"formula_id": formula_id, "strain_source": "VCD-F1", "bag_count": 100})).json()
     item = await _item(client, quanly, other["id"])
     assert "Phối trộn" in item["blocker"]
     r = await _send(client, quanly, other["id"])

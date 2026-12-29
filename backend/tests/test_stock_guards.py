@@ -42,7 +42,7 @@ async def _order(client, h, pid, qty):
 async def _batch(client, h, raw_id, name="CT"):
     f = (await client.post("/api/v1/batches/formulas", headers=h, json={
         "name": name, "base_bag_count": 1, "items": [{"product_id": raw_id, "quantity": "1"}]})).json()
-    r = await client.post("/api/v1/batches", headers=h, json={"formula_id": f["id"], "bag_count": 1})
+    r = await client.post("/api/v1/batches", headers=h, json={"formula_id": f["id"], "strain_source": "VCD-F1", "bag_count": 1})
     assert r.status_code == 201, r.text
     return r.json()
 

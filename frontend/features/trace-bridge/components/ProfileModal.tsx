@@ -21,6 +21,7 @@ function Section({ title, empty, children }: { title: string; empty: boolean; ch
 function Summary({ data }: { data: BatchProfile }) {
   const facts: [string, string][] = [
     ["Công thức", data.formula_name],
+    ["Nguồn giống gốc", data.strain_source ?? "—"],
     ["Phụ trách", data.assignee_name ?? "—"],
     ["Bắt đầu", formatDate(data.start_date)],
     ["Kết thúc", formatDate(data.actual_end_date)],

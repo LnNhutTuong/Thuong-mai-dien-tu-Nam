@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import decode_token
-from app.modules.auth.policy import mfa_setup_required, session_passed_mfa
+from app.modules.auth.policy import mfa_setup_required, session_passed_mfa, session_revoked
 from app.modules.users.models import RolePermission, User
 
 bearer = HTTPBearer(auto_error=False)
@@ -26,7 +26,7 @@ async def get_authenticated_user(
     if payload.get("type") != "access":
         raise UnauthorizedError(msg)
     user = await db.scalar(select(User).where(User.id == int(payload["sub"])))
-    if not user or not user.is_active or not session_passed_mfa(user, payload):
+    if not user or not user.is_active or session_revoked(user, payload) or not session_passed_mfa(user, payload):
         raise UnauthorizedError(msg)
     return user
 

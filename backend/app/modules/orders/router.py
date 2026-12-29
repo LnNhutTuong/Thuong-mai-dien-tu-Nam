@@ -107,7 +107,7 @@ async def confirm_admin_order(
     order_id: int,
     request: Request,
     body: OrderActionIn = Body(default_factory=OrderActionIn),
-    actor: User = Depends(require_permission(M, "update")),
+    actor: User = Depends(require_permission(M, "approve")),
     db: AsyncSession = Depends(get_db),
 ):
     return await service.confirm_order(db, actor, order_id, body, client_ip(request))
@@ -298,7 +298,7 @@ async def confirm_order(
     order_id: int,
     body: OrderActionIn,
     request: Request,
-    actor: User = Depends(require_permission(M, "update")),
+    actor: User = Depends(require_permission(M, "approve")),
     db: AsyncSession = Depends(get_db),
 ):
     return await service.confirm_order(db, actor, order_id, body, client_ip(request))

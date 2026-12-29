@@ -17,6 +17,7 @@ import {
   type ProductionBatch,
 } from "../types";
 import { todayIso } from "../date";
+import { BatchClimateSection } from "./BatchClimateSection";
 import { BatchDiscardSection, type BatchDiscardSectionProps } from "./BatchDiscardSection";
 import { BatchHarvestSection, type BatchHarvestSectionProps } from "./BatchHarvestSection";
 
@@ -40,7 +41,7 @@ export interface BatchDetailModalProps {
 }
 
 type DetailFieldErrors = Partial<
-  Record<"rejectedBags" | "expectedEndDate" | "actualEndDate", string>
+  Record<"rejectedBags" | "strainSource" | "expectedEndDate" | "actualEndDate", string>
 >;
 
 export function BatchDetailModal({
@@ -76,6 +77,7 @@ export function BatchDetailModal({
             ? "có mẻ sấy độ ẩm cuối chưa dưới 12%"
             : null;
 
+  const [strainSource, setStrainSource] = useState(batch.strainSource ?? "");
   const [warehouseId, setWarehouseId] = useState(batch.warehouseId ? String(batch.warehouseId) : "");
   const [binId, setBinId] = useState(batch.binId ? String(batch.binId) : "");
   const [assigneeId, setAssigneeId] = useState(batch.assigneeId ? String(batch.assigneeId) : "");
@@ -109,6 +111,9 @@ export function BatchDetailModal({
     e.preventDefault();
     const today = todayIso();
     const nextErrors: DetailFieldErrors = {};
+    if (batch.strainSource && !strainSource.trim()) {
+      nextErrors.strainSource = "Nguồn giống gốc không được để trống";
+    }
     if (expectedEndDate && expectedEndDate <= batch.startDate) {
       nextErrors.expectedEndDate = "Ngày dự kiến hoàn thành phải sau ngày bắt đầu";
     }
@@ -128,6 +133,7 @@ export function BatchDetailModal({
     setFieldErrors({});
     setSavingInfo(true);
     await onUpdate(batch.id, {
+      strainSource: strainSource.trim() || null,
       warehouseId: warehouseId ? Number(warehouseId) : null,
       binId: binId ? Number(binId) : null,
       assigneeId: assigneeId ? Number(assigneeId) : null,
@@ -199,6 +205,10 @@ export function BatchDetailModal({
             <div className="text-xs text-slate-500">Ngày bắt đầu</div>
             <div className="font-medium text-slate-900">{batch.startDate}</div>
           </div>
+          <div className="col-span-2 sm:col-span-4">
+            <div className="text-xs text-slate-500">Nguồn giống gốc</div>
+            <div className="font-medium text-slate-900">{batch.strainSource ?? "Chưa ghi"}</div>
+          </div>
         </div>
 
         <div>
@@ -257,6 +267,8 @@ export function BatchDetailModal({
           </form>
         )}
 
+        <BatchClimateSection batchId={batch.id} stage={batch.status} canUpdate={canUpdate} />
+
         <BatchHarvestSection
           batch={batch}
           canUpdate={canUpdate}
@@ -279,6 +291,17 @@ export function BatchDetailModal({
 
         <form noValidate onSubmit={handleSaveInfo} className="space-y-3 rounded-lg border border-slate-200 p-3">
           <div className="text-sm font-semibold text-slate-800">Thông tin theo dõi</div>
+          <TextField
+            label="Nguồn giống gốc"
+            maxLength={255}
+            disabled={!canUpdate}
+            value={strainSource}
+            error={fieldErrors.strainSource}
+            onChange={(e) => {
+              setStrainSource(e.target.value);
+              setFieldErrors((prev) => ({ ...prev, strainSource: undefined }));
+            }}
+          />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <SelectField
               label="Kho / Nhà trồng"

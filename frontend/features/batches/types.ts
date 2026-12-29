@@ -169,6 +169,7 @@ export interface ProductionBatchDto {
   batch_code: string;
   formula_id: number;
   formula_name: string;
+  strain_source: string | null;
   bag_count: number;
   rejected_bag_count: number;
   active_bag_count: number;
@@ -266,6 +267,7 @@ export interface ProductionBatch {
   batchCode: string;
   formulaId: number;
   formulaName: string;
+  strainSource: string | null;
   bagCount: number;
   rejectedBagCount: number;
   activeBagCount: number;
@@ -298,6 +300,7 @@ export interface ProductionBatch {
 
 export interface BatchCreateInput {
   formulaId: number;
+  strainSource: string;
   bagCount: number;
   warehouseId: number | null;
   binId: number | null;
@@ -308,6 +311,7 @@ export interface BatchCreateInput {
 }
 
 export interface BatchUpdateInput {
+  strainSource?: string | null;
   warehouseId: number | null;
   binId: number | null;
   assigneeId: number | null;

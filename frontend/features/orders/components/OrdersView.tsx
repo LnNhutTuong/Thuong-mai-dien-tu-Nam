@@ -34,6 +34,8 @@ import { ShippingLabelModal } from "./ShippingLabelModal";
 export interface OrdersViewProps {
   canCreate: boolean;
   canUpdate: boolean;
+  /** Được xác nhận (duyệt) đơn */
+  canApprove: boolean;
   canScan: boolean;
   canDelete: boolean;
 }
@@ -45,7 +47,7 @@ function statusVariant(status: OrderStatus): "default" | "brand" | "success" | "
   return "default";
 }
 
-export function OrdersView({ canCreate, canUpdate, canScan, canDelete }: OrdersViewProps) {
+export function OrdersView({ canCreate, canUpdate, canApprove, canScan, canDelete }: OrdersViewProps) {
   const {
     orders,
     products,
@@ -439,6 +441,7 @@ export function OrdersView({ canCreate, canUpdate, canScan, canDelete }: OrdersV
         <OrderDetailModal
           order={selectedOrder}
           canUpdate={canUpdate}
+          canApprove={canApprove}
           canScan={canScan}
           onConfirm={confirm}
           onCreateShipment={createShipment}

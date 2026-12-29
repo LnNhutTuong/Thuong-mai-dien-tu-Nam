@@ -26,6 +26,7 @@ import { Sidebar } from "./Sidebar";
 
 export interface AdminShellProps {
   userName: string;
+  role: string;
   roleName: string;
   mfaEnabled?: boolean;
   permissions: readonly string[];
@@ -76,6 +77,9 @@ function getBreadcrumbs(pathname: string): Crumb[] {
   if (pathname.startsWith("/admin/shifts")) {
     return [{ label: "Nhân sự", href: "/admin/hr" }, { label: "Ca trực & chấm công" }];
   }
+  if (pathname.startsWith("/admin/users")) {
+    return [{ label: "Hệ thống" }, { label: "Tài khoản & phân quyền" }];
+  }
   if (pathname.startsWith("/admin/dashboard")) {
     return [{ label: "Tổng quan" }];
   }
@@ -84,6 +88,7 @@ function getBreadcrumbs(pathname: string): Crumb[] {
 
 export function AdminShell({
   userName,
+  role,
   roleName,
   mfaEnabled,
   permissions,
@@ -92,7 +97,7 @@ export function AdminShell({
   children,
 }: AdminShellProps) {
   const pathname = usePathname();
-  const items = useNavItems(permissions);
+  const items = useNavItems(permissions, role);
   const crumbs = getBreadcrumbs(pathname);
 
   return (

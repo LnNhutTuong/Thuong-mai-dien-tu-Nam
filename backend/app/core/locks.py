@@ -11,6 +11,7 @@ BATCH_CODE = 7102
 LOT_CODE = 7103
 AUTH_THROTTLE = 7104
 FARM_TASK = 7105
+USER_ADMIN = 7106
 
 
 async def xact_lock(db: AsyncSession, namespace: int, key: str = "") -> None:

@@ -57,6 +57,8 @@ export interface TraceList {
 export interface BatchProfile {
   batch_code: string;
   formula_name: string;
+  /** Chỉ có với lô đã ghi nguồn giống */
+  strain_source?: string;
   assignee_name: string | null;
   start_date: string | null;
   actual_end_date: string | null;

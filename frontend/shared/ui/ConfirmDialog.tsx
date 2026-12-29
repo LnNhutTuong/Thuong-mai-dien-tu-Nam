@@ -1,7 +1,7 @@
 "use client";
 
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { Trash2 } from "lucide-react";
+import { Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "./Button";
 
 export interface ConfirmDialogProps {
@@ -9,6 +9,9 @@ export interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel?: string;
+  /** Chữ trên nút khi đang xử lý */
+  loadingLabel?: string;
+  icon?: LucideIcon;
   cancelLabel?: string;
   cancelVariant?: "secondary" | "neutral";
   loading?: boolean;
@@ -21,6 +24,8 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Xóa",
+  loadingLabel = "Đang xóa...",
+  icon: Icon = Trash2,
   cancelLabel = "Hủy",
   cancelVariant = "secondary",
   loading = false,
@@ -34,7 +39,7 @@ export function ConfirmDialog({
         <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-6 shadow-xl focus:outline-none">
           <div className="flex items-start gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
-              <Trash2 className="h-4 w-4" />
+              <Icon className="h-4 w-4" />
             </div>
             <div className="space-y-1">
               <AlertDialog.Title className="text-base font-semibold text-slate-900">{title}</AlertDialog.Title>
@@ -48,7 +53,7 @@ export function ConfirmDialog({
               </Button>
             </AlertDialog.Cancel>
             <Button variant="danger" disabled={loading} onClick={onConfirm}>
-              {loading ? "Đang xóa..." : confirmLabel}
+              {loading ? loadingLabel : confirmLabel}
             </Button>
           </div>
         </AlertDialog.Content>

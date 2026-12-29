@@ -13,6 +13,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "shifts", label: "Ca trực & công", href: "/admin/shifts", requiredPermission: "hr:view" },
   { key: "tasks", label: "Phiếu việc IoT", href: "/admin/tasks", requiredPermission: "hr:view" },
   { key: "trace", label: "Cầu nối TXNG", href: "/admin/trace", requiredPermission: "trace:view" },
+  { key: "users", label: "Tài khoản & phân quyền", href: "/admin/users", requiredPermission: null, requiredRole: "super_admin" },
   { key: "finance", label: "Báo cáo & Tài chính", href: null, requiredPermission: "finance:view" },
 ];
 

@@ -87,6 +87,8 @@ class ProductionBatch(Base, TimestampMixin):
     )
     formula_name: Mapped[str] = mapped_column(String(255))
     bag_count: Mapped[int] = mapped_column(Integer)
+    # FR-ERP-03: nguồn giống gốc. Lô tạo trước khi có ô này để trống
+    strain_source: Mapped[str | None] = mapped_column(String(255), nullable=True)
     rejected_bag_count: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(30), default="phoi_tron", index=True)
     warehouse_id: Mapped[int | None] = mapped_column(

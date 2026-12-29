@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Plus,
   Search,
+  Thermometer,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
@@ -26,6 +27,7 @@ import { useProductionBatches } from "../hooks/useProductionBatches";
 import { BATCH_STAGES, type BatchStatus, type ProductionBatch } from "../types";
 import { BatchCreateModal } from "./BatchCreateModal";
 import { BatchDetailModal } from "./BatchDetailModal";
+import { ClimateTargetsModal } from "./ClimateTargetsModal";
 import { SubstrateFormulasView } from "./SubstrateFormulasView";
 
 type Tab = "batches" | "formulas";
@@ -70,6 +72,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [targetsOpen, setTargetsOpen] = useState(false);
   const [formulaCreateSignal, setFormulaCreateSignal] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<ProductionBatch | null>(null);
@@ -203,17 +206,25 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
           </button>
         </div>
 
-        {canCreate && (
-          <Button
-            onClick={() => {
-              if (tab === "batches") setCreateOpen(true);
-              else setFormulaCreateSignal((n) => n + 1);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {tab === "batches" ? "Tạo Lô sản xuất" : "Tạo công thức"}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === "batches" && (
+            <Button variant="neutral" onClick={() => setTargetsOpen(true)}>
+              <Thermometer className="h-4 w-4" />
+              Ngưỡng môi trường
+            </Button>
+          )}
+          {canCreate && (
+            <Button
+              onClick={() => {
+                if (tab === "batches") setCreateOpen(true);
+                else setFormulaCreateSignal((n) => n + 1);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              {tab === "batches" ? "Tạo Lô sản xuất" : "Tạo công thức"}
+            </Button>
+          )}
+        </div>
       </div>
 
       {tab === "formulas" ? (
@@ -435,6 +446,8 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
               )}
             </div>
           </div>
+
+          {targetsOpen && <ClimateTargetsModal canUpdate={canUpdate} onClose={() => setTargetsOpen(false)} />}
 
           {createOpen && (
             <BatchCreateModal

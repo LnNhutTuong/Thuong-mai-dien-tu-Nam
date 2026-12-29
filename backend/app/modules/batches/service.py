@@ -253,6 +253,7 @@ def _batch_snapshot(batch: ProductionBatch) -> dict:
         "id": batch.id,
         "batch_code": batch.batch_code,
         "formula_id": batch.formula_id,
+        "strain_source": batch.strain_source,
         "bag_count": batch.bag_count,
         "rejected_bag_count": batch.rejected_bag_count,
         "status": batch.status,
@@ -448,6 +449,7 @@ def _batch_out(
         batch_code=batch.batch_code,
         formula_id=batch.formula_id,
         formula_name=batch.formula_name,
+        strain_source=batch.strain_source,
         bag_count=batch.bag_count,
         rejected_bag_count=batch.rejected_bag_count,
         active_bag_count=max(0, batch.bag_count - batch.rejected_bag_count),
@@ -583,6 +585,7 @@ async def create_batch(
         batch_code=batch_code,
         formula_id=formula.id,
         formula_name=formula.name,
+        strain_source=body.strain_source,
         bag_count=body.bag_count,
         rejected_bag_count=0,
         status=BATCH_STAGE_ORDER[0],
@@ -649,6 +652,8 @@ async def update_batch(
     fresh_locked, dry_locked = await _computed_yields(db, batch, body.fresh_yield_kg, body.dry_yield_kg)
     before = _batch_snapshot(batch)
 
+    if body.strain_source is not None and body.strain_source.strip():
+        batch.strain_source = body.strain_source.strip()
     batch.warehouse_id = body.warehouse_id
     batch.bin_id = body.bin_id
     batch.assignee_id = body.assignee_id
