@@ -30,7 +30,67 @@ function resolveItemImage(slug: string, image: string | null): string {
 }
 
 function sessionHeaders(sessionId: string): Record<string, string> {
-  return sessionId ? { "X-Cart-Session": sessionId } : {};
+  const hdrs: Record<string, string> = {};
+  if (sessionId) hdrs["X-Cart-Session"] = sessionId;
+  if (typeof window !== "undefined") {
+    try {
+      const custToken = window.localStorage.getItem("mct_customer_token_v1");
+      if (custToken) hdrs.Authorization = `Bearer ${custToken}`;
+    } catch {
+      // Bỏ qua
+    }
+  }
+  return hdrs;
+}
+
+export async function fetchCustomerAutofill(): Promise<{
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  province?: string;
+  ward?: string;
+  streetAddress?: string;
+} | null> {
+  if (typeof window === "undefined") return null;
+  let token = "";
+  try {
+    token = window.localStorage.getItem("mct_customer_token_v1") ?? "";
+  } catch {
+    return null;
+  }
+  if (!token) return null;
+  try {
+    const authHdr = { Authorization: `Bearer ${token}` };
+    const [me, addrs] = await Promise.all([
+      apiRequest<{ full_name?: string; phone?: string | null; email?: string | null }>(
+        "GET",
+        "/ecom/customer/me",
+        undefined,
+        authHdr,
+      ),
+      apiRequest<
+        {
+          recipient_name: string;
+          phone: string;
+          province: string;
+          ward: string;
+          street_address: string;
+          is_default: boolean;
+        }[]
+      >("GET", "/ecom/customer/addresses", undefined, authHdr),
+    ]);
+    const def = addrs.find((a) => a.is_default) ?? addrs[0];
+    return {
+      customerName: def?.recipient_name || me.full_name || undefined,
+      customerPhone: def?.phone || me.phone || undefined,
+      customerEmail: me.email || undefined,
+      province: def?.province || undefined,
+      ward: def?.ward || undefined,
+      streetAddress: def?.street_address || undefined,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function toOrder(d: CheckoutOrderDto): CheckoutOrder {
@@ -97,6 +157,63 @@ export async function fetchCheckoutCart(sessionId: string): Promise<{
   items: CheckoutCartItem[];
 }> {
   const d = await apiRequest<CheckoutCartDto>("GET", "/ecom/cart", undefined, sessionHeaders(sessionId));
+  return {
+    totalItems: d.total_items,
+    items: (d.items ?? []).map((it) => ({
+      id: it.id,
+      variantId: it.variant_id,
+      slug: it.slug,
+      name: it.name,
+      packLabel: it.pack_label,
+      sku: it.sku,
+      image: resolveItemImage(it.slug, it.image),
+      isCombo: it.is_combo,
+      unitPrice: Number(it.unit_price),
+      quantity: it.quantity,
+      lineTotal: Number(it.line_total),
+    })),
+  };
+}
+
+export async function updateCheckoutCartQty(
+  sessionId: string,
+  itemId: number,
+  quantity: number,
+): Promise<{ totalItems: number; items: CheckoutCartItem[] }> {
+  const d = await apiRequest<CheckoutCartDto>(
+    "PATCH",
+    `/ecom/cart/items/${itemId}`,
+    { quantity },
+    sessionHeaders(sessionId),
+  );
+  return {
+    totalItems: d.total_items,
+    items: (d.items ?? []).map((it) => ({
+      id: it.id,
+      variantId: it.variant_id,
+      slug: it.slug,
+      name: it.name,
+      packLabel: it.pack_label,
+      sku: it.sku,
+      image: resolveItemImage(it.slug, it.image),
+      isCombo: it.is_combo,
+      unitPrice: Number(it.unit_price),
+      quantity: it.quantity,
+      lineTotal: Number(it.line_total),
+    })),
+  };
+}
+
+export async function removeCheckoutCartItem(
+  sessionId: string,
+  itemId: number,
+): Promise<{ totalItems: number; items: CheckoutCartItem[] }> {
+  const d = await apiRequest<CheckoutCartDto>(
+    "DELETE",
+    `/ecom/cart/items/${itemId}`,
+    undefined,
+    sessionHeaders(sessionId),
+  );
   return {
     totalItems: d.total_items,
     items: (d.items ?? []).map((it) => ({

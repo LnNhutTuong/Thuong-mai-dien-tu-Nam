@@ -9,7 +9,7 @@
 
   html,
   body {
-    font-family: Tahoma, Geneva, sans-serif;
+    font-family: var(--font-lora), Georgia, serif;
   }
 
   h1,

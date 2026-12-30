@@ -107,6 +107,15 @@ class Settings(BaseSettings):
     viettelpost_token: str = ""
     viettelpost_webhook_secret: str = "dev-vtp-webhook-secret-2026"
 
+    # --- Tài khoản Khách hàng & Tích điểm (T11) ---
+    customer_access_token_minutes: int = Field(default=60 * 24 * 7, ge=15)  # 7 ngày
+    otp_ttl_seconds: int = Field(default=300, ge=60, le=900)  # OTP hiệu lực 5 phút trên Redis
+    otp_dev_echo: bool = True  # Bật trả mã OTP test ở môi trường dev; tắt (false) trên production
+    google_oauth_client_id: str = ""
+    zalo_app_id: str = ""
+    zalo_app_secret: str = ""
+    trace_webhook_secret: str = "dev-trace-qr-secret-2026"  # Secret nhận sự kiện quét QR từ Dự án 3
+
     @field_validator("sscc_company_prefix")
     @classmethod
     def _check_sscc_prefix(cls, v):

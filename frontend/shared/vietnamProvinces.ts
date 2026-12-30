@@ -1,6 +1,6 @@
 /**
- * Danh sách 34 Tỉnh / Thành phố trực thuộc Trung ương của Việt Nam
- * theo Nghị quyết sắp xếp đơn vị hành chính 2 cấp (hiệu lực từ 01/07/2025).
+ * Danh sách 34 Tỉnh / Thành phố trực thuộc Trung ương của Việt Nam (từ 01/07/2025).
+ * Đặt trong shared/ vì được dùng chung bởi checkout và customer-account (không chứa nghiệp vụ).
  */
 export interface VietnamProvinceOption {
   name: string;

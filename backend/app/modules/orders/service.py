@@ -14,6 +14,7 @@ from app.modules.batches.models import ProductionBatch
 from app.modules.cart import service as cart_service
 from app.modules.cart.models import CartItem, InventoryReservation
 from app.modules.cart.service import CartOwner
+from app.modules.customers.loyalty import award_order_completed_points_in_tx
 from app.modules.ecom_catalog.models import EcomProduct, ProductVariant
 from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.inventory.service import lock_product_lots, not_in_defective_warehouse
@@ -357,6 +358,7 @@ async def create_ecom_order(
     owner: CartOwner,
     body: EcomOrderCreateIn,
     ip: str | None,
+    ecom_customer_id: int | None = None,
 ) -> OrderOut:
     if not owner.has_owner:
         raise UnprocessableError("Thiếu thông tin phiên giỏ hàng (X-Cart-Session)")
@@ -467,6 +469,7 @@ async def create_ecom_order(
         status="pending",
         session_id=None if owner.customer_id is not None else owner.session_id,
         customer_id=owner.customer_id,
+        ecom_customer_id=ecom_customer_id,
         customer_name=body.customer_name,
         customer_phone=body.customer_phone,
         customer_email=body.customer_email.strip() if body.customer_email else None,
@@ -602,13 +605,18 @@ async def create_ecom_order(
 
 
 async def get_ecom_order_by_code(
-    db: AsyncSession, order_code: str, owner: CartOwner
+    db: AsyncSession,
+    order_code: str,
+    owner: CartOwner,
+    ecom_customer_id: int | None = None,
 ) -> OrderOut:
     order = await db.scalar(select(Order).where(Order.order_code == order_code.strip()))
     if not order:
         raise NotFoundError("Không tìm thấy đơn hàng")
 
     # Kiểm tra quyền sở hữu đơn để không lộ SĐT/địa chỉ khách hàng khác
+    if ecom_customer_id is not None and order.ecom_customer_id == ecom_customer_id:
+        return await _build_order_out(db, order)
     if order.customer_id is not None:
         if owner.customer_id != order.customer_id:
             raise ForbiddenError("Bạn không có quyền xem đơn hàng này")
@@ -1070,6 +1078,9 @@ async def complete_order(
         if cod_tx:
             cod_tx.status = "succeeded"
             cod_tx.paid_at = now
+
+    # Tự động tích điểm & nâng hạng thành viên khi đơn hoàn tất (T11.4)
+    await award_order_completed_points_in_tx(db, order)
 
     await db.flush()
     await write_audit(

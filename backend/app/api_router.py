@@ -7,6 +7,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.batches.router import router as batches_router
 from app.modules.cart.router import router as cart_router
 from app.modules.climate.router import router as climate_router
+from app.modules.customers.router import router as customers_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.ecom_catalog.router import router as ecom_catalog_router
 from app.modules.farm_tasks.router import router as farm_tasks_router
@@ -29,6 +30,7 @@ api_router.include_router(auth_router)
 api_router.include_router(batches_router)
 api_router.include_router(cart_router)
 api_router.include_router(climate_router)
+api_router.include_router(customers_router)
 api_router.include_router(dashboard_router)
 api_router.include_router(ecom_catalog_router)
 api_router.include_router(farm_tasks_router)

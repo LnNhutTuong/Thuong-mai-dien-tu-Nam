@@ -89,7 +89,7 @@ export interface UseCartResult {
     variantId: number,
     quantity?: number,
     options?: { selectOnly?: boolean; silentToast?: boolean },
-  ) => Promise<boolean>;
+  ) => Promise<number | null>;
   updateQty: (itemId: number, quantity: number) => Promise<void>;
   removeItem: (itemId: number) => Promise<void>;
   clearCart: () => Promise<void>;
@@ -105,9 +105,32 @@ const EMPTY_CART: CartState = {
   items: [],
 };
 
+function readSavedSelectedIds(): number[] | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(SELECTED_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is number => typeof x === "number") : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedSelectedIds(ids: number[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SELECTED_KEY, JSON.stringify(ids));
+  } catch {
+    // Bỏ qua
+  }
+}
+
 export function useCart(): UseCartResult {
   const [cart, setCart] = useState<CartState>(EMPTY_CART);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const selectedIdsRef = useRef<number[]>([]);
+  const initializedRef = useRef(false);
   const knownIdsRef = useRef<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [reserving, setReserving] = useState(false);
@@ -115,32 +138,49 @@ export function useCart(): UseCartResult {
   const [reservation, setReservation] = useState<CartReservation | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
 
-  const applyCart = useCallback((next: CartState) => {
-    if (next.sessionId && typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(SESSION_KEY, next.sessionId);
-      } catch {
-        // Bỏ qua
-      }
-    }
-    setCart(next);
-    const nextIds = next.items.map((it) => it.id);
-    const nextIdSet = new Set(nextIds);
-    const prevKnown = knownIdsRef.current;
-    setSelectedIds((prevSelected) => {
-      const kept = prevSelected.filter((id) => nextIdSet.has(id));
-      const newlyAdded = nextIds.filter((id) => !prevKnown.has(id));
-      const merged = Array.from(new Set([...kept, ...newlyAdded]));
-      try {
-        window.localStorage.setItem(SELECTED_KEY, JSON.stringify(merged));
-      } catch {
-        // Bỏ qua
-      }
-      return merged;
-    });
-    knownIdsRef.current = nextIdSet;
-    broadcastCount(next.totalItems);
+  const commitSelectedIds = useCallback((nextIds: number[]) => {
+    selectedIdsRef.current = nextIds;
+    setSelectedIds(nextIds);
+    writeSavedSelectedIds(nextIds);
   }, []);
+
+  const applyCart = useCallback(
+    (next: CartState, forceSelectedIds?: number[]) => {
+      if (next.sessionId && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(SESSION_KEY, next.sessionId);
+        } catch {
+          // Bỏ qua
+        }
+      }
+      setCart(next);
+      const nextIds = next.items.map((it) => it.id);
+      const nextIdSet = new Set(nextIds);
+
+      let nextSelected: number[];
+      if (forceSelectedIds !== undefined) {
+        nextSelected = forceSelectedIds.filter((id) => nextIdSet.has(id));
+      } else if (!initializedRef.current) {
+        const saved = readSavedSelectedIds();
+        if (saved !== null) {
+          nextSelected = saved.filter((id) => nextIdSet.has(id));
+        } else {
+          nextSelected = nextIds;
+        }
+      } else {
+        const prevKnown = knownIdsRef.current;
+        const kept = selectedIdsRef.current.filter((id) => nextIdSet.has(id));
+        const newlyAdded = nextIds.filter((id) => !prevKnown.has(id));
+        nextSelected = Array.from(new Set([...kept, ...newlyAdded]));
+      }
+
+      initializedRef.current = true;
+      knownIdsRef.current = nextIdSet;
+      commitSelectedIds(nextSelected);
+      broadcastCount(next.totalItems);
+    },
+    [commitSelectedIds],
+  );
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -194,33 +234,27 @@ export function useCart(): UseCartResult {
       variantId: number,
       quantity = 1,
       options?: { selectOnly?: boolean; silentToast?: boolean },
-    ): Promise<boolean> => {
+    ): Promise<number | null> => {
       setError(null);
       invalidateReservation();
       try {
         const sid = ensureSessionId();
         const next = await service.addCartItem(sid, variantId, quantity);
-        applyCart(next);
-        if (options?.selectOnly) {
-          const added = next.items.find((it) => it.variantId === variantId);
-          if (added) {
-            setSelectedIds([added.id]);
-            try {
-              window.localStorage.setItem(SELECTED_KEY, JSON.stringify([added.id]));
-            } catch {
-              // Bỏ qua
-            }
-          }
+        const added = next.items.find((it) => it.variantId === variantId) ?? null;
+        if (options?.selectOnly && added) {
+          applyCart(next, [added.id]);
+        } else {
+          applyCart(next);
         }
         if (!options?.silentToast) {
           notify.success("Đã thêm vào giỏ hàng");
         }
-        return true;
+        return added ? added.id : null;
       } catch (err) {
         const msg = errorMessage(err);
         setError(msg);
         notify.error("Không thể thêm vào giỏ hàng", msg);
-        return false;
+        return null;
       }
     },
     [applyCart, invalidateReservation],
@@ -308,32 +342,20 @@ export function useCart(): UseCartResult {
     (itemId: number) => {
       invalidateReservation();
       setError(null);
-      setSelectedIds((prev) => {
-        const next = prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId];
-        try {
-          window.localStorage.setItem(SELECTED_KEY, JSON.stringify(next));
-        } catch {
-          // Bỏ qua
-        }
-        return next;
-      });
+      const prev = selectedIdsRef.current;
+      const next = prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId];
+      commitSelectedIds(next);
     },
-    [invalidateReservation],
+    [commitSelectedIds, invalidateReservation],
   );
 
   const toggleSelectAll = useCallback(() => {
     invalidateReservation();
     setError(null);
-    setSelectedIds((prev) => {
-      const next = prev.length === cart.items.length ? [] : cart.items.map((it) => it.id);
-      try {
-        window.localStorage.setItem(SELECTED_KEY, JSON.stringify(next));
-      } catch {
-        // Bỏ qua
-      }
-      return next;
-    });
-  }, [cart.items, invalidateReservation]);
+    const next =
+      selectedIdsRef.current.length === cart.items.length ? [] : cart.items.map((it) => it.id);
+    commitSelectedIds(next);
+  }, [cart.items, commitSelectedIds, invalidateReservation]);
 
   const reserve = useCallback(async (): Promise<CartReservation | null> => {
     if (selectedIds.length === 0) {

@@ -53,5 +53,14 @@ def create_mfa_token(user_id: int) -> str:
     return create_token(user_id, "mfa", timedelta(minutes=5))
 
 
+def create_customer_access_token(customer_id: int) -> str:
+    """JWT riêng cho Khách hàng Storefront (type='customer_access' — tách biệt hoàn toàn với Admin RBAC)."""
+    return create_token(
+        customer_id,
+        "customer_access",
+        timedelta(minutes=settings.customer_access_token_minutes),
+    )
+
+
 def decode_token(token: str) -> dict:
     return jwt.decode(token, settings.secret_key, algorithms=[ALGO])

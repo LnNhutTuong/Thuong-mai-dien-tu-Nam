@@ -1,12 +1,13 @@
 import "./globals.css";
 import type { Metadata } from "next";
-import { Playfair_Display } from "next/font/google";
+import { Lora } from "next/font/google";
 import { Toaster } from "sonner";
 
-const playfairDisplay = Playfair_Display({
+const lora = Lora({
   subsets: ["vietnamese", "latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-serif",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-lora",
   display: "swap",
 });
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" className={playfairDisplay.variable}>
+    <html lang="vi" className={`${lora.variable} ${lora.className}`}>
       <body className="min-h-screen bg-slate-50 font-sans text-sm text-slate-900 antialiased">
         {children}
         <Toaster

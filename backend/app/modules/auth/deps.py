@@ -41,10 +41,13 @@ async def get_current_user(user: User = Depends(get_authenticated_user)) -> User
 async def get_optional_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: AsyncSession = Depends(get_db)
 ) -> User | None:
-    """Trả về User nếu có Bearer token hợp lệ, trả None nếu khách vãng lai (không gửi token)."""
+    """Trả về User (nhân viên ERP) nếu có Bearer token type='access' hợp lệ; trả None cho Guest hoặc Customer JWT."""
     if not creds:
         return None
-    user = await get_authenticated_user(creds, db)
+    try:
+        user = await get_authenticated_user(creds, db)
+    except UnauthorizedError:
+        return None
     # Chưa bật 2FA bắt buộc thì chỉ được coi như khách vãng lai
     return None if mfa_setup_required(user) else user
 

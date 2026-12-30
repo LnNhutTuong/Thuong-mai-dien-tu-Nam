@@ -5,8 +5,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Tahoma", "Geneva", "sans-serif"],
-        serif: ["Tahoma", "Geneva", "sans-serif"],
+        sans: ["var(--font-lora)", "Georgia", "serif"],
+        serif: ["var(--font-lora)", "Georgia", "serif"],
       },
       colors: {
         brand: { DEFAULT: "#15803d", dark: "#166534" },
