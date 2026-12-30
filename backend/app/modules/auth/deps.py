@@ -33,10 +33,19 @@ async def get_current_user(
 async def get_optional_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: AsyncSession = Depends(get_db)
 ) -> User | None:
-    """Trả về User nếu có Bearer token hợp lệ, trả None nếu khách vãng lai (không gửi token)."""
+    """Trả về User (nhân viên ERP) nếu có Bearer token type='access' hợp lệ; trả None cho Guest hoặc Customer JWT."""
     if not creds:
         return None
-    return await get_current_user(creds, db)
+    try:
+        payload = decode_token(creds.credentials)
+    except jwt.PyJWTError:
+        return None
+    if payload.get("type") != "access":
+        return None
+    user = await db.scalar(select(User).where(User.id == int(payload["sub"])))
+    if not user or not user.is_active:
+        return None
+    return user
 
 
 def require_permission(module: str, action: str):

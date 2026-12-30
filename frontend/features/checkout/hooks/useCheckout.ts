@@ -114,36 +114,105 @@ export function useCheckout() {
   const [pendingVietqrOrder, setPendingVietqrOrder] = useState<CheckoutOrder | null>(null);
   const [vietqrPaid, setVietqrPaid] = useState(false);
 
-  // 1. Tải danh sách món được chọn trong giỏ hàng
+  // 1. Tải đúng danh sách món được chọn (ưu tiên ?item=ID khi bấm Mua ngay, sau đó tới mct_cart_selected_v1)
+  const loadCheckoutItems = useCallback(async () => {
+    setLoadingCart(true);
+    setCartError(null);
+    try {
+      const sid = getSessionId();
+      const [cart, autofill] = await Promise.all([
+        service.fetchCheckoutCart(sid),
+        service.fetchCustomerAutofill(),
+      ]);
+
+      let targetIds: number[] = [];
+      if (typeof window !== "undefined") {
+        const param = new URLSearchParams(window.location.search).get("item");
+        const singleId = param ? Number.parseInt(param, 10) : NaN;
+        if (Number.isFinite(singleId) && singleId > 0) {
+          targetIds = [singleId];
+        }
+      }
+      if (targetIds.length === 0) {
+        targetIds = getSavedSelectedIds();
+      }
+
+      const filtered =
+        targetIds.length > 0
+          ? cart.items.filter((it) => targetIds.includes(it.id))
+          : cart.items;
+      setItems(filtered);
+      setReservation(getSavedReservation());
+
+      if (autofill) {
+        setAddress((prev) => ({
+          ...prev,
+          customerName: prev.customerName || autofill.customerName || "",
+          customerPhone: prev.customerPhone || autofill.customerPhone || "",
+          customerEmail: prev.customerEmail || autofill.customerEmail || "",
+          province: prev.province || autofill.province || "",
+          ward: prev.ward || autofill.ward || "",
+          streetAddress: prev.streetAddress || autofill.streetAddress || "",
+        }));
+      }
+    } catch (err) {
+      setCartError(errorMessage(err));
+    } finally {
+      setLoadingCart(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoadingCart(true);
-      setCartError(null);
+    void loadCheckoutItems();
+    const onReload = () => {
+      if (typeof window !== "undefined" && window.location.search.includes("item=")) {
+        window.history.replaceState(null, "", "/shop/checkout");
+      }
+      void loadCheckoutItems();
+    };
+    window.addEventListener("mct-checkout-reload", onReload);
+    return () => window.removeEventListener("mct-checkout-reload", onReload);
+  }, [loadCheckoutItems]);
+
+  const updateItemQty = useCallback(
+    async (itemId: number, nextQty: number) => {
+      if (nextQty < 1) return;
       try {
         const sid = getSessionId();
-        const cart = await service.fetchCheckoutCart(sid);
-        if (cancelled) return;
-        const savedSelected = getSavedSelectedIds();
-        const filtered =
-          savedSelected.length > 0
-            ? cart.items.filter((it) => savedSelected.includes(it.id))
-            : cart.items;
-        setItems(filtered.length > 0 ? filtered : cart.items);
-        setReservation(getSavedReservation());
+        const nextCart = await service.updateCheckoutCartQty(sid, itemId, Math.min(999, nextQty));
+        const currentIds = new Set(items.map((it) => it.id));
+        setItems(nextCart.items.filter((it) => currentIds.has(it.id)));
+        setReservation(null);
+        setRemainingSeconds(0);
+        window.localStorage.setItem(COUNT_KEY, String(nextCart.totalItems));
+        window.dispatchEvent(new CustomEvent<number>("mct-cart-updated", { detail: nextCart.totalItems }));
+        window.dispatchEvent(new Event("mct-cart-reload"));
       } catch (err) {
-        if (!cancelled) {
-          setCartError(errorMessage(err));
-        }
-      } finally {
-        if (!cancelled) setLoadingCart(false);
+        notify.error("Không cập nhật được số lượng", errorMessage(err));
       }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    },
+    [items],
+  );
+
+  const removeItem = useCallback(
+    async (itemId: number) => {
+      try {
+        const sid = getSessionId();
+        const nextCart = await service.removeCheckoutCartItem(sid, itemId);
+        const remainingIds = items.filter((it) => it.id !== itemId).map((it) => it.id);
+        setItems(nextCart.items.filter((it) => remainingIds.includes(it.id)));
+        window.localStorage.setItem(SELECTED_KEY, JSON.stringify(remainingIds));
+        setReservation(null);
+        setRemainingSeconds(0);
+        window.localStorage.setItem(COUNT_KEY, String(nextCart.totalItems));
+        window.dispatchEvent(new CustomEvent<number>("mct-cart-updated", { detail: nextCart.totalItems }));
+        window.dispatchEvent(new Event("mct-cart-reload"));
+      } catch (err) {
+        notify.error("Không xóa được sản phẩm", errorMessage(err));
+      }
+    },
+    [items],
+  );
 
   // 2. Đồng hồ đếm ngược giữ chỗ 15 phút
   useEffect(() => {
@@ -374,6 +443,8 @@ export function useCheckout() {
     items,
     loadingCart,
     cartError,
+    updateItemQty,
+    removeItem,
     address,
     fieldErrors,
     updateField,

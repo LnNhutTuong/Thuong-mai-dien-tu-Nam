@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Clock, Lock, ShieldCheck, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Clock, Lock, Minus, Plus, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Alert } from "@/shared/ui/Alert";
 import { useCheckout } from "../hooks/useCheckout";
@@ -20,6 +20,8 @@ export function CheckoutView() {
     items,
     loadingCart,
     cartError,
+    updateItemQty,
+    removeItem,
     address,
     fieldErrors,
     updateField,
@@ -124,30 +126,78 @@ export function CheckoutView() {
           {/* Cột phải: Tóm tắt đơn hàng sticky */}
           <div className="lg:col-span-5">
             <div className="sticky top-24 space-y-4 rounded-2xl border border-stone-200/80 bg-white p-5 shadow-xs sm:p-6">
-              <h2 className="border-b border-stone-100 pb-3 text-base font-bold text-stone-900">
-                Đơn hàng của bạn ({items.reduce((s, it) => s + it.quantity, 0)} món)
-              </h2>
+              <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-3">
+                <h2 className="text-base font-bold text-stone-900">
+                  Đơn hàng của bạn ({items.reduce((s, it) => s + it.quantity, 0)} món)
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new Event("mct-open-cart"))}
+                  className="cursor-pointer text-xs font-semibold text-[#9E3F35] hover:underline"
+                >
+                  Đổi món từ Giỏ hàng
+                </button>
+              </div>
 
-              <ul className="max-h-72 space-y-3 overflow-y-auto pr-1">
+              <ul className="max-h-80 space-y-3 overflow-y-auto pr-1">
                 {items.map((it) => (
                   <li key={it.id} className="flex gap-3 text-sm">
                     <img
                       src={it.image}
                       alt={it.name}
-                      className="h-14 w-14 shrink-0 rounded-lg bg-cream-deep object-cover"
+                      className="h-16 w-16 shrink-0 rounded-lg bg-cream-deep object-cover"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="line-clamp-1 font-semibold text-stone-900">{it.name}</div>
-                      <div className="text-xs text-stone-500">
-                        {it.packLabel} × {it.quantity}
-                      </div>
-                      <div className="mt-0.5 text-xs font-bold tabular-nums text-[#9E3F35]">
-                        {it.lineTotal.toLocaleString("vi-VN")} ₫
+                      <div className="text-xs text-stone-500">{it.packLabel}</div>
+                      <div className="mt-1.5 flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold tabular-nums text-[#9E3F35]">
+                          {it.lineTotal.toLocaleString("vi-VN")} ₫
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label="Giảm số lượng"
+                            onClick={() => void updateItemQty(it.id, it.quantity - 1)}
+                            disabled={it.quantity <= 1}
+                            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-stone-200 text-stone-700 hover:bg-stone-100 disabled:opacity-40"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="w-7 text-center text-xs font-semibold tabular-nums">
+                            {it.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Tăng số lượng"
+                            onClick={() => void updateItemQty(it.id, it.quantity + 1)}
+                            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-stone-200 text-stone-700 hover:bg-stone-100"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Bỏ khỏi đơn này"
+                            onClick={() => void removeItem(it.id)}
+                            className="ml-1 cursor-pointer rounded-md p-1 text-stone-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </li>
                 ))}
               </ul>
+
+              <div className="flex justify-end">
+                <Link
+                  href="/shop"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-stone-600 hover:text-[#9E3F35]"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Chọn thêm sản phẩm khác
+                </Link>
+              </div>
 
               <div className="space-y-2 border-t border-stone-100 pt-3 text-sm">
                 <div className="flex justify-between text-stone-600">

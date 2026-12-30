@@ -63,21 +63,23 @@ export function CatalogGrid({ initialCategoryCode = "" }: CatalogGridProps) {
       {/* Banner full-screen riêng cho Trang Sản phẩm: ảnh trưng bày bộ sản phẩm cao cấp + hiệu ứng zoom nhẹ tinh tế */}
       <section className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#2B0907] text-amber-50">
         <img
-          src="/images/prod-combo.jpg"
-          alt="Bộ sản phẩm dược liệu Nấm Vân Chi Đỏ Mộc Chi Thảo"
-          className="animate-ken-burns absolute inset-0 h-full w-full object-cover object-center"
+          src="/images/shop-banner.jpg"
+          alt="Viên nang Beta-Glucan và dược liệu Nấm Vân Chi Đỏ Mộc Chi Thảo"
+          className="animate-ken-burns absolute inset-0 h-full w-full object-cover object-center brightness-110 contrast-[1.03] saturate-[1.08]"
         />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(43,9,7,0.72)_0%,rgba(43,9,7,0.42)_60%,rgba(20,5,4,0.68)_100%)]" />
-        <div className="relative z-10 mx-auto max-w-4xl px-4 py-24 text-center sm:px-6">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(43,9,7,0.34)_0%,rgba(43,9,7,0.16)_62%,rgba(20,5,4,0.32)_100%)]" />
+        <div className="relative z-10 mx-auto max-w-5xl px-4 py-24 text-center sm:px-6">
           <div className="animate-hero-in space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-[#2A0A07]/80 px-4 py-1.5 text-xs font-semibold text-amber-100 backdrop-blur-sm">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-[#2A0A07]/75 px-4 py-1.5 text-xs font-semibold text-amber-100 backdrop-blur-sm">
               <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
               <span>GACP-WHO · Kiểm nghiệm Viện Pasteur · Tem truy xuất GS1</span>
             </div>
-            <h1 className="text-3xl font-bold uppercase leading-[1.18] tracking-wide text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.55)] sm:text-5xl">
-              Cửa hàng dược liệu Mộc Chi Thảo
+            <h1 className="text-4xl font-bold uppercase leading-[1.14] tracking-wide text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.78)] sm:text-5xl lg:text-6xl">
+              Cửa hàng dược liệu
+              <br />
+              Mộc Chi Thảo
             </h1>
-            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-amber-100 [text-wrap:pretty] sm:text-base">
+            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-amber-50 drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)] [text-wrap:pretty] sm:text-base">
               Khám phá trọn bộ Nấm Vân Chi Đỏ sấy lạnh 25°C, trà túi lọc thảo dược, cao chiết, viên nang Beta-Glucan và combo quà biếu sức khỏe.
             </p>
             <div className="pt-3">
@@ -86,9 +88,10 @@ export function CatalogGrid({ initialCategoryCode = "" }: CatalogGridProps) {
                 onClick={() =>
                   document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" })
                 }
-                className="inline-flex items-center gap-2 rounded-full bg-mushroom px-7 py-3.5 text-sm font-bold uppercase tracking-wide text-amber-50 shadow-xl transition-all hover:-translate-y-0.5 hover:bg-mushroom-dark"
+                className="inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-full border border-amber-200/45 bg-[#B34B3C]/85 px-7 py-3.5 text-sm font-semibold uppercase leading-none tracking-wide text-amber-50 shadow-lg backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-[#C45848]"
               >
-                Xem tất cả sản phẩm <ArrowDown className="h-4 w-4" />
+                <span>Xem tất cả sản phẩm</span>
+                <ArrowDown className="h-4 w-4 shrink-0" />
               </button>
             </div>
           </div>

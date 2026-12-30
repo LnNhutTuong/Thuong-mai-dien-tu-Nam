@@ -45,7 +45,9 @@ async function send(
 ): Promise<Response> {
   const headers = new Headers(extraHeaders);
   if (body !== undefined) headers.set("Content-Type", "application/json");
-  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (accessToken && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
   try {
     return await fetch(`${API_BASE}/api/v1${path}`, {
       method,
@@ -85,7 +87,13 @@ export async function apiRequest<T>(
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
   let res = await send(method, path, body, extraHeaders);
-  if (res.status === 401 && !NO_REFRESH_PATHS.has(path) && (await refreshAccessToken())) {
+  const hasExplicitAuth = Boolean(extraHeaders?.Authorization || extraHeaders?.authorization);
+  if (
+    res.status === 401 &&
+    !hasExplicitAuth &&
+    !NO_REFRESH_PATHS.has(path) &&
+    (await refreshAccessToken())
+  ) {
     res = await send(method, path, body, extraHeaders);
   }
   if (!res.ok) {

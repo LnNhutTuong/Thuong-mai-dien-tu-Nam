@@ -1,9 +1,10 @@
 "use client";
 
-import { Search, ShoppingBag, X } from "lucide-react";
+import { ChevronDown, LogOut, MapPin, Package, Search, ShoppingBag, User, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { notify } from "@/shared/toast";
 import { useSearchSuggestions } from "../hooks/useSearchSuggestions";
 import { resolveProductImage } from "../productImage";
 import { BrandLogo } from "./BrandLogo";
@@ -23,12 +24,15 @@ export function StoreHeader({
 }: StoreHeaderProps) {
   const router = useRouter();
   const [cartTotal, setCartTotal] = useState(0);
+  const [customerName, setCustomerName] = useState("");
   const [keyword, setKeyword] = useState(search);
   const [searchOpen, setSearchOpen] = useState(Boolean(search));
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const readCount = () => {
@@ -44,12 +48,26 @@ export function StoreHeader({
       if (typeof n === "number") setCartTotal(n);
       else readCount();
     };
+    const readCustomer = () => {
+      try {
+        const tok = window.localStorage.getItem("mct_customer_token_v1");
+        const name = window.localStorage.getItem("mct_customer_name_v1") ?? "";
+        setCustomerName(tok ? name || "Tài khoản" : "");
+      } catch {
+        setCustomerName("");
+      }
+    };
     readCount();
+    readCustomer();
     window.addEventListener("mct-cart-updated", onUpdated);
+    window.addEventListener("mct-customer-auth-changed", readCustomer);
     window.addEventListener("storage", readCount);
+    window.addEventListener("storage", readCustomer);
     return () => {
       window.removeEventListener("mct-cart-updated", onUpdated);
+      window.removeEventListener("mct-customer-auth-changed", readCustomer);
       window.removeEventListener("storage", readCount);
+      window.removeEventListener("storage", readCustomer);
     };
   }, []);
 
@@ -80,10 +98,27 @@ export function StoreHeader({
       if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
         setDropdownOpen(false);
       }
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", onMouseDown);
     return () => document.removeEventListener("mousedown", onMouseDown);
   }, []);
+
+  function handleCustomerLogout() {
+    try {
+      window.localStorage.removeItem("mct_customer_token_v1");
+      window.localStorage.removeItem("mct_customer_name_v1");
+      window.dispatchEvent(new Event("mct-customer-auth-changed"));
+    } catch {
+      // ignore storage errors
+    }
+    setAccountMenuOpen(false);
+    setCustomerName("");
+    notify.success("Đã đăng xuất tài khoản");
+    router.push("/shop");
+  }
 
   function navigateSearch(q: string) {
     const trimmed = q.trim();
@@ -261,6 +296,88 @@ export function StoreHeader({
               </div>
             )}
           </div>
+
+          {customerName ? (
+            <div ref={accountMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((o) => !o)}
+                aria-expanded={accountMenuOpen}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  isOverlay
+                    ? "border-white/35 bg-black/25 text-white hover:bg-black/40"
+                    : "border-amber-200/35 bg-white/10 text-amber-50 hover:bg-white/20"
+                }`}
+              >
+                <User className="h-3.5 w-3.5 shrink-0" />
+                <span className="max-w-[170px] truncate">{customerName}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                    accountMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {accountMenuOpen && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-stone-200 bg-white text-stone-800 shadow-xl">
+                  <div className="border-b border-stone-100 bg-[#FCF7F2] px-4 py-3">
+                    <div className="text-[11px] font-medium text-stone-500">Thành viên</div>
+                    <div className="mt-0.5 text-sm font-bold leading-snug text-stone-900 break-words">
+                      {customerName}
+                    </div>
+                  </div>
+                  <div className="p-1.5 text-xs font-medium">
+                    <Link
+                      href="/shop/account"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-stone-700 transition-colors hover:bg-[#FDF3F0] hover:text-[#9E3F35]"
+                    >
+                      <User className="h-4 w-4 text-stone-400" />
+                      <span>Thông tin tài khoản &amp; Điểm</span>
+                    </Link>
+                    <Link
+                      href="/shop/account?tab=orders"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-stone-700 transition-colors hover:bg-[#FDF3F0] hover:text-[#9E3F35]"
+                    >
+                      <Package className="h-4 w-4 text-stone-400" />
+                      <span>Đơn hàng của tôi</span>
+                    </Link>
+                    <Link
+                      href="/shop/account?tab=addresses"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-stone-700 transition-colors hover:bg-[#FDF3F0] hover:text-[#9E3F35]"
+                    >
+                      <MapPin className="h-4 w-4 text-stone-400" />
+                      <span>Sổ địa chỉ</span>
+                    </Link>
+                  </div>
+                  <div className="border-t border-stone-100 p-1.5">
+                    <button
+                      type="button"
+                      onClick={handleCustomerLogout}
+                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-stone-600 transition-colors hover:bg-rose-50 hover:text-[#9E3F35]"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              href="/shop/login"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                isOverlay
+                  ? "border-white/35 bg-black/25 text-white hover:bg-black/40"
+                  : "border-amber-200/35 bg-white/10 text-amber-50 hover:bg-white/20"
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              <span>Đăng nhập</span>
+            </Link>
+          )}
 
           <button
             type="button"

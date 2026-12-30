@@ -14,7 +14,7 @@ interface HeroSlide {
 
 const SLIDES: readonly HeroSlide[] = [
   {
-    image: "/images/hero-farm-harvest.jpg",
+    image: "/images/hero-banner-1.jpg",
     alt: "Thu hoạch Nấm Vân Chi Đỏ tại nhà nấm công nghệ cao Mộc Chi Thảo",
     tag: "Nấm Vân Chi Đỏ (Pycnoporus sanguineus) · GACP-WHO · IoT SCADA",
     title: "Dược liệu Nấm Vân Chi Đỏ chuẩn truy xuất IoT",
@@ -22,7 +22,7 @@ const SLIDES: readonly HeroSlide[] = [
       "Nuôi trồng khép kín trong nhà nấm điều khiển vi khí hậu tự động, hấp tiệt trùng PT100 121°C và sấy lạnh 25°C giữ nguyên hàm lượng Cinnabarin & Beta-Glucan tự nhiên.",
   },
   {
-    image: "/images/prod-say-lanh.jpg",
+    image: "/images/hero-banner-2.jpg",
     alt: "Nấm Vân Chi Đỏ sấy lạnh 25°C bảo toàn hoạt chất",
     tag: "Kiểm nghiệm Viện Pasteur · Không tồn dư · Sạch mốc AI",
     title: "Sấy lạnh 25°C giữ trọn dược tính tự nhiên",
@@ -30,7 +30,7 @@ const SLIDES: readonly HeroSlide[] = [
       "Công nghệ sấy lạnh bơm nhiệt bảo toàn sắc tố đỏ Cinnabarin nguyên bản, không chất bảo quản, sàng lọc sạch mốc bằng AI Vision 100%.",
   },
   {
-    image: "/images/prod-tra.jpg",
+    image: "/images/hero-banner-3.jpg",
     alt: "Thưởng thức trà Nấm Vân Chi Đỏ Mộc Chi Thảo mỗi ngày",
     tag: "Tem chống giả 2 lớp GS1 Việt Nam · Chữ ký số SHA-256",
     title: "Chăm sóc sức khỏe mỗi ngày cùng Mộc Chi Thảo",
@@ -67,30 +67,30 @@ export function HomeHero({ onBuyNow }: HomeHeroProps) {
               active ? "opacity-100" : "pointer-events-none opacity-0"
             }`}
           >
-            <img
+              <img
               key={active ? `${slide.image}-active` : slide.image}
               src={slide.image}
               alt={slide.alt}
-              className={`h-full w-full object-cover object-center ${active ? "animate-ken-burns" : ""}`}
+              className={`h-full w-full object-cover object-center brightness-110 contrast-[1.03] saturate-[1.08] ${active ? "animate-ken-burns" : ""}`}
             />
           </div>
         );
       })}
 
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(43,9,7,0.74)_0%,rgba(43,9,7,0.44)_60%,rgba(20,5,4,0.68)_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(43,9,7,0.34)_0%,rgba(43,9,7,0.16)_62%,rgba(20,5,4,0.32)_100%)]" />
 
-      <div className="relative z-10 mx-auto max-w-4xl px-4 py-24 text-center sm:px-6">
+      <div className="relative z-10 mx-auto max-w-5xl px-4 py-24 text-center sm:px-6">
         <div key={index} className="animate-hero-in space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-[#2A0A07]/80 px-4 py-1.5 text-xs font-semibold text-amber-100 backdrop-blur-sm">
             <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
             <span>{current.tag}</span>
           </div>
 
-          <h1 className="text-3xl font-bold uppercase leading-[1.18] tracking-wide text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.55)] sm:text-5xl">
+          <h1 className="text-4xl font-bold uppercase leading-[1.14] tracking-wide text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.78)] sm:text-5xl lg:text-6xl">
             {current.title}
           </h1>
 
-          <p className="mx-auto max-w-2xl text-sm leading-relaxed text-amber-100 [text-wrap:pretty] sm:text-base">
+          <p className="mx-auto max-w-2xl text-sm leading-relaxed text-amber-50 drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)] [text-wrap:pretty] sm:text-base">
             {current.subtitle}
           </p>
 

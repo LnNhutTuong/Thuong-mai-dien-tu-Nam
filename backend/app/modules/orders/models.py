@@ -65,6 +65,9 @@ class Order(Base, TimestampMixin):
     customer_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    ecom_customer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     customer_name: Mapped[str] = mapped_column(String(255))
     customer_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     customer_email: Mapped[str | None] = mapped_column(String(255), nullable=True)

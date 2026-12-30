@@ -3,7 +3,7 @@
 import { Building2, ChevronDown, MapPin, Search, User } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckoutAddressErrors, CheckoutAddressForm } from "../types";
-import { stripVietnameseAccents, VIETNAM_PROVINCES_34 } from "./VietnamProvinces";
+import { stripVietnameseAccents, VIETNAM_PROVINCES_34 } from "@/shared/vietnamProvinces";
 
 export interface CheckoutAddressStepProps {
   address: CheckoutAddressForm;

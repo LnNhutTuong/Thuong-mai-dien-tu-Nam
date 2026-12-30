@@ -5,6 +5,8 @@ from app.core.database import get_db
 from app.core.request import client_ip
 from app.modules.auth.deps import get_optional_user, require_permission
 from app.modules.cart.service import CartOwner
+from app.modules.customers.deps import get_optional_customer
+from app.modules.customers.models import Customer
 from app.modules.orders import service
 from app.modules.orders.schemas import (
     EcomOrderCreateIn,
@@ -38,10 +40,13 @@ async def create_ecom_order(
     x_cart_session: str | None = Header(default=None, alias="X-Cart-Session"),
     session_id: str | None = Query(default=None),
     user: User | None = Depends(get_optional_user),
+    customer: Customer | None = Depends(get_optional_customer),
     db: AsyncSession = Depends(get_db),
 ):
     owner = _resolve_owner(user, x_cart_session, session_id)
-    return await service.create_ecom_order(db, owner, body, client_ip(request))
+    return await service.create_ecom_order(
+        db, owner, body, client_ip(request), ecom_customer_id=customer.id if customer else None
+    )
 
 
 @router.get("/ecom/orders/{order_code}", response_model=OrderOut, tags=["ecom-orders"])
@@ -50,10 +55,13 @@ async def get_ecom_order(
     x_cart_session: str | None = Header(default=None, alias="X-Cart-Session"),
     session_id: str | None = Query(default=None),
     user: User | None = Depends(get_optional_user),
+    customer: Customer | None = Depends(get_optional_customer),
     db: AsyncSession = Depends(get_db),
 ):
     owner = _resolve_owner(user, x_cart_session, session_id)
-    return await service.get_ecom_order_by_code(db, order_code, owner)
+    return await service.get_ecom_order_by_code(
+        db, order_code, owner, ecom_customer_id=customer.id if customer else None
+    )
 
 
 # ---------------- T08.3: Admin Quản trị Đơn hàng TMĐT (/api/v1/admin/orders) ----------------

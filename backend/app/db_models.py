@@ -9,6 +9,7 @@ from app.modules.batches.models import (
     SubstrateFormulaItem,
 )
 from app.modules.cart.models import CartItem, InventoryReservation
+from app.modules.customers.models import Customer, CustomerAddress, LoyaltyTransaction
 from app.modules.ecom_catalog.models import ComboItem, EcomProduct, ProductVariant
 from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.iot_bridge.models import IotBatchSnapshot
@@ -45,4 +46,7 @@ __all__ = [
     "PaymentTransaction",
     "CartItem",
     "InventoryReservation",
+    "Customer",
+    "CustomerAddress",
+    "LoyaltyTransaction",
 ]

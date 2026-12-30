@@ -104,11 +104,11 @@ export function CartDrawer() {
       void addItem(detail.variantId, detail.quantity ?? 1, {
         selectOnly: Boolean(detail.buyNow),
         silentToast: Boolean(detail.buyNow),
-      }).then((ok) => {
-        if (!ok) return;
+      }).then((addedItemId) => {
+        if (addedItemId === null) return;
         if (detail.buyNow) {
           setOpen(false);
-          router.push("/shop/checkout");
+          router.push(`/shop/checkout?item=${addedItemId}`);
         } else if (detail.openDrawer) {
           setOpen(true);
         }
@@ -126,9 +126,15 @@ export function CartDrawer() {
   }, [addItem, reload, router]);
 
   async function handleCheckoutClick() {
+    try {
+      window.localStorage.setItem("mct_cart_selected_v1", JSON.stringify(selectedIds));
+    } catch {
+      // Bỏ qua
+    }
     const res = await reserve();
     if (res) {
       setOpen(false);
+      window.dispatchEvent(new Event("mct-checkout-reload"));
       router.push("/shop/checkout");
     }
   }

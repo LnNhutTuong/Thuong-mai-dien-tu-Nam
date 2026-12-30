@@ -11,6 +11,7 @@ from app.core.errors import ConflictError, NotFoundError, UnauthorizedError, Unp
 from app.modules.audit.service import write_audit
 from app.modules.cart.models import CartItem
 from app.modules.cart.service import CartOwner
+from app.modules.customers.loyalty import award_order_completed_points_in_tx
 from app.modules.ecom_catalog.models import ProductVariant
 from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.orders.models import (
@@ -513,6 +514,8 @@ async def handle_shipping_webhook(
             if cod_tx:
                 cod_tx.status = "succeeded"
                 cod_tx.paid_at = now
+        # Tự động tích điểm & nâng hạng thành viên khi 3PL giao hàng thành công (T11.4)
+        await award_order_completed_points_in_tx(db, order)
 
     await db.flush()
     await write_audit(
