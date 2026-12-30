@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/Button";
 import { Modal } from "@/shared/ui/Modal";
 import { SelectField } from "@/shared/ui/SelectField";
 import { TextField } from "@/shared/ui/TextField";
+import { normalizeVnPhone } from "../phone";
 import type {
   ActionResult,
   OrderCreateInput,
@@ -54,8 +55,15 @@ function resolveP1Price(
   return String(info.retailPrice);
 }
 
+const PHONE_ERROR = "Số điện thoại Việt Nam không hợp lệ";
+
+function overStockMessage(p: OrderProductOption): string {
+  return p.availableQuantity > 0 ? `Chỉ còn ${p.availableQuantity.toLocaleString("vi-VN")} ${p.unit}` : "Đã hết hàng";
+}
+
 export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: OrderCreateModalProps) {
-  const initialProductId = products[0] ? String(products[0].id) : "";
+  const firstInStock = products.find((p) => p.availableQuantity > 0);
+  const initialProductId = firstInStock ? String(firstInStock.id) : "";
   const [orderType, setOrderType] = useState<OrderType>("b2c");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -72,6 +80,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
   const [saving, setSaving] = useState(false);
   const [customerError, setCustomerError] = useState<string | undefined>();
   const [itemErrors, setItemErrors] = useState<ItemError[]>([]);
+  const [phoneError, setPhoneError] = useState<string | undefined>();
 
   const totalAmount = useMemo(() => {
     return items.reduce((sum, it) => {
@@ -120,6 +129,10 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
       firstError = nextCustomerErr;
     }
 
+    const phone = normalizeVnPhone(customerPhone);
+    const nextPhoneErr = customerPhone.trim() && !phone ? PHONE_ERROR : undefined;
+    firstError = firstError ?? nextPhoneErr;
+
     const seen = new Set<number>();
     const nextItemErrors: ItemError[] = items.map((it) => {
       const err: ItemError = {};
@@ -141,6 +154,11 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
         err.quantity = "Số lượng > 0";
         firstError = firstError ?? err.quantity;
       }
+      const stock = products.find((p) => p.id === pid);
+      if (!err.quantity && stock && qty > stock.availableQuantity) {
+        err.quantity = overStockMessage(stock);
+        firstError = firstError ?? `${stock.sku}: ${err.quantity}`;
+      }
       if (!Number.isFinite(price) || price < 0) {
         err.unitPrice = "Đơn giá >= 0";
         firstError = firstError ?? err.unitPrice;
@@ -150,6 +168,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
 
     setCustomerError(nextCustomerErr);
     setItemErrors(nextItemErrors);
+    setPhoneError(nextPhoneErr);
     if (firstError) {
       notify.error("Thông tin đơn hàng chưa hợp lệ", firstError);
       return;
@@ -159,7 +178,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
     const result = await onSubmit({
       orderType,
       customerName: customerName.trim(),
-      customerPhone: customerPhone.trim() || null,
+      customerPhone: phone,
       shippingAddress: shippingAddress.trim() || null,
       note: note.trim() || null,
       items: items.map((it) => ({
@@ -207,9 +226,17 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
           />
           <TextField
             label="Số điện thoại"
-            placeholder="09xx..."
+            type="tel"
+            placeholder="VD: 0912 345 678"
             value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
+            error={phoneError}
+            onChange={(e) => {
+              setCustomerPhone(e.target.value);
+              setPhoneError(undefined);
+            }}
+            onBlur={() =>
+              setPhoneError(customerPhone.trim() && !normalizeVnPhone(customerPhone) ? PHONE_ERROR : undefined)
+            }
           />
         </div>
 
@@ -225,7 +252,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
             <Button
               type="button"
               size="sm"
-              variant="secondary"
+              variant="tonal"
               onClick={() =>
                 setItems((curr) => [
                   ...curr,
@@ -247,6 +274,9 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
               const selectedIds = new Set(items.filter((_, i) => i !== idx).map((r) => r.productId));
               const prod = products.find((p) => String(p.id) === item.productId);
               const err = itemErrors[idx];
+              const quantityError =
+                err?.quantity ??
+                (prod && Number(item.quantity) > prod.availableQuantity ? overStockMessage(prod) : undefined);
               return (
                 <div
                   key={idx}
@@ -266,9 +296,12 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
                         <option
                           key={p.id}
                           value={p.id}
-                          disabled={selectedIds.has(String(p.id))}
+                          disabled={selectedIds.has(String(p.id)) || p.availableQuantity <= 0}
                         >
-                          {p.sku} · {p.name} (tồn {p.availableQuantity.toLocaleString("vi-VN")} {p.unit})
+                          {p.sku} · {p.name}{" "}
+                          {p.availableQuantity > 0
+                            ? `(tồn ${p.availableQuantity.toLocaleString("vi-VN")} ${p.unit})`
+                            : "(hết hàng)"}
                         </option>
                       ))}
                     </select>
@@ -285,11 +318,11 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
                       value={item.quantity}
                       onChange={(e) => updateItem(idx, { quantity: e.target.value })}
                       className={`mt-1 h-9 w-full rounded-lg border px-2 text-sm focus:outline-none ${
-                        err?.quantity ? "border-red-500" : "border-slate-200 focus:border-brand"
+                        quantityError ? "border-red-500" : "border-slate-200 focus:border-brand"
                       }`}
                     />
-                    {err?.quantity && (
-                      <span className="mt-1 block text-xs font-normal text-red-600">{err.quantity}</span>
+                    {quantityError && (
+                      <span className="mt-1 block text-xs font-normal text-red-600">{quantityError}</span>
                     )}
                   </label>
                   <label className="block text-xs font-medium text-slate-600">
@@ -310,7 +343,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
                   </label>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="dangerSoft"
                     size="icon"
                     aria-label="Xóa dòng"
                     className="mt-5"
@@ -339,7 +372,7 @@ export function OrderCreateModal({ products, priceMap, onSubmit, onClose }: Orde
         />
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Hủy
           </Button>
           <Button type="submit" disabled={saving || products.length === 0}>

@@ -38,6 +38,7 @@ export interface OrderDto {
   source?: string;
   status: OrderStatus;
   status_label: string;
+  is_returned?: boolean;
   payment_method?: string;
   payment_method_label?: string;
   payment_status?: string;
@@ -101,6 +102,7 @@ export interface Order {
   source: string;
   status: OrderStatus;
   statusLabel: string;
+  isReturned: boolean;
   paymentMethod: string;
   paymentMethodLabel: string;
   paymentStatus: string;
@@ -175,4 +177,117 @@ export interface OrderCreateInput {
   shippingAddress: string | null;
   note: string | null;
   items: { productId: number; quantity: number; unitPrice: number }[];
+}
+
+export interface OrderRecipientInput {
+  customerPhone: string;
+  shippingAddress: string;
+}
+
+export interface OrderReturnInput {
+  reason: string;
+  restock: boolean;
+  refunded: boolean;
+}
+
+export interface PickListDto {
+  orders: { id: number; order_code: string; customer_name: string }[];
+  lines: {
+    lot_id: number;
+    lot_code: string;
+    batch_code: string | null;
+    expiry_date: string | null;
+    warehouse_name: string;
+    bin_code: string | null;
+    sku: string;
+    product_name: string;
+    unit: string;
+    quantity: string | number;
+    orders: { order_code: string; quantity: string | number }[];
+  }[];
+}
+
+export interface PickListLine {
+  lotId: number;
+  lotCode: string;
+  batchCode: string | null;
+  expiryDate: string | null;
+  warehouseName: string;
+  binCode: string | null;
+  sku: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  orders: { orderCode: string; quantity: number }[];
+}
+
+export interface Sender {
+  name: string;
+  phone: string;
+  address: string;
+}
+
+export interface PickList {
+  orders: { id: number; orderCode: string; customerName: string }[];
+  lines: PickListLine[];
+}
+
+export interface ShipScanDto {
+  required: boolean;
+  complete: boolean;
+  lots: {
+    lot_id: number;
+    lot_code: string;
+    batch_code: string | null;
+    expiry_date: string | null;
+    warehouse_name: string;
+    bin_code: string | null;
+    sku: string;
+    product_name: string;
+    unit: string;
+    quantity: string | number;
+    scanned_at: string | null;
+    scanned_code: string | null;
+  }[];
+}
+
+export interface ShipScanLot {
+  lotId: number;
+  lotCode: string;
+  batchCode: string | null;
+  expiryDate: string | null;
+  warehouseName: string;
+  binCode: string | null;
+  sku: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  scannedAt: string | null;
+  scannedCode: string | null;
+}
+
+/** FR-ERP-10: lô nào của đơn đã quét mã xác nhận. */
+export interface ShipScan {
+  required: boolean;
+  complete: boolean;
+  lots: ShipScanLot[];
+}
+
+export interface IssueNoteDto {
+  required: boolean;
+  ready: boolean;
+  note_no: string;
+  issued_at: string | null;
+  issued_by: string | null;
+  lines: ShipScanDto["lots"];
+}
+
+/** FR-ERP-10: phiếu xuất kho; `ready` = đã lập và còn khớp với hàng của đơn. */
+export interface IssueNote {
+  required: boolean;
+  ready: boolean;
+  noteNo: string;
+  issuedAt: string | null;
+  issuedBy: string | null;
+  lines: ShipScanLot[];
 }

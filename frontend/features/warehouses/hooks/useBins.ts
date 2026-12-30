@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { useAutoRefresh } from "@/shared/useAutoRefresh";
 import * as service from "../service";
 import type { ActionResult, Bin, BinInput } from "../types";
 
@@ -21,7 +22,16 @@ export function useBins(warehouseId: number, onChanged: () => void): UseBins {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const discard = useAutoRefresh(
+    () => service.listBins(warehouseId),
+    (next) => {
+      setBins(next);
+      setError(null);
+    },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setLoading(true);
     setError(null);
     try {
@@ -31,7 +41,7 @@ export function useBins(warehouseId: number, onChanged: () => void): UseBins {
     } finally {
       setLoading(false);
     }
-  }, [warehouseId]);
+  }, [warehouseId, discard]);
 
   useEffect(() => {
     void reload();

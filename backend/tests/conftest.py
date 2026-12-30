@@ -10,6 +10,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only-0123456789"
 os.environ.setdefault("FIRST_ADMIN_EMAIL", "admin@test.vn")
 os.environ.setdefault("FIRST_ADMIN_PASSWORD", "Admin12345")
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.db_models import Base
 from app.main import app
@@ -22,6 +23,19 @@ QUANLY, THUKHO, KTV, SALES, KETOAN = (
     "quanly@mekonggreenai.vn", "thukho@mekonggreenai.vn", "ktv@mekonggreenai.vn",
     "sales@mekonggreenai.vn", "ketoan@mekonggreenai.vn",
 )
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _no_forced_2fa(monkeypatch):
+    """Phần lớn test dùng tài khoản admin chưa bật 2FA; test_auth_security bật lại khi cần."""
+    monkeypatch.setattr(settings, "enforce_admin_2fa", False)
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _no_ship_scan(monkeypatch):
+    """Test luồng đơn hàng không quét mã, không lập phiếu; test_ship_scan và test_issue_note bật lại chốt FR-10."""
+    monkeypatch.setattr(settings, "require_ship_scan", False)
+    monkeypatch.setattr(settings, "require_issue_note", False)
 
 
 @pytest_asyncio.fixture
@@ -63,3 +77,15 @@ async def auth_headers(client, email, password=DEV_PASSWORD):
     r = await login(client, email, password)
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+async def harvest_and_dry(client, headers, batch_id, fresh_kg="10", dry_kg="2"):
+    """Ghi một đợt hái và một mẻ sấy đạt, để lô được sang chặng Sấy lạnh & Đóng gói."""
+    base = f"/api/v1/batches/{batch_id}"
+    r = await client.post(f"{base}/harvests", headers=headers, json={"fresh_kg": fresh_kg})
+    assert r.status_code == 201, r.text
+    harvest = r.json()["harvests"][-1]
+    r = await client.post(f"{base}/drying-runs", headers=headers, json={
+        "harvest_ids": [harvest["id"]], "started_date": harvest["harvest_date"], "duration_hours": "18",
+        "temperature_c": "25", "final_moisture_percent": "10", "dry_kg": dry_kg})
+    assert r.status_code == 201, r.text

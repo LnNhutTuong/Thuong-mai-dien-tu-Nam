@@ -16,9 +16,11 @@ export interface MfaSetupModalProps {
   mfaEnabled: boolean;
   onUpdated: () => Promise<void>;
   onClose: () => void;
+  /** Bắt buộc bật 2FA: hiện nguyên trang, không đóng được, chỉ có thể đăng xuất (onClose). */
+  required?: boolean;
 }
 
-export function MfaSetupModal({ mfaEnabled, onUpdated, onClose }: MfaSetupModalProps) {
+export function MfaSetupModal({ mfaEnabled, onUpdated, onClose, required = false }: MfaSetupModalProps) {
   const [setupInfo, setSetupInfo] = useState<MfaSetupInfo | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [loadingSetup, setLoadingSetup] = useState(false);
@@ -75,7 +77,7 @@ export function MfaSetupModal({ mfaEnabled, onUpdated, onClose }: MfaSetupModalP
       await enableMfa(cleaned);
       await onUpdated();
       notify.success("Đã bật bảo mật 2FA TOTP");
-      onClose();
+      if (!required) onClose();
     } catch (err) {
       const msg = errorMessage(err);
       setCodeError(msg);
@@ -119,8 +121,7 @@ export function MfaSetupModal({ mfaEnabled, onUpdated, onClose }: MfaSetupModalP
     }
   }
 
-  return (
-    <Modal title="Bảo mật 2 lớp (2FA TOTP)" onClose={onClose} className="max-w-md">
+  const content = (
       <div className="space-y-4">
         <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
           <span className="font-medium text-slate-700">Trạng thái hiện tại</span>
@@ -163,7 +164,7 @@ export function MfaSetupModal({ mfaEnabled, onUpdated, onClose }: MfaSetupModalP
               }}
             />
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="secondary" onClick={onClose}>
+              <Button type="button" variant="neutral" onClick={onClose}>
                 Đóng
               </Button>
               <Button type="submit" variant="danger" disabled={saving}>
@@ -227,8 +228,8 @@ export function MfaSetupModal({ mfaEnabled, onUpdated, onClose }: MfaSetupModalP
             />
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="secondary" onClick={onClose}>
-                Hủy
+              <Button type="button" variant="neutral" onClick={onClose}>
+                {required ? "Đăng xuất" : "Hủy"}
               </Button>
               <Button type="submit" disabled={saving || loadingSetup || !setupInfo}>
                 <ShieldCheck className="h-4 w-4" />
@@ -238,6 +239,25 @@ export function MfaSetupModal({ mfaEnabled, onUpdated, onClose }: MfaSetupModalP
           </form>
         )}
       </div>
+  );
+
+  if (required) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+        <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h1 className="text-base font-semibold text-slate-900">Bắt buộc bật bảo mật 2 lớp</h1>
+          <p className="mb-4 mt-1 text-xs text-slate-500">
+            Tài khoản Super Admin và Kế toán phải bật 2FA trước khi sử dụng hệ thống.
+          </p>
+          {content}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Modal title="Bảo mật 2 lớp (2FA TOTP)" onClose={onClose} className="max-w-md">
+      {content}
     </Modal>
   );
 }

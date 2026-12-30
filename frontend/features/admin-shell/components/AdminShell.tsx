@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, ShieldCheck, Sprout, User } from "lucide-react";
+import { ChevronDown, LogOut, ScanLine, ShieldCheck, Sprout, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
@@ -26,6 +26,7 @@ import { Sidebar } from "./Sidebar";
 
 export interface AdminShellProps {
   userName: string;
+  role: string;
   roleName: string;
   mfaEnabled?: boolean;
   permissions: readonly string[];
@@ -42,7 +43,7 @@ interface Crumb {
 function getBreadcrumbs(pathname: string): Crumb[] {
   if (pathname.startsWith("/admin/warehouses")) {
     return [
-      { label: "Kho WMS", href: "/admin/warehouses" },
+      { label: "Kho", href: "/admin/warehouses" },
       { label: "Kho & vị trí kệ" },
     ];
   }
@@ -54,7 +55,7 @@ function getBreadcrumbs(pathname: string): Crumb[] {
   }
   if (pathname.startsWith("/admin/inventory")) {
     return [
-      { label: "Kho WMS", href: "/admin/warehouses" },
+      { label: "Kho", href: "/admin/warehouses" },
       { label: "Tồn kho & Nhập kho" },
     ];
   }
@@ -70,6 +71,18 @@ function getBreadcrumbs(pathname: string): Crumb[] {
       { label: "Sản xuất lô & Công thức phôi" },
     ];
   }
+  if (pathname.startsWith("/admin/hr")) {
+    return [{ label: "Nhân sự", href: "/admin/hr" }, { label: "Hồ sơ & chứng chỉ" }];
+  }
+  if (pathname.startsWith("/admin/shifts")) {
+    return [{ label: "Nhân sự", href: "/admin/hr" }, { label: "Ca trực & chấm công" }];
+  }
+  if (pathname.startsWith("/admin/users")) {
+    return [{ label: "Hệ thống" }, { label: "Tài khoản & phân quyền" }];
+  }
+  if (pathname.startsWith("/admin/audit")) {
+    return [{ label: "Hệ thống" }, { label: "Nhật ký thao tác" }];
+  }
   if (pathname.startsWith("/admin/dashboard")) {
     return [{ label: "Tổng quan" }];
   }
@@ -78,6 +91,7 @@ function getBreadcrumbs(pathname: string): Crumb[] {
 
 export function AdminShell({
   userName,
+  role,
   roleName,
   mfaEnabled,
   permissions,
@@ -86,7 +100,7 @@ export function AdminShell({
   children,
 }: AdminShellProps) {
   const pathname = usePathname();
-  const items = useNavItems(permissions);
+  const items = useNavItems(permissions, role);
   const crumbs = getBreadcrumbs(pathname);
 
   return (
@@ -158,6 +172,12 @@ export function AdminShell({
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="/check-in">
+                  <ScanLine className="h-4 w-4 text-slate-500" />
+                  <span>Chấm công của tôi</span>
+                </Link>
+              </DropdownMenuItem>
               {onOpenMfa && (
                 <DropdownMenuItem onClick={onOpenMfa}>
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />

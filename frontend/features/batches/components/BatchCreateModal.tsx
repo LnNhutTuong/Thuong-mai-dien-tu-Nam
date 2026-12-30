@@ -16,7 +16,7 @@ export interface BatchCreateModalProps {
 }
 
 type CreateFieldErrors = Partial<
-  Record<"formulaId" | "bagCount" | "startDate" | "expectedEndDate", string>
+  Record<"formulaId" | "bagCount" | "strainSource" | "startDate" | "expectedEndDate", string>
 >;
 
 function todayIso(): string {
@@ -30,6 +30,7 @@ function todayIso(): string {
 export function BatchCreateModal({ formulas, options, onSubmit, onClose }: BatchCreateModalProps) {
   const [formulaId, setFormulaId] = useState(formulas[0] ? String(formulas[0].id) : "");
   const [bagCount, setBagCount] = useState("1000");
+  const [strainSource, setStrainSource] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
   const [binId, setBinId] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
@@ -77,10 +78,13 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
     e.preventDefault();
     const nextErrors: CreateFieldErrors = {};
     if (!formulaId) {
-      nextErrors.formulaId = "Hãy tạo công thức phôi (BOM) trước khi mở Lô sản xuất";
+      nextErrors.formulaId = "Hãy tạo công thức phôi trước khi mở Lô sản xuất";
     }
     if (!bagCount.trim() || !Number.isInteger(parsedBags) || parsedBags <= 0) {
       nextErrors.bagCount = "Số bịch phải là số nguyên lớn hơn 0";
+    }
+    if (!strainSource.trim()) {
+      nextErrors.strainSource = "Vui lòng nhập nguồn giống gốc";
     }
     const today = todayIso();
     if (!startDate) {
@@ -102,6 +106,7 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
     setSaving(true);
     const result = await onSubmit({
       formulaId: Number(formulaId),
+      strainSource: strainSource.trim(),
       bagCount: parsedBags,
       warehouseId: warehouseId ? Number(warehouseId) : null,
       binId: binId ? Number(binId) : null,
@@ -119,7 +124,7 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SelectField
-            label="Công thức phôi (BOM)"
+            label="Công thức phôi"
             required
             options={formulaOptions}
             value={formulaId}
@@ -143,6 +148,19 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
             }}
           />
         </div>
+
+        <TextField
+          label="Nguồn giống gốc"
+          required
+          maxLength={255}
+          placeholder="Ví dụ: VCD-F1 đợt 12/2026, Trại giống ABC"
+          value={strainSource}
+          error={fieldErrors.strainSource}
+          onChange={(e) => {
+            setStrainSource(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, strainSource: undefined }));
+          }}
+        />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <SelectField
@@ -196,7 +214,7 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
 
         <TextField
           label="Ghi chú"
-          placeholder="Thông tin giống, ghi chú phối trộn..."
+          placeholder="Ghi chú phối trộn..."
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -232,7 +250,7 @@ export function BatchCreateModal({ formulas, options, onSubmit, onClose }: Batch
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Hủy
           </Button>
           <Button type="submit" disabled={saving || formulas.length === 0}>

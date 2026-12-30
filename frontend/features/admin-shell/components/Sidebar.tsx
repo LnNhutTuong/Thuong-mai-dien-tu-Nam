@@ -3,12 +3,16 @@
 import {
   BarChart3,
   Boxes,
+  CalendarClock,
+  History,
   ClipboardList,
   LayoutDashboard,
   Layers,
   Package,
   QrCode,
+  ShieldCheck,
   ShoppingBag,
+  Siren,
   Users,
   Warehouse,
   type LucideIcon,
@@ -28,7 +32,11 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   inventory: Boxes,
   products: Package,
   hr: Users,
+  shifts: CalendarClock,
+  tasks: Siren,
   trace: QrCode,
+  users: ShieldCheck,
+  audit: History,
   finance: BarChart3,
 };
 

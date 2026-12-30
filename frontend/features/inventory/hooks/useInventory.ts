@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { REFRESH_MS, useAutoRefresh } from "@/shared/useAutoRefresh";
 import {
   consumeLotReserved,
   deleteInventoryLot,
   getInventoryFormOptions,
+  getStockAlerts,
   issueInventoryFefo,
   listInventoryLots,
   listStockMovements,
@@ -22,6 +24,7 @@ import type {
   InventoryLot,
   LotReservationInput,
   ReceiveLotInput,
+  StockAlerts,
   StockMovement,
   UpdateLotInput,
 } from "../types";
@@ -33,22 +36,41 @@ const EMPTY_OPTIONS: InventoryFormOptions = {
   batches: [],
 };
 
+const EMPTY_ALERTS: StockAlerts = { nearExpiryDays: 60, lowStock: [], nearExpiry: [] };
+
 export function useInventory() {
   const [lots, setLots] = useState<InventoryLot[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [options, setOptions] = useState<InventoryFormOptions>(EMPTY_OPTIONS);
+  const [alerts, setAlerts] = useState<StockAlerts>(EMPTY_ALERTS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const discard = useAutoRefresh(
+    () =>
+      Promise.all([listInventoryLots(), listStockMovements(), getInventoryFormOptions(), getStockAlerts()]),
+    ([nextLots, nextMovements, nextOptions, nextAlerts]) => {
+      setAlerts(nextAlerts);
+      setLots(nextLots);
+      setMovements(nextMovements);
+      setOptions(nextOptions);
+      setError(null);
+    },
+    { everyMs: REFRESH_MS.shared },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setLoading(true);
     setError(null);
     try {
-      const [nextLots, nextMovements, nextOptions] = await Promise.all([
+      const [nextLots, nextMovements, nextOptions, nextAlerts] = await Promise.all([
         listInventoryLots(),
         listStockMovements(),
         getInventoryFormOptions(),
+        getStockAlerts(),
       ]);
+      setAlerts(nextAlerts);
       setLots(nextLots);
       setMovements(nextMovements);
       setOptions(nextOptions);
@@ -59,7 +81,7 @@ export function useInventory() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [discard]);
 
   useEffect(() => {
     void reload();
@@ -88,11 +110,12 @@ export function useInventory() {
     lots,
     movements,
     options,
+    alerts,
     loading,
     error,
     reload,
-    receive: (input: ReceiveLotInput) =>
-      run(() => receiveInventoryLot(input), {
+    receive: (input: ReceiveLotInput, onCreated: (lot: InventoryLot) => void) =>
+      run(async () => onCreated(await receiveInventoryLot(input)), {
         success: "Nhập kho theo lô thành công",
         error: "Nhập kho thất bại",
       }),

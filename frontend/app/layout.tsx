@@ -12,8 +12,8 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
-  title: "Mộc Chi Thảo — Linh chi tự nhiên (mocchithao.com)",
-  description: "mocchithao.com — Thương mại Điện tử Nấm Vân Chi Đỏ & Linh chi tự nhiên",
+  title: "Title là tên danh nghiệp",
+  description: "Thương mại Điện tử Nấm Vân Chi Đỏ & Linh chi tự nhiên",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -37,3 +37,5 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+
+

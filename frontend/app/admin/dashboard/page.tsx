@@ -1,11 +1,24 @@
 "use client";
 
 import { Warehouse } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSession } from "@/features/auth/hooks/useSession";
+import { hasPermission } from "@/features/auth/permissions";
+import { StockAlertsCard } from "@/features/inventory/components/StockAlertsCard";
+import { Skeleton } from "@/shared/ui/Skeleton";
+
+// Thư viện biểu đồ khá nặng, chỉ tải cho người xem được số liệu
+const DashboardView = dynamic(
+  () => import("@/features/dashboard/components/DashboardView").then((m) => m.DashboardView),
+  { ssr: false, loading: () => <Skeleton className="h-96 w-full" /> },
+);
 
 export default function DashboardPage() {
   const { user } = useSession();
+  const permissions = user?.permissions ?? [];
+  const seesReports = (["finance", "warehouse", "batch"] as const).some((m) => hasPermission(permissions, m, "view"));
+
   return (
     <div className="space-y-6">
       <div>
@@ -30,9 +43,10 @@ export default function DashboardPage() {
             </div>
           </div>
         </Link>
+        {hasPermission(permissions, "warehouse", "view") && <StockAlertsCard />}
       </div>
 
-      <p className="text-sm text-slate-500">Các module Lô / Nhân sự / BI sẽ được bổ sung ở các giai đoạn tiếp theo.</p>
+      {seesReports && <DashboardView />}
     </div>
   );
 }

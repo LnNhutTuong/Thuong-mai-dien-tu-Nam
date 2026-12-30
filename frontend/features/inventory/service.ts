@@ -6,8 +6,14 @@ import type {
   InventoryFormOptionsDto,
   InventoryLot,
   InventoryLotDto,
+  LotCartons,
+  LotCartonsDto,
+  LotPackaging,
+  LotPackagingDto,
   LotReservationInput,
   ReceiveLotInput,
+  StockAlerts,
+  StockAlertsDto,
   StockMovement,
   StockMovementDto,
   UpdateLotInput,
@@ -39,6 +45,10 @@ function toLot(dto: InventoryLotDto): InventoryLot {
     expiryDate: dto.expiry_date,
     supplierName: dto.supplier_name,
     note: dto.note,
+    documentNo: dto.document_no,
+    unitCost: dto.unit_cost === null ? null : Number(dto.unit_cost),
+    averageCost: dto.average_cost === null ? null : Number(dto.average_cost),
+    packagingIssued: dto.packaging_issued,
     createdById: dto.created_by_id,
     createdAt: dto.created_at,
   };
@@ -63,6 +73,34 @@ function toMovement(dto: StockMovementDto): StockMovement {
     createdById: dto.created_by_id,
     createdByName: dto.created_by_name,
     createdAt: dto.created_at,
+  };
+}
+
+export async function getStockAlerts(): Promise<StockAlerts> {
+  const dto = await apiRequest<StockAlertsDto>("GET", "/inventory/alerts");
+  return {
+    nearExpiryDays: dto.near_expiry_days,
+    lowStock: dto.low_stock.map((item) => ({
+      productId: item.product_id,
+      sku: item.sku,
+      productName: item.product_name,
+      unit: item.unit,
+      availableQuantity: Number(item.available_quantity),
+      minStock: Number(item.min_stock),
+    })),
+    nearExpiry: dto.near_expiry.map((lot) => ({
+      lotId: lot.lot_id,
+      lotCode: lot.lot_code,
+      sku: lot.sku,
+      productName: lot.product_name,
+      unit: lot.unit,
+      warehouseName: lot.warehouse_name,
+      binCode: lot.bin_code,
+      quantityOnHand: Number(lot.quantity_on_hand),
+      reservedQuantity: Number(lot.reserved_quantity),
+      expiryDate: lot.expiry_date,
+      daysLeft: lot.days_left,
+    })),
   };
 }
 
@@ -109,6 +147,8 @@ export async function receiveInventoryLot(input: ReceiveLotInput): Promise<Inven
       expiry_date: input.expiryDate || null,
       supplier_name: input.supplierName,
       note: input.note,
+      document_no: input.documentNo,
+      unit_cost: input.unitCost,
     }),
   );
 }
@@ -123,6 +163,8 @@ export async function updateInventoryLot(id: number, input: UpdateLotInput): Pro
       expiry_date: input.expiryDate || null,
       supplier_name: input.supplierName,
       note: input.note,
+      document_no: input.documentNo,
+      unit_cost: input.unitCost,
     }),
   );
 }
@@ -172,3 +214,53 @@ export async function consumeLotReserved(
     }),
   );
 }
+
+export async function lotPackaging(lotId: number, method: "GET" | "POST" | "DELETE"): Promise<LotPackaging> {
+  const dto = await apiRequest<LotPackagingDto>(method, `/inventory/lots/${lotId}/packaging`);
+  return {
+    issued: dto.issued,
+    hasBom: dto.has_bom,
+    items: dto.items.map((i) => ({
+      sku: i.sku,
+      productName: i.product_name,
+      unit: i.unit,
+      quantity: Number(i.quantity),
+      available: i.available === null ? null : Number(i.available),
+    })),
+  };
+}
+
+function toCartons(dto: LotCartonsDto): LotCartons {
+  return {
+    batchCode: dto.batch_code,
+    unit: dto.unit,
+    initialQuantity: Number(dto.initial_quantity),
+    cartons: dto.cartons.map((c) => ({ sscc: c.sscc, seq: c.seq, quantity: Number(c.quantity) })),
+    testCodes: dto.test_codes,
+    editable: dto.editable,
+    syncConfigured: dto.sync_configured,
+    syncedAt: dto.synced_at,
+    syncError: dto.sync_error,
+  };
+}
+
+export async function getLotCartons(lotId: number): Promise<LotCartons> {
+  return toCartons(await apiRequest<LotCartonsDto>("GET", `/inventory/lots/${lotId}/cartons`));
+}
+
+export async function createLotCartons(lotId: number, unitsPerCarton: number): Promise<LotCartons> {
+  return toCartons(
+    await apiRequest<LotCartonsDto>("POST", `/inventory/lots/${lotId}/cartons`, {
+      units_per_carton: unitsPerCarton,
+    }),
+  );
+}
+
+export async function deleteLotCartons(lotId: number): Promise<LotCartons> {
+  return toCartons(await apiRequest<LotCartonsDto>("DELETE", `/inventory/lots/${lotId}/cartons`));
+}
+
+export async function syncLotCartons(lotId: number): Promise<LotCartons> {
+  return toCartons(await apiRequest<LotCartonsDto>("POST", `/inventory/lots/${lotId}/cartons/sync`));
+}
+

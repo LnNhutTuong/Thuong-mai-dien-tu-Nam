@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -55,9 +56,19 @@ class FormulaProductOut(BaseModel):
     product_type: str
 
 
+def _strain(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("Nguồn giống gốc không được để trống")
+    return value
+
+
 class BatchCreateIn(BaseModel):
     formula_id: int = Field(gt=0)
     bag_count: int = Field(gt=0)
+    strain_source: str = Field(min_length=1, max_length=255)
+
+    _check_strain = field_validator("strain_source")(_strain)
     warehouse_id: int | None = Field(default=None, gt=0)
     bin_id: int | None = Field(default=None, gt=0)
     assignee_id: int | None = Field(default=None, gt=0)
@@ -73,6 +84,8 @@ class BatchCreateIn(BaseModel):
 
 
 class BatchUpdateIn(BaseModel):
+    # không gửi hoặc null -> giữ nguyên
+    strain_source: str | None = Field(default=None, max_length=255)
     warehouse_id: int | None = Field(default=None, gt=0)
     bin_id: int | None = Field(default=None, gt=0)
     assignee_id: int | None = Field(default=None, gt=0)
@@ -114,14 +127,82 @@ class BatchStageLogOut(BaseModel):
     note: str | None
 
 
+class BatchDiscardIn(BaseModel):
+    quantity: int = Field(gt=0)
+    contaminant: Literal["trichoderma", "moc_den"]
+    shelf_row: int = Field(ge=1, le=7)
+    note: str | None = Field(default=None, max_length=500)
+    # ảnh mã hóa base64, tối đa khoảng 3 MB sau khi giải mã
+    photo_base64: str = Field(min_length=1, max_length=4_200_000)
+
+
+class BatchDiscardOut(BaseModel):
+    id: int
+    quantity: int
+    contaminant: str
+    contaminant_label: str
+    shelf_row: int
+    note: str | None
+    created_by_name: str
+    created_at: datetime
+
+
+class BatchDiscardPhotoOut(BaseModel):
+    content_type: str
+    photo_base64: str
+
+
+class BatchHarvestIn(BaseModel):
+    harvest_date: date | None = None  # để trống -> hôm nay
+    fresh_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class BatchHarvestOut(BaseModel):
+    id: int
+    harvest_date: date
+    fresh_kg: Decimal
+    note: str | None
+    drying_run_id: int | None
+    created_by_name: str
+
+
+class BatchDryingRunIn(BaseModel):
+    harvest_ids: list[int] = Field(min_length=1, max_length=200)
+    started_date: date
+    duration_hours: Decimal = Field(gt=0, le=240, max_digits=4, decimal_places=1)
+    temperature_c: Decimal = Field(ge=0, le=100, max_digits=4, decimal_places=1)
+    final_moisture_percent: Decimal = Field(ge=0, lt=100, max_digits=3, decimal_places=1)
+    dry_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class BatchDryingRunOut(BaseModel):
+    id: int
+    started_date: date
+    duration_hours: Decimal
+    temperature_c: Decimal
+    final_moisture_percent: Decimal
+    fresh_kg: Decimal
+    dry_kg: Decimal
+    fresh_to_dry_ratio: Decimal
+    temperature_ok: bool
+    moisture_ok: bool
+    note: str | None
+    created_by_name: str
+
+
 class ProductionBatchOut(BaseModel):
     id: int
     batch_code: str
     formula_id: int
     formula_name: str
+    strain_source: str | None
     bag_count: int
     rejected_bag_count: int
     active_bag_count: int
+    loss_rate_percent: Decimal
+    loss_warning: bool
     status: str
     status_label: str
     warehouse_id: int | None
@@ -142,6 +223,9 @@ class ProductionBatchOut(BaseModel):
     updated_at: datetime
     items: list[BatchItemOut]
     stage_logs: list[BatchStageLogOut]
+    discards: list[BatchDiscardOut]
+    harvests: list[BatchHarvestOut]
+    drying_runs: list[BatchDryingRunOut]
 
 
 class BatchWarehouseOption(BaseModel):

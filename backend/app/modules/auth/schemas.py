@@ -4,8 +4,8 @@ from app.modules.users.schemas import UserOut
 
 
 class LoginIn(BaseModel):
-    email: EmailStr
-    password: str
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(max_length=256)
 
 
 class TokenOut(BaseModel):
@@ -36,4 +36,5 @@ class MfaDisableIn(BaseModel):
 
 class MeOut(UserOut):
     mfa_enabled: bool = False
+    mfa_setup_required: bool = False
     permissions: list[str]   # dạng "warehouse:view"

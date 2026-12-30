@@ -19,6 +19,23 @@ class Settings(BaseSettings):
     seed_dev_users: bool
     dev_user_password: str
 
+    # --- Bảo mật đăng nhập (FR-ERP-19, SRS 5.4) ---
+    login_max_failures: int = Field(default=5, ge=1)  # sai N lần thì khóa tạm
+    login_max_failures_per_account: int = Field(default=30, ge=1)  # cộng dồn mọi IP
+    login_lock_minutes: int = Field(default=15, ge=1)
+    enforce_admin_2fa: bool = True  # Super Admin & Kế toán bắt buộc bật 2FA
+
+    # --- Kho ảnh chuẩn S3 (P2, FR-ERP-05). Mặc định trỏ vào MinIO trong docker-compose.yml.
+    # Đổi sang AWS S3 / R2... chỉ cần đặt các biến S3_* trong .env ---
+    s3_endpoint: str = "minio:9000"  # không kèm http://
+    s3_access_key: str = ""  # để trống -> dùng tài khoản của MinIO bên dưới
+    s3_secret_key: str = ""
+    s3_bucket: str = "mgai-batch-photos"
+    s3_region: str = ""  # để trống -> tự dò; R2 dùng "auto"
+    s3_secure: bool = False  # True khi kho ảnh chạy HTTPS (dịch vụ cloud)
+    minio_root_user: str = "mgai"
+    minio_root_password: str = "mgai-minio-dev"  # đổi khi chạy thật
+
     # --- IoT bridge (T05): ThingsBoard SCADA + Redis cache ---
     # Mọi biến bên dưới đều có mặc định an toàn: không cấu hình thì iot_bridge tự trả
     # "unavailable" thay vì làm sập Storefront.
@@ -27,10 +44,26 @@ class Settings(BaseSettings):
     thingsboard_username: str = ""  # hoặc dùng credentials, service tự login và làm mới JWT
     thingsboard_password: str = ""
     thingsboard_device_id: str = ""  # UUID thiết bị/Asset tổng hợp telemetry nhà nấm
+    thingsboard_target_device_id: str = ""  # thiết bị nhận ngưỡng môi trường; để trống thì giả lập
     thingsboard_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     redis_url: str = ""  # vd: redis://redis:6379/0 ; để trống -> cache trong bộ nhớ tiến trình
     iot_cache_ttl_seconds: int = Field(default=45, ge=30, le=60)  # SRS: cache ticker 30–60s
+    # FR-ERP-17: khóa ThingsBoard / camera AI gửi kèm khi báo cảnh báo. Để trống -> không nhận
+    iot_webhook_key: str = ""
     trace_base_url: str = "https://trace.mekonggreenai.vn"  # URL TXNG (Dự án 3)
+    # FR-ERP-09: gửi lô thành phẩm và mã thùng sang Dự án 3. Để trống URL -> chưa gửi
+    trace_sync_url: str = ""
+    trace_sync_token: str = ""
+    # FR-ERP-22: gửi hồ sơ lô sản xuất đã chốt sang Dự án 3. Để trống -> giả lập, không gửi đi đâu
+    trace_batch_sync_url: str = ""
+    # Khóa Dự án 3 gửi kèm khi báo trạng thái NBC-Trace. Để trống -> không nhận
+    trace_webhook_key: str = ""
+    # Mã doanh nghiệp GS1 (7-10 số, VN bắt đầu bằng 893). Để trống -> sinh mã thùng thử nghiệm
+    sscc_company_prefix: str = ""
+    # FR-ERP-10: phải quét mã hộp/thùng đủ các lô của đơn thì mới xuất kho được (false để tắt chốt)
+    require_ship_scan: bool = True
+    # FR-ERP-10: phải lập phiếu xuất kho rồi mới xuất được đơn (false để tắt chốt)
+    require_issue_note: bool = True
     cart_reservation_minutes: int = Field(default=15, ge=1, le=120)  # FR-EC-05: giữ chỗ tồn kho 15 phút
 
     # --- Thanh toán đa kênh (T08): VietQR / VNPay / MoMo ---
@@ -82,6 +115,19 @@ class Settings(BaseSettings):
     zalo_app_id: str = ""
     zalo_app_secret: str = ""
     trace_webhook_secret: str = "dev-trace-qr-secret-2026"  # Secret nhận sự kiện quét QR từ Dự án 3
+
+    @field_validator("sscc_company_prefix")
+    @classmethod
+    def _check_sscc_prefix(cls, v):
+        v = v.strip()
+        if v and not (v.isascii() and v.isdigit() and 7 <= len(v) <= 10):
+            raise ValueError("SSCC_COMPANY_PREFIX phải là 7-10 chữ số")
+        return v
+
+    @field_validator("require_ship_scan", "require_issue_note", mode="before")
+    @classmethod
+    def _blank_gate_is_on(cls, v):
+        return True if isinstance(v, str) and not v.strip() else v
 
     @field_validator("trace_base_url", mode="before")
     @classmethod

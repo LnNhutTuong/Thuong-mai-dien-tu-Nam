@@ -155,6 +155,7 @@ export function ProductsPanel({
                 <th className="px-3 py-2.5">Loại hàng</th>
                 <th className="px-3 py-2.5">Đơn vị</th>
                 <th className="px-3 py-2.5">Quy cách</th>
+                <th className="px-3 py-2.5">Tồn tối thiểu</th>
                 <th className="px-3 py-2.5">GTIN</th>
                 <th className="px-3 py-2.5">Trạng thái</th>
                 {(canUpdate || canDelete) && (
@@ -172,6 +173,7 @@ export function ProductsPanel({
                     <td className="px-3 py-3"><Skeleton className="h-4 w-28" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-12" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-20" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-12" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-4 w-24" /></td>
                     <td className="px-3 py-3"><Skeleton className="h-5 w-20 rounded-full" /></td>
                     {(canUpdate || canDelete) && (
@@ -182,7 +184,7 @@ export function ProductsPanel({
               ) : paginatedProducts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canUpdate || canDelete ? 9 : 8}
+                    colSpan={canUpdate || canDelete ? 10 : 9}
                     className="px-3 py-10 text-center text-sm text-slate-400"
                   >
                     {products.length === 0
@@ -198,13 +200,20 @@ export function ProductsPanel({
                     </td>
                     <td className="px-3 py-3 font-medium text-slate-900">{p.name}</td>
                     <td className="whitespace-nowrap px-3 py-3">
-                      <Badge variant="default" className="rounded-md font-normal">
-                        {p.categoryName}
-                      </Badge>
+                      {p.categoryName ? (
+                        <Badge variant="default" className="rounded-md font-normal">
+                          {p.categoryName}
+                        </Badge>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-slate-700">{PRODUCT_TYPE_LABELS[p.productType]}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-slate-700">{p.unit}</td>
                     <td className="px-3 py-3 text-slate-600">{p.spec || "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-700">
+                      {p.minStock === null ? "—" : p.minStock.toLocaleString("vi-VN")}
+                    </td>
                     <td className="whitespace-nowrap px-3 py-3 text-sm tabular-nums text-slate-600">
                       {p.gtin || "—"}
                     </td>
@@ -225,7 +234,7 @@ export function ProductsPanel({
                             <button
                               type="button"
                               aria-label={`Thao tác hàng hóa ${p.sku}`}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-400 bg-slate-100 text-slate-800 shadow-sm transition-colors hover:bg-slate-200"
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </button>
@@ -268,7 +277,7 @@ export function ProductsPanel({
           </span>
           <div className="flex items-center gap-1.5">
             <Button
-              variant="secondary"
+              variant="neutral"
               size="sm"
               disabled={currentPage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -279,7 +288,7 @@ export function ProductsPanel({
               {currentPage}
             </span>
             <Button
-              variant="secondary"
+              variant="neutral"
               size="sm"
               disabled={currentPage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
@@ -301,6 +310,7 @@ export function ProductsPanel({
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title="Xác nhận xóa hàng hóa"
         description={

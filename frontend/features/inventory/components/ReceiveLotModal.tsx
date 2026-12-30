@@ -22,7 +22,8 @@ type FieldErrors = Partial<
     | "quantity"
     | "receivedDate"
     | "mfgDate"
-    | "expiryDate",
+    | "expiryDate"
+    | "unitCost",
     string
   >
 >;
@@ -59,6 +60,8 @@ export function ReceiveLotModal({ options, onSubmit, onClose }: ReceiveLotModalP
   const [expiryDate, setExpiryDate] = useState("");
   const [supplierName, setSupplierName] = useState("");
   const [note, setNote] = useState("");
+  const [documentNo, setDocumentNo] = useState("");
+  const [unitCost, setUnitCost] = useState("");
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
@@ -140,6 +143,10 @@ export function ReceiveLotModal({ options, onSubmit, onClose }: ReceiveLotModalP
       }
     }
 
+    if (sourceType === "purchase" && unitCost.trim() && !(Number(unitCost) > 0)) {
+      nextErrors.unitCost = "Đơn giá nhập phải lớn hơn 0";
+    }
+
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       notify.error("Thông tin phiếu nhập chưa hợp lệ", Object.values(nextErrors)[0]);
@@ -160,6 +167,8 @@ export function ReceiveLotModal({ options, onSubmit, onClose }: ReceiveLotModalP
       expiryDate: expiryDate || null,
       supplierName: sourceType === "purchase" && supplierName.trim() ? supplierName.trim() : null,
       note: note.trim() || null,
+      documentNo: sourceType === "purchase" ? documentNo.trim() || null : null,
+      unitCost: sourceType === "purchase" && unitCost.trim() ? Number(unitCost) : null,
     });
     setSaving(false);
     if (result.ok) onClose();
@@ -342,15 +351,40 @@ export function ReceiveLotModal({ options, onSubmit, onClose }: ReceiveLotModalP
           )}
         </div>
 
+        {sourceType === "purchase" && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <TextField
+              label="Số chứng từ"
+              placeholder="Số hóa đơn / phiếu giao hàng"
+              maxLength={100}
+              value={documentNo}
+              onChange={(e) => setDocumentNo(e.target.value)}
+            />
+            <TextField
+              label={`Đơn giá nhập (đ / ${selectedProduct?.unit ?? "đv"})`}
+              type="number"
+              min="0"
+              step="0.01"
+              value={unitCost}
+              error={fieldErrors.unitCost}
+              hint="Dùng để tính giá vốn bình quân"
+              onChange={(e) => {
+                setUnitCost(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, unitCost: undefined }));
+              }}
+            />
+          </div>
+        )}
+
         <TextField
           label="Ghi chú"
-          placeholder="Số chứng từ, tình trạng ngoại quan..."
+          placeholder="Tình trạng ngoại quan..."
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="neutral" onClick={onClose}>
             Hủy
           </Button>
           <Button type="submit" disabled={saving}>

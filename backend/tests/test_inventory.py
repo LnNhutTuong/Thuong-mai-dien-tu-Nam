@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from tests.conftest import ADMIN, KTV, QUANLY, THUKHO, auth_headers
+from tests.conftest import ADMIN, KTV, QUANLY, THUKHO, auth_headers, harvest_and_dry
 
 
 async def _seed_base(client, admin_h):
@@ -219,7 +219,7 @@ async def test_receive_finished_good_from_batch_and_permissions(client):
     b = await client.post(
         "/api/v1/batches",
         headers=quanly_h,
-        json={"formula_id": f.json()["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+        json={"formula_id": f.json()["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": "2026-12-21"},
     )
     bid = b.json()["id"]
 
@@ -239,6 +239,8 @@ async def test_receive_finished_good_from_batch_and_permissions(client):
     assert early.status_code == 422
 
     for st in ("hap_121", "uom_soi", "ra_qua_the", "thu_hoach", "say_lanh_dong_goi"):
+        if st == "say_lanh_dong_goi":
+            await harvest_and_dry(client, quanly_h, bid)
         assert (
             await client.post(f"/api/v1/batches/{bid}/advance", headers=quanly_h, json={"to_status": st})
         ).status_code == 200
@@ -400,7 +402,7 @@ async def test_fefo_issue_reservation_and_batch_bom_issue(client):
     b = await client.post(
         "/api/v1/batches",
         headers=quanly_h,
-        json={"formula_id": f.json()["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+        json={"formula_id": f.json()["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": "2026-12-21"},
     )
     bid = b.json()["id"]
     assert b.json()["materials_issued"] is False

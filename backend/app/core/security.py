@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -21,18 +24,29 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 
-def create_token(user_id: int, token_type: str, expires: timedelta) -> str:
+def mfa_fingerprint(mfa_secret: str) -> str:
+    """Dấu của khóa 2FA ghi trong token: đổi khóa 2FA thì mọi phiên cũ mất hiệu lực."""
+    return hmac.new(settings.secret_key.encode(), mfa_secret.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def create_token(user_id: int, token_type: str, expires: timedelta, mfa: str | None = None) -> str:
     now = datetime.now(timezone.utc)
-    payload = {"sub": str(user_id), "type": token_type, "iat": now, "exp": now + expires}
+    payload = {
+        # iat có phần lẻ giây để so đúng với mốc thu hồi phiên
+        "sub": str(user_id), "type": token_type, "iat": now.timestamp(), "exp": now + expires,
+        "jti": uuid.uuid4().hex,  # mỗi token một mã riêng để thu hồi được
+    }
+    if mfa:
+        payload["mfa"] = mfa  # phiên này đã qua bước OTP
     return jwt.encode(payload, settings.secret_key, algorithm=ALGO)
 
 
-def create_access_token(user_id: int) -> str:
-    return create_token(user_id, "access", timedelta(minutes=settings.access_token_minutes))
+def create_access_token(user_id: int, mfa: str | None = None) -> str:
+    return create_token(user_id, "access", timedelta(minutes=settings.access_token_minutes), mfa)
 
 
-def create_refresh_token(user_id: int) -> str:
-    return create_token(user_id, "refresh", timedelta(days=settings.refresh_token_days))
+def create_refresh_token(user_id: int, mfa: str | None = None) -> str:
+    return create_token(user_id, "refresh", timedelta(days=settings.refresh_token_days), mfa)
 
 
 def create_mfa_token(user_id: int) -> str:

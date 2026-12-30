@@ -38,6 +38,7 @@ export interface WarehousesViewProps {
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+  canExport: boolean;
 }
 
 type StatusFilter = "all" | "active" | "inactive";
@@ -76,7 +77,7 @@ function exportWarehousesCsv(rows: readonly Warehouse[]) {
   URL.revokeObjectURL(url);
 }
 
-export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesViewProps) {
+export function WarehousesView({ canCreate, canUpdate, canDelete, canExport }: WarehousesViewProps) {
   const { warehouses, loading, error, reload, create, update, remove } = useWarehouses();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -142,14 +143,16 @@ export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesVi
           </p>
         </div>
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="secondary"
-            onClick={() => exportWarehousesCsv(filteredWarehouses)}
-            disabled={filteredWarehouses.length === 0}
-          >
-            <Download className="h-4 w-4" />
-            Xuất Excel
-          </Button>
+          {canExport && (
+            <Button
+              variant="tonal"
+              onClick={() => exportWarehousesCsv(filteredWarehouses)}
+              disabled={filteredWarehouses.length === 0}
+            >
+              <Download className="h-4 w-4" />
+              Xuất Excel
+            </Button>
+          )}
           {canCreate && (
             <Button
               onClick={() => {
@@ -397,7 +400,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesVi
                                   <button
                                     type="button"
                                     aria-label={`Thao tác kho ${w.code}`}
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-400 bg-slate-100 text-slate-800 shadow-sm transition-colors hover:bg-slate-200"
                                   >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </button>
@@ -489,6 +492,7 @@ export function WarehousesView({ canCreate, canUpdate, canDelete }: WarehousesVi
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title="Xác nhận xóa kho"
         description={

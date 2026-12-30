@@ -104,6 +104,17 @@ export async function apiRequest<T>(
   return (await res.json()) as T;
 }
 
+/** Tải file nhị phân (Excel...) kèm token; lỗi trả về giống apiRequest. */
+export async function apiDownload(path: string): Promise<Blob> {
+  let res = await send("GET", path);
+  if (res.status === 401 && (await refreshAccessToken())) res = await send("GET", path);
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+    throw new ApiError(res.status, formatDetail(data?.detail));
+  }
+  return res.blob();
+}
+
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Có lỗi xảy ra";
 }

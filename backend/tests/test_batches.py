@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from tests.conftest import ADMIN, KTV, QUANLY, auth_headers
+from tests.conftest import ADMIN, KTV, QUANLY, auth_headers, harvest_and_dry
 
 
 async def _setup_formula(client, headers):
@@ -77,7 +77,7 @@ async def test_create_batch_scales_and_snapshots_bom(client):
         "/api/v1/batches",
         headers=h,
         json={
-            "formula_id": formula["id"],
+            "formula_id": formula["id"], "strain_source": "VCD-F1",
             "bag_count": 2500,
             "warehouse_id": wid,
             "bin_id": bid,
@@ -116,7 +116,7 @@ async def test_create_batch_scales_and_snapshots_bom(client):
         "/api/v1/batches",
         headers=h,
         json={
-            "formula_id": formula["id"],
+            "formula_id": formula["id"], "strain_source": "VCD-F1",
             "bag_count": 1000,
             "start_date": "2026-12-21",
             "expected_end_date": "2026-12-21",
@@ -128,7 +128,7 @@ async def test_create_batch_scales_and_snapshots_bom(client):
     r2 = await client.post(
         "/api/v1/batches",
         headers=h,
-        json={"formula_id": formula["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+        json={"formula_id": formula["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": "2026-12-21"},
     )
     assert r2.status_code == 201
     assert r2.json()["batch_code"] == "VCD-2026-002"
@@ -143,7 +143,7 @@ async def test_batch_six_stage_sequential_flow_and_guards(client):
     created = await client.post(
         "/api/v1/batches",
         headers=h,
-        json={"formula_id": formula["id"], "bag_count": 1000, "start_date": "2026-12-21"},
+        json={"formula_id": formula["id"], "strain_source": "VCD-F1", "bag_count": 1000, "start_date": "2026-12-21"},
     )
     assert created.status_code == 201
     bid = created.json()["id"]
@@ -160,10 +160,12 @@ async def test_batch_six_stage_sequential_flow_and_guards(client):
         ("hap_121", 10, None, None),
         ("uom_soi", 20, None, None),
         ("ra_qua_the", 15, None, None),
-        ("thu_hoach", 5, "180.500", None),
-        ("say_lanh_dong_goi", 0, "180.500", "22.400"),
+        ("thu_hoach", 5, None, None),
+        ("say_lanh_dong_goi", 0, None, None),
     ]
     for to_status, rej, fresh, dry in stages:
+        if to_status == "say_lanh_dong_goi":
+            await harvest_and_dry(client, h, bid, fresh_kg="180.500", dry_kg="22.400")
         res = await client.post(
             f"/api/v1/batches/{bid}/advance",
             headers=h,
@@ -197,6 +199,6 @@ async def test_batch_six_stage_sequential_flow_and_guards(client):
         await client.post(
             "/api/v1/batches",
             headers=ktv_h,
-            json={"formula_id": formula["id"], "bag_count": 500},
+            json={"formula_id": formula["id"], "strain_source": "VCD-F1", "bag_count": 500},
         )
     ).status_code == 403

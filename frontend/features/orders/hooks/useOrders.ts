@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
+import { REFRESH_MS, useAutoRefresh } from "@/shared/useAutoRefresh";
 import {
   cancelOrder,
   completeOrder,
@@ -13,7 +14,11 @@ import {
   listOrderPriceMap,
   listOrderProducts,
   listOrders,
+  mergeOrders,
+  refundOrder,
+  returnOrder,
   shipOrder,
+  updateRecipient,
 } from "../service";
 import type {
   ActionResult,
@@ -21,6 +26,8 @@ import type {
   OrderCreateInput,
   OrderProductOption,
   OrderProductPrice,
+  OrderRecipientInput,
+  OrderReturnInput,
   ShippingProviderCode,
 } from "../types";
 
@@ -31,7 +38,19 @@ export function useOrders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Giá bán ít đổi nên nạp ngầm chỉ lấy đơn và số tồn đặt được
+  const discard = useAutoRefresh(
+    () => Promise.all([listOrders(), listOrderProducts()]),
+    ([nextOrders, nextProducts]) => {
+      setOrders(nextOrders);
+      setProducts(nextProducts);
+      setError(null);
+    },
+    { everyMs: REFRESH_MS.shared },
+  );
+
   const reload = useCallback(async () => {
+    discard();
     setLoading(true);
     setError(null);
     try {
@@ -50,7 +69,7 @@ export function useOrders() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [discard]);
 
   useEffect(() => {
     void reload();
@@ -84,12 +103,12 @@ export function useOrders() {
     reload,
     create: (input: OrderCreateInput) =>
       run(() => createOrder(input), {
-        success: "Tạo đơn hàng thành công",
+        success: "Đã tạo đơn hàng và giữ hàng trong kho",
         error: "Tạo đơn hàng thất bại",
       }),
     confirm: (id: number) =>
       run(() => confirmOrder(id), {
-        success: "Đã xác nhận đơn hàng & giữ chỗ kho (FEFO)",
+        success: "Đã xác nhận đơn hàng",
         error: "Xác nhận đơn hàng thất bại",
       }),
     createShipment: (id: number, provider: ShippingProviderCode) =>
@@ -111,6 +130,26 @@ export function useOrders() {
       run(() => cancelOrder(id), {
         success: "Đã hủy đơn hàng & hoàn tồn kho",
         error: "Hủy đơn hàng thất bại",
+      }),
+    merge: (ids: number[]) =>
+      run(() => mergeOrders(ids), {
+        success: "Đã gộp đơn",
+        error: "Gộp đơn thất bại",
+      }),
+    editRecipient: (id: number, input: OrderRecipientInput) =>
+      run(() => updateRecipient(id, input), {
+        success: "Đã cập nhật nơi nhận",
+        error: "Cập nhật nơi nhận thất bại",
+      }),
+    returnGoods: (id: number, input: OrderReturnInput) =>
+      run(() => returnOrder(id, input), {
+        success: input.restock ? "Đã ghi nhận hoàn hàng và nhập lại kho" : "Đã ghi nhận hoàn hàng",
+        error: "Ghi nhận hoàn hàng thất bại",
+      }),
+    refund: (id: number) =>
+      run(() => refundOrder(id), {
+        success: "Đã ghi nhận hoàn tiền cho khách",
+        error: "Ghi nhận hoàn tiền thất bại",
       }),
     remove: (id: number) =>
       run(() => deleteOrder(id), {

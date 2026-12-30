@@ -115,13 +115,13 @@ async def test_totp_2fa_setup_login_and_disable(client):
     new_h = {"Authorization": f"Bearer {ok_verify.json()['access_token']}"}
     assert (await client.get("/api/v1/auth/me", headers=new_h)).json()["mfa_enabled"] is True
 
-    # Tắt 2FA (sai mật khẩu -> 401; đúng mật khẩu + OTP -> 200)
+    # Tắt 2FA (sai mật khẩu -> 422; đúng mật khẩu + OTP -> 200)
     bad_pwd = await client.post(
         "/api/v1/auth/mfa/disable",
         headers=new_h,
         json={"password": "sai", "code": current_totp(secret)},
     )
-    assert bad_pwd.status_code == 401
+    assert bad_pwd.status_code == 422
 
     ok_dis = await client.post(
         "/api/v1/auth/mfa/disable",

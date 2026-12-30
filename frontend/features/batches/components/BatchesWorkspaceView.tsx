@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Plus,
   Search,
+  Thermometer,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
@@ -26,6 +27,7 @@ import { useProductionBatches } from "../hooks/useProductionBatches";
 import { BATCH_STAGES, type BatchStatus, type ProductionBatch } from "../types";
 import { BatchCreateModal } from "./BatchCreateModal";
 import { BatchDetailModal } from "./BatchDetailModal";
+import { ClimateTargetsModal } from "./ClimateTargetsModal";
 import { SubstrateFormulasView } from "./SubstrateFormulasView";
 
 type Tab = "batches" | "formulas";
@@ -64,12 +66,13 @@ function formatViDate(isoDate: string): string {
 
 export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: BatchesWorkspaceViewProps) {
   const [tab, setTab] = useState<Tab>("batches");
-  const { batches, formulas, options, loading, error, reload, create, update, advance, remove, issueMaterials } =
+  const { batches, formulas, options, loading, error, reload, create, update, advance, remove, issueMaterials, addDiscard, removeDiscard, loadDiscardPhoto, revertRejection, addHarvest, removeHarvest, addDryingRun, removeDryingRun } =
     useProductionBatches();
 
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [targetsOpen, setTargetsOpen] = useState(false);
   const [formulaCreateSignal, setFormulaCreateSignal] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<ProductionBatch | null>(null);
@@ -203,17 +206,25 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
           </button>
         </div>
 
-        {canCreate && (
-          <Button
-            onClick={() => {
-              if (tab === "batches") setCreateOpen(true);
-              else setFormulaCreateSignal((n) => n + 1);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {tab === "batches" ? "Tạo Lô sản xuất" : "Tạo công thức"}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === "batches" && (
+            <Button variant="neutral" onClick={() => setTargetsOpen(true)}>
+              <Thermometer className="h-4 w-4" />
+              Ngưỡng môi trường
+            </Button>
+          )}
+          {canCreate && (
+            <Button
+              onClick={() => {
+                if (tab === "batches") setCreateOpen(true);
+                else setFormulaCreateSignal((n) => n + 1);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              {tab === "batches" ? "Tạo Lô sản xuất" : "Tạo công thức"}
+            </Button>
+          )}
+        </div>
       </div>
 
       {tab === "formulas" ? (
@@ -325,6 +336,18 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                           </td>
                           <td className="px-4 py-3.5 tabular-nums text-slate-800">
                             {batch.bagCount.toLocaleString("vi-VN")} bịch
+                            {batch.rejectedBagCount > 0 && (
+                              <div
+                                className={
+                                  batch.lossWarning
+                                    ? "mt-1 inline-flex rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700"
+                                    : "mt-1 text-xs text-slate-500"
+                                }
+                              >
+                                Hao hụt {batch.lossRatePercent.toLocaleString("vi-VN")}%
+                                {batch.lossWarning && " · vượt 3%"}
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="w-48 space-y-1.5">
@@ -363,7 +386,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                               ) : (
                                 <Button
                                   size="sm"
-                                  variant="secondary"
+                                  variant="tonal"
                                   onClick={() => setSelectedId(batch.id)}
                                 >
                                   Chuyển chặng
@@ -376,7 +399,7 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
                                   <button
                                     type="button"
                                     aria-label="Tùy chọn"
-                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                                    className="rounded-lg border border-slate-400 bg-slate-100 p-1.5 text-slate-800 shadow-sm hover:bg-slate-200"
                                   >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </button>
@@ -424,6 +447,8 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
             </div>
           </div>
 
+          {targetsOpen && <ClimateTargetsModal canUpdate={canUpdate} onClose={() => setTargetsOpen(false)} />}
+
           {createOpen && (
             <BatchCreateModal
               formulas={formulas}
@@ -438,6 +463,15 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
               batch={selectedBatch}
               options={options}
               canUpdate={canUpdate}
+              canDelete={canDelete}
+              onAddDiscard={addDiscard}
+              onRemoveDiscard={removeDiscard}
+              onLoadDiscardPhoto={loadDiscardPhoto}
+              onRevertRejection={revertRejection}
+              onAddHarvest={addHarvest}
+              onRemoveHarvest={removeHarvest}
+              onAddDryingRun={addDryingRun}
+              onRemoveDryingRun={removeDryingRun}
               onUpdate={update}
               onAdvance={advance}
               onIssueMaterials={issueMaterials}
@@ -446,11 +480,12 @@ export function BatchesWorkspaceView({ canCreate, canUpdate, canDelete }: Batche
           )}
 
           <ConfirmDialog
+            cancelVariant="neutral"
             open={deleting !== null}
             title="Xóa lô sản xuất?"
             description={
               deleting
-                ? `Cảnh báo: Lô “${deleting.batchCode}” đang ở chặng “${deleting.statusLabel}”. Toàn bộ định mức BOM và lịch sử chuyển chặng của lô này sẽ bị xóa vĩnh viễn và không thể khôi phục.`
+                ? `Cảnh báo: Lô “${deleting.batchCode}” đang ở chặng “${deleting.statusLabel}”. Toàn bộ định mức BOM, lịch sử chuyển chặng, phiếu hủy và ảnh của lô này sẽ bị xóa vĩnh viễn và không thể khôi phục.`
                 : ""
             }
             loading={deleteLoading}

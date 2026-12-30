@@ -8,6 +8,10 @@ from app.modules.batches import service
 from app.modules.batches.schemas import (
     BatchAdvanceIn,
     BatchCreateIn,
+    BatchDiscardIn,
+    BatchDiscardPhotoOut,
+    BatchDryingRunIn,
+    BatchHarvestIn,
     BatchFormOptionsOut,
     BatchUpdateIn,
     FormulaProductOut,
@@ -15,6 +19,7 @@ from app.modules.batches.schemas import (
     SubstrateFormulaIn,
     SubstrateFormulaOut,
 )
+from app.modules.climate import service as climate
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/batches", tags=["batches"])
@@ -130,7 +135,91 @@ async def advance_batch_stage(
     actor: User = Depends(require_permission(M, "update")),
     db: AsyncSession = Depends(get_db),
 ):
-    return await service.advance_batch_stage(db, actor, batch_id, body, client_ip(request))
+    result = await service.advance_batch_stage(db, actor, batch_id, body, client_ip(request))
+    await climate.sync_after_stage_change(db, actor, batch_id, client_ip(request))
+    return result
+
+
+@router.post("/{batch_id}/discards", response_model=ProductionBatchOut, status_code=201)
+async def record_discard(
+    batch_id: int,
+    body: BatchDiscardIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.record_discard(db, actor, batch_id, body, client_ip(request))
+
+
+@router.get("/discards/{discard_id}/photo", response_model=BatchDiscardPhotoOut)
+async def get_discard_photo(
+    discard_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.get_discard_photo(db, discard_id)
+
+
+@router.delete("/discards/{discard_id}", response_model=ProductionBatchOut)
+async def delete_discard(
+    discard_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.delete_discard(db, actor, discard_id, client_ip(request))
+
+
+@router.delete("/stage-logs/{log_id}/rejected-bags", response_model=ProductionBatchOut)
+async def revert_stage_rejection(
+    log_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.revert_stage_rejection(db, actor, log_id, client_ip(request))
+
+
+@router.post("/{batch_id}/harvests", response_model=ProductionBatchOut, status_code=201)
+async def record_harvest(
+    batch_id: int,
+    body: BatchHarvestIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.record_harvest(db, actor, batch_id, body, client_ip(request))
+
+
+@router.delete("/harvests/{harvest_id}", response_model=ProductionBatchOut)
+async def delete_harvest(
+    harvest_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.delete_harvest(db, actor, harvest_id, client_ip(request))
+
+
+@router.post("/{batch_id}/drying-runs", response_model=ProductionBatchOut, status_code=201)
+async def record_drying_run(
+    batch_id: int,
+    body: BatchDryingRunIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.record_drying_run(db, actor, batch_id, body, client_ip(request))
+
+
+@router.delete("/drying-runs/{run_id}", response_model=ProductionBatchOut)
+async def delete_drying_run(
+    run_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "delete")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.delete_drying_run(db, actor, run_id, client_ip(request))
 
 
 @router.delete("/{batch_id}", status_code=204)

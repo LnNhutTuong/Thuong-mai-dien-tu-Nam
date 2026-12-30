@@ -103,7 +103,7 @@ class Order(Base, TimestampMixin):
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=True
     )
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    shipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    shipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -160,3 +160,22 @@ class OrderLotAllocation(Base, TimestampMixin):
     lot_code: Mapped[str] = mapped_column(String(60))
     quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
     status: Mapped[str] = mapped_column(String(20), default="reserved", index=True)
+    # FR-ERP-10: thủ kho đã quét mã hộp/thùng của đúng lô này (None = chưa quét)
+    scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scanned_code: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class OrderIssueNote(Base, TimestampMixin):
+    """FR-ERP-10: phiếu xuất kho đã lập cho đơn (mỗi đơn một phiếu, lập lại khi lô thay đổi)."""
+
+    __tablename__ = "order_issue_notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    signature: Mapped[str] = mapped_column(String(64))
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    issued_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )

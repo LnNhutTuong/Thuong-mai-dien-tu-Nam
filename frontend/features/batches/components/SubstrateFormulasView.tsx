@@ -164,7 +164,7 @@ export function SubstrateFormulasView({
                       {canUpdate && (
                         <Button
                           size="sm"
-                          variant="secondary"
+                          variant="tonal"
                           onClick={() => {
                             setEditing(formula);
                             setFormOpen(true);
@@ -176,8 +176,8 @@ export function SubstrateFormulasView({
                       {canDelete && (
                         <Button
                           size="sm"
-                          variant="ghost"
-                          className="ml-1 text-red-600 hover:bg-red-50 hover:text-red-700"
+                          variant="dangerSoft"
+                          className="ml-1"
                           onClick={() => setDeleting(formula)}
                         >
                           Xóa
@@ -209,6 +209,7 @@ export function SubstrateFormulasView({
       )}
 
       <ConfirmDialog
+        cancelVariant="neutral"
         open={deleting !== null}
         title="Xóa công thức phôi?"
         description={`Công thức “${deleting?.name ?? ""}” sẽ bị xóa. Nếu Lô đã sử dụng công thức này, hệ thống sẽ từ chối xóa.`}

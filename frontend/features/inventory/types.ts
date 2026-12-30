@@ -25,6 +25,10 @@ export interface InventoryLotDto {
   expiry_date: string | null;
   supplier_name: string | null;
   note: string | null;
+  document_no: string | null;
+  unit_cost: string | number | null;
+  average_cost: string | number | null;
+  packaging_issued: boolean;
   created_by_id: number;
   created_at: string;
 }
@@ -54,6 +58,10 @@ export interface InventoryLot {
   expiryDate: string | null;
   supplierName: string | null;
   note: string | null;
+  documentNo: string | null;
+  unitCost: number | null;
+  averageCost: number | null;
+  packagingIssued: boolean;
   createdById: number;
   createdAt: string;
 }
@@ -73,7 +81,7 @@ export interface StockMovementDto {
   reference_type: string | null;
   reference_id: string | null;
   note: string | null;
-  created_by_id: number;
+  created_by_id: number | null;
   created_by_name: string;
   created_at: string;
 }
@@ -93,7 +101,7 @@ export interface StockMovement {
   referenceType: string | null;
   referenceId: string | null;
   note: string | null;
-  createdById: number;
+  createdById: number | null;
   createdByName: string;
   createdAt: string;
 }
@@ -124,6 +132,8 @@ export interface ReceiveLotInput {
   expiryDate: string | null;
   supplierName: string | null;
   note: string | null;
+  documentNo: string | null;
+  unitCost: number | null;
 }
 
 export interface UpdateLotInput {
@@ -134,6 +144,9 @@ export interface UpdateLotInput {
   expiryDate: string | null;
   supplierName: string | null;
   note: string | null;
+  documentNo: string | null;
+  /** undefined: giữ nguyên đơn giá cũ; null: xóa đơn giá */
+  unitCost?: number | null;
 }
 
 export interface FefoActionInput {
@@ -161,4 +174,97 @@ export interface FefoAllocationDto {
 export interface FefoOperationDto {
   total_quantity: string | number;
   allocations: FefoAllocationDto[];
+}
+
+export interface LotPackagingDto {
+  issued: boolean;
+  has_bom: boolean;
+  items: { sku: string; product_name: string; unit: string; quantity: string | number; available: string | number | null }[];
+}
+
+export interface LotPackaging {
+  issued: boolean;
+  hasBom: boolean;
+  items: { sku: string; productName: string; unit: string; quantity: number; available: number | null }[];
+}
+
+export interface LotCartonsDto {
+  lot_code: string;
+  batch_code: string | null;
+  unit: string;
+  initial_quantity: string | number;
+  cartons: { sscc: string; seq: number; quantity: string | number }[];
+  test_codes: boolean;
+  editable: boolean;
+  sync_configured: boolean;
+  synced_at: string | null;
+  sync_error: string | null;
+}
+
+export interface LotCartons {
+  batchCode: string | null;
+  unit: string;
+  initialQuantity: number;
+  cartons: { sscc: string; seq: number; quantity: number }[];
+  testCodes: boolean;
+  editable: boolean;
+  syncConfigured: boolean;
+  syncedAt: string | null;
+  syncError: string | null;
+}
+
+// --- Cảnh báo tồn (FR-ERP-12) ---
+export interface StockAlertsDto {
+  near_expiry_days: number;
+  low_stock: {
+    product_id: number;
+    sku: string;
+    product_name: string;
+    product_type: string;
+    unit: string;
+    available_quantity: string | number;
+    min_stock: string | number;
+  }[];
+  near_expiry: {
+    lot_id: number;
+    lot_code: string;
+    sku: string;
+    product_name: string;
+    unit: string;
+    warehouse_name: string;
+    bin_code: string | null;
+    quantity_on_hand: string | number;
+    reserved_quantity: string | number;
+    expiry_date: string;
+    days_left: number;
+  }[];
+}
+
+export interface LowStockItem {
+  productId: number;
+  sku: string;
+  productName: string;
+  unit: string;
+  availableQuantity: number;
+  minStock: number;
+}
+
+export interface NearExpiryLot {
+  lotId: number;
+  lotCode: string;
+  sku: string;
+  productName: string;
+  unit: string;
+  warehouseName: string;
+  binCode: string | null;
+  quantityOnHand: number;
+  reservedQuantity: number;
+  expiryDate: string;
+  daysLeft: number;
+}
+
+export interface StockAlerts {
+  nearExpiryDays: number;
+  lowStock: LowStockItem[];
+  nearExpiry: NearExpiryLot[];
 }

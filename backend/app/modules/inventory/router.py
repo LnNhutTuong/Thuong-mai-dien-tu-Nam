@@ -3,16 +3,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.request import client_ip
-from app.modules.auth.deps import require_permission
-from app.modules.inventory import service
+from app.modules.auth.deps import has_permission, require_permission
+from app.modules.inventory import cartons, service
 from app.modules.inventory.schemas import (
     FefoOperationOut,
     InventoryFormOptionsOut,
     InventoryLotOut,
     IssueBatchBomIn,
     IssueFefoIn,
+    LotCartonsCreateIn,
+    LotCartonsOut,
+    LotPackagingOut,
     LotReservationActionIn,
     ReceiveLotIn,
+    StockAlertsOut,
     StockMovementOut,
     UpdateLotIn,
 )
@@ -36,16 +40,30 @@ async def list_lots(
     product_id: int | None = None,
     q: str | None = None,
     include_empty: bool = False,
-    _: User = Depends(require_permission(M, "view")),
+    user: User = Depends(require_permission(M, "view")),
     db: AsyncSession = Depends(get_db),
 ):
+    # giá nhập chỉ cho người lập phiếu nhập, quản lý trại và kế toán.
+    # Sales có finance:view cho đơn hàng nên phải loại riêng (ma trận phân quyền trong đặc tả).
+    show_cost = await has_permission(db, user, M, "create") or (
+        user.role.code != "sales_cs" and await has_permission(db, user, "finance", "view")
+    )
     return await service.list_lots(
         db,
         warehouse_id=warehouse_id,
         product_id=product_id,
         q=q,
         include_empty=include_empty,
+        show_cost=show_cost,
     )
+
+
+@router.get("/alerts", response_model=StockAlertsOut)
+async def stock_alerts(
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.stock_alerts(db)
 
 
 @router.get("/movements", response_model=list[StockMovementOut])
@@ -139,3 +157,73 @@ async def issue_batch_bom(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.issue_batch_bom(db, actor, batch_id, body, client_ip(request))
+
+
+@router.get("/lots/{lot_id}/packaging", response_model=LotPackagingOut)
+async def get_lot_packaging(
+    lot_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.get_lot_packaging(db, lot_id)
+
+
+@router.post("/lots/{lot_id}/packaging", response_model=LotPackagingOut)
+async def issue_lot_packaging(
+    lot_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.issue_lot_packaging(db, actor, lot_id, client_ip(request))
+
+
+@router.delete("/lots/{lot_id}/packaging", response_model=LotPackagingOut)
+async def return_lot_packaging(
+    lot_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.return_lot_packaging(db, actor, lot_id, client_ip(request))
+
+
+@router.get("/lots/{lot_id}/cartons", response_model=LotCartonsOut)
+async def get_lot_cartons(
+    lot_id: int,
+    _: User = Depends(require_permission(M, "view")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await cartons.get_lot_cartons(db, lot_id)
+
+
+@router.post("/lots/{lot_id}/cartons", response_model=LotCartonsOut)
+async def create_lot_cartons(
+    lot_id: int,
+    body: LotCartonsCreateIn,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await cartons.create_lot_cartons(db, actor, lot_id, body.units_per_carton, client_ip(request))
+
+
+@router.delete("/lots/{lot_id}/cartons", response_model=LotCartonsOut)
+async def delete_lot_cartons(
+    lot_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await cartons.delete_lot_cartons(db, actor, lot_id, client_ip(request))
+
+
+@router.post("/lots/{lot_id}/cartons/sync", response_model=LotCartonsOut)
+async def sync_lot_cartons(
+    lot_id: int,
+    request: Request,
+    actor: User = Depends(require_permission(M, "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    return await cartons.sync_lot_cartons(db, actor, lot_id, client_ip(request))
+

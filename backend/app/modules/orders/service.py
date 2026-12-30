@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.locks import ORDER_CODE, get_for_update, xact_lock
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
 from app.modules.audit.service import write_audit
 from app.modules.batches.models import ProductionBatch
@@ -16,6 +17,7 @@ from app.modules.cart.service import CartOwner
 from app.modules.customers.loyalty import award_order_completed_points_in_tx
 from app.modules.ecom_catalog.models import EcomProduct, ProductVariant
 from app.modules.inventory.models import InventoryLot, StockMovement
+from app.modules.inventory.service import lock_product_lots, not_in_defective_warehouse
 from app.modules.orders.models import (
     ORDER_STATUS_LABELS,
     ORDER_TYPE_LABELS,
@@ -26,20 +28,30 @@ from app.modules.orders.models import (
     OrderItem,
     OrderLotAllocation,
 )
+from app.modules.orders.issue_note import require_issue_note
+from app.modules.orders.ship_scan import require_ship_scan
 from app.modules.orders.schemas import (
     EcomOrderCreateIn,
     OrderActionIn,
     OrderIn,
     OrderItemOut,
     OrderLotAllocationOut,
+    OrderMergeIn,
     OrderOut,
     OrderPaymentSummaryOut,
     OrderProductOption,
+    OrderRecipientIn,
+    OrderReturnIn,
+    PickListLineOut,
+    PickListOrderOut,
+    PickListOut,
+    PickListShareOut,
 )
 from app.modules.payments.models import PaymentTransaction
 from app.modules.payments.providers import build_provider_initiation
 from app.modules.products.models import Product
 from app.modules.users.models import User
+from app.modules.warehouses.models import Bin, Warehouse
 
 
 def _order_snapshot(order: Order, items: list[OrderItem]) -> dict:
@@ -73,8 +85,19 @@ def _owner_cart_filter(model, owner: CartOwner):
     return (model.session_id == owner.session_id) & (model.customer_id.is_(None))
 
 
-async def _get_order(db: AsyncSession, order_id: int) -> Order:
-    order = await db.get(Order, order_id)
+def _is_returned(order: Order) -> bool:
+    # Chỉ hoàn hàng mới hủy được đơn đã xuất kho, nên không cần thêm trạng thái riêng
+    return order.status == "cancelled" and order.shipped_at is not None
+
+
+def _add_note(current: str | None, extra: str) -> str:
+    """Nối ghi chú, phần mới đứng trước để không bị cắt mất khi vượt 1000 ký tự."""
+    return (f"{extra} | {current}" if current else extra)[:1000]
+
+
+async def _get_order(db: AsyncSession, order_id: int, *, lock: bool = False) -> Order:
+    """lock=True cho mọi thao tác đổi trạng thái: hai yêu cầu cùng lúc phải xếp hàng."""
+    order = await (get_for_update(db, Order, order_id) if lock else db.get(Order, order_id))
     if not order:
         raise NotFoundError("Không tìm thấy đơn hàng")
     return order
@@ -115,26 +138,50 @@ def _payment_summary_out(tx: PaymentTransaction | None) -> OrderPaymentSummaryOu
     )
 
 
-async def _build_order_out(db: AsyncSession, order: Order) -> OrderOut:
-    items = (
-        await db.scalars(
-            select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.position)
-        )
-    ).all()
-    allocs = (
-        await db.scalars(
-            select(OrderLotAllocation)
-            .where(OrderLotAllocation.order_id == order.id)
-            .order_by(OrderLotAllocation.id)
-        )
-    ).all()
-    latest_tx = await db.scalar(
-        select(PaymentTransaction)
-        .where(PaymentTransaction.order_id == order.id)
-        .order_by(PaymentTransaction.id.desc())
-        .limit(1)
-    )
+_IN_CHUNK = 1000  # giới hạn số tham số mỗi câu IN (asyncpg tối đa 32767)
 
+
+async def _build_order_out(db: AsyncSession, order: Order) -> OrderOut:
+    return (await _build_orders_out(db, [order]))[0]
+
+
+async def _build_orders_out(db: AsyncSession, orders: list[Order]) -> list[OrderOut]:
+    """Nạp dòng hàng, phân bổ lô, giao dịch mới nhất cho cả danh sách (3 truy vấn mỗi 1000 đơn)."""
+    items: dict[int, list[OrderItem]] = {}
+    allocs: dict[int, list[OrderLotAllocation]] = {}
+    latest_tx: dict[int, PaymentTransaction] = {}
+    ids = [o.id for o in orders]
+    for start in range(0, len(ids), _IN_CHUNK):
+        chunk = ids[start:start + _IN_CHUNK]
+        for row in await db.scalars(
+            select(OrderItem).where(OrderItem.order_id.in_(chunk)).order_by(OrderItem.position)
+        ):
+            items.setdefault(row.order_id, []).append(row)
+        for row in await db.scalars(
+            select(OrderLotAllocation)
+            .where(OrderLotAllocation.order_id.in_(chunk))
+            .order_by(OrderLotAllocation.id)
+        ):
+            allocs.setdefault(row.order_id, []).append(row)
+        newest = (
+            select(func.max(PaymentTransaction.id))
+            .where(PaymentTransaction.order_id.in_(chunk))
+            .group_by(PaymentTransaction.order_id)
+        )
+        for row in await db.scalars(select(PaymentTransaction).where(PaymentTransaction.id.in_(newest))):
+            latest_tx[row.order_id] = row
+    return [
+        _order_out(o, items.get(o.id, []), allocs.get(o.id, []), latest_tx.get(o.id))
+        for o in orders
+    ]
+
+
+def _order_out(
+    order: Order,
+    items: list[OrderItem],
+    allocs: list[OrderLotAllocation],
+    latest_tx: PaymentTransaction | None,
+) -> OrderOut:
     allocs_by_item: dict[int, list[OrderLotAllocationOut]] = {}
     for a in allocs:
         allocs_by_item.setdefault(a.order_item_id, []).append(
@@ -156,7 +203,11 @@ async def _build_order_out(db: AsyncSession, order: Order) -> OrderOut:
         channel=order.channel,
         source=order.source,
         status=order.status,
-        status_label=ORDER_STATUS_LABELS.get(order.status, order.status),
+        status_label=(
+            "Đã hoàn hàng" if _is_returned(order)
+            else ORDER_STATUS_LABELS.get(order.status, order.status)
+        ),
+        is_returned=_is_returned(order),
         payment_method=order.payment_method,
         payment_method_label=PAYMENT_METHOD_LABELS.get(order.payment_method, order.payment_method),
         payment_status=order.payment_status,
@@ -212,8 +263,27 @@ async def _build_order_out(db: AsyncSession, order: Order) -> OrderOut:
     )
 
 
+async def _available_by_product(db: AsyncSession, product_ids: list[int]) -> dict[int, Decimal]:
+    """Tồn khả dụng còn hạn theo SKU, cùng điều kiện với lúc xác nhận đơn."""
+    rows = (
+        await db.execute(
+            select(
+                InventoryLot.product_id,
+                func.coalesce(func.sum(InventoryLot.quantity_on_hand - InventoryLot.reserved_quantity), 0),
+            )
+            .where(
+                InventoryLot.product_id.in_(product_ids),
+                InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
+                or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > date.today()),
+                not_in_defective_warehouse(),
+            )
+            .group_by(InventoryLot.product_id)
+        )
+    ).all()
+    return {pid: Decimal(str(qty)) for pid, qty in rows}
+
+
 async def list_order_products(db: AsyncSession) -> list[OrderProductOption]:
-    today = date.today()
     products = (
         await db.scalars(
             select(Product)
@@ -224,22 +294,7 @@ async def list_order_products(db: AsyncSession) -> list[OrderProductOption]:
     if not products:
         return []
 
-    pids = [p.id for p in products]
-    avail_rows = (
-        await db.execute(
-            select(
-                InventoryLot.product_id,
-                func.coalesce(func.sum(InventoryLot.quantity_on_hand - InventoryLot.reserved_quantity), 0),
-            )
-            .where(
-                InventoryLot.product_id.in_(pids),
-                InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
-                or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
-            )
-            .group_by(InventoryLot.product_id)
-        )
-    ).all()
-    avail_map = {pid: Decimal(str(qty)) for pid, qty in avail_rows}
+    avail_map = await _available_by_product(db, [p.id for p in products])
 
     return [
         OrderProductOption(
@@ -261,6 +316,8 @@ async def list_orders(
     payment_method: str | None = None,
     source: str | None = None,
     search: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[OrderOut]:
     stmt = select(Order).order_by(Order.id.desc())
     if status:
@@ -282,8 +339,12 @@ async def list_orders(
                 Order.customer_phone.ilike(q),
             )
         )
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    if offset:
+        stmt = stmt.offset(offset)
     orders = (await db.scalars(stmt)).all()
-    return [await _build_order_out(db, o) for o in orders]
+    return await _build_orders_out(db, list(orders))
 
 
 async def get_order(db: AsyncSession, order_id: int) -> OrderOut:
@@ -651,6 +712,103 @@ async def mark_order_paid_in_tx(
 
 
 # ---------------- Dự án 2 ERP + T08.3 Admin Quản trị Đơn hàng ----------------
+async def _require_no_defective_lot(db: AsyncSession, order: Order) -> None:
+    """Chặn đơn đang giữ hàng ở kho lỗi/hủy (giữ từ trước, hoặc kho bị đổi loại sau đó)."""
+    lot_codes = (
+        await db.scalars(
+            select(InventoryLot.lot_code)
+            .join(OrderLotAllocation, OrderLotAllocation.lot_id == InventoryLot.id)
+            .where(
+                OrderLotAllocation.order_id == order.id,
+                OrderLotAllocation.status == "reserved",
+                ~not_in_defective_warehouse(),
+            )
+        )
+    ).all()
+    if lot_codes:
+        raise UnprocessableError(
+            f"Lô {', '.join(sorted(set(lot_codes)))} đang giữ cho đơn này nằm trong kho lỗi/hủy; "
+            "hãy hủy đơn và tạo đơn mới"
+        )
+
+
+def _require_valid_web_discount(order: Order) -> None:
+    """Web chưa có mã giảm giá, nên đơn web có giảm giá là số bị chèn khi gọi API đặt hàng."""
+    if order.source == "storefront" and order.discount_amount > 0:
+        raise UnprocessableError(
+            f"Đơn {order.order_code} đặt từ web có giảm giá không hợp lệ (web chưa có mã giảm giá). Hãy hủy đơn."
+        )
+
+
+async def _reserve_fefo(
+    db: AsyncSession, order: Order, items: list[OrderItem], actor_id: int, note: str
+) -> None:
+    """Giữ chỗ FEFO cho các dòng đơn. Người gọi phải lock_product_lots trước."""
+    today = date.today()
+    for item in items:
+        lots = (
+            await db.scalars(
+                select(InventoryLot)
+                .where(
+                    InventoryLot.product_id == item.product_id,
+                    InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
+                    or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
+                    not_in_defective_warehouse(),
+                )
+                .order_by(
+                    InventoryLot.expiry_date.is_(None),
+                    InventoryLot.expiry_date.asc(),
+                    InventoryLot.received_date.asc(),
+                    InventoryLot.id.asc(),
+                )
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+        avail_total = sum((l.quantity_on_hand - l.reserved_quantity for l in lots), Decimal("0"))
+        if avail_total < item.quantity:
+            raise UnprocessableError(
+                f"Không đủ tồn khả dụng còn hạn cho {item.sku} · {item.product_name}: "
+                f"cần {item.quantity.normalize():f} {item.unit}, hiện có {avail_total.normalize():f} {item.unit}"
+            )
+
+        remaining = item.quantity
+        for lot in lots:
+            if remaining <= 0:
+                break
+            avail = lot.quantity_on_hand - lot.reserved_quantity
+            if avail <= 0:
+                continue
+            take = min(avail, remaining)
+            lot.reserved_quantity += take
+            if item.batch_id is None and lot.production_batch_id is not None:
+                item.batch_id = lot.production_batch_id
+            db.add(
+                OrderLotAllocation(
+                    order_id=order.id,
+                    order_item_id=item.id,
+                    lot_id=lot.id,
+                    batch_id=lot.production_batch_id,
+                    lot_code=lot.lot_code,
+                    quantity=take,
+                    status="reserved",
+                )
+            )
+            db.add(
+                StockMovement(
+                    lot_id=lot.id,
+                    movement_type="RESERVE",
+                    quantity=take,
+                    balance_after=lot.quantity_on_hand - lot.reserved_quantity,
+                    reference_type="order",
+                    reference_id=order.order_code,
+                    note=note,
+                    created_by_id=actor_id,
+                )
+            )
+            remaining -= take
+
+
 async def create_order(
     db: AsyncSession, actor: User, body: OrderIn, ip: str | None
 ) -> OrderOut:
@@ -667,6 +825,22 @@ async def create_order(
     if non_fg:
         raise UnprocessableError(f"Đơn hàng chỉ nhận SKU thành phẩm: {', '.join(non_fg)}")
 
+    # Khóa lô trước khi đếm tồn: hai đơn tạo cùng lúc phải xếp hàng, đơn sau thấy số đã bị giữ
+    wanted: dict[int, Decimal] = {}
+    for item in body.items:
+        wanted[item.product_id] = wanted.get(item.product_id, Decimal("0")) + item.quantity
+    await lock_product_lots(db, list(wanted))
+    available = await _available_by_product(db, list(wanted))
+    short = [
+        f"{by_id[pid].sku} · {by_id[pid].name}: cần {qty.normalize():f} {by_id[pid].unit}, "
+        f"hiện có {available.get(pid, Decimal('0')).normalize():f} {by_id[pid].unit}"
+        for pid, qty in wanted.items()
+        if qty > available.get(pid, Decimal("0"))
+    ]
+    if short:
+        raise UnprocessableError(f"Không đủ tồn khả dụng còn hạn cho {'; '.join(short)}")
+
+    await xact_lock(db, ORDER_CODE)  # giữ tới khi commit để 2 đơn ERP không lấy cùng một mã
     order_code = await _next_order_code(db, date.today())
     total_amount = sum(
         ((it.quantity * it.unit_price).quantize(Decimal("0.01")) for it in body.items),
@@ -716,6 +890,9 @@ async def create_order(
         await db.rollback()
         raise ConflictError("Không thể tạo đơn hàng do trùng mã đơn hoặc dữ liệu thay đổi")
 
+    await _reserve_fefo(db, order, created_items, actor.id, f"Giữ chỗ FEFO cho đơn {order.order_code}")
+    await db.flush()
+
     await write_audit(
         db,
         user_id=actor.id,
@@ -733,9 +910,10 @@ async def create_order(
 async def confirm_order(
     db: AsyncSession, actor: User, order_id: int, body: OrderActionIn, ip: str | None
 ) -> OrderOut:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status not in ("pending", "paid"):
         raise UnprocessableError("Chỉ có thể xác nhận đơn hàng đang ở trạng thái Mới tạo hoặc Đã thanh toán")
+    _require_valid_web_discount(order)
 
     items = (
         await db.scalars(
@@ -750,71 +928,29 @@ async def confirm_order(
         await db.scalars(select(OrderLotAllocation).where(OrderLotAllocation.order_id == order.id))
     ).all()
 
-    # Nếu đơn ERP chưa được phân bổ giữ chỗ kho (khác đơn Storefront đã có sẵn OrderLotAllocation)
     if not existing_allocs:
-        today = date.today()
+        # Đơn tạo trước khi có giữ chỗ ngay lúc tạo: giữ bù tại đây
+        await lock_product_lots(db, [item.product_id for item in items])
         note = body.note.strip() if body.note else f"Giữ chỗ FEFO cho đơn {order.order_code}"
-
-        for item in items:
-            lots = (
-                await db.scalars(
-                    select(InventoryLot)
-                    .where(
-                        InventoryLot.product_id == item.product_id,
-                        InventoryLot.quantity_on_hand > InventoryLot.reserved_quantity,
-                        or_(InventoryLot.expiry_date.is_(None), InventoryLot.expiry_date > today),
-                    )
-                    .order_by(
-                        InventoryLot.expiry_date.is_(None),
-                        InventoryLot.expiry_date.asc(),
-                        InventoryLot.received_date.asc(),
-                        InventoryLot.id.asc(),
-                    )
-                    .with_for_update()
+        await _reserve_fefo(db, order, list(items), actor.id, note)
+    elif order.source == "erp":
+        # Hàng giữ từ lúc tạo đơn có thể đã hết hạn trong khi chờ xác nhận
+        expired = (
+            await db.scalars(
+                select(InventoryLot.lot_code)
+                .join(OrderLotAllocation, OrderLotAllocation.lot_id == InventoryLot.id)
+                .where(
+                    OrderLotAllocation.order_id == order.id,
+                    OrderLotAllocation.status == "reserved",
+                    InventoryLot.expiry_date <= date.today(),
                 )
-            ).all()
-            avail_total = sum((l.quantity_on_hand - l.reserved_quantity for l in lots), Decimal("0"))
-            if avail_total < item.quantity:
-                raise UnprocessableError(
-                    f"Không đủ tồn khả dụng còn hạn cho {item.sku} · {item.product_name}: "
-                    f"cần {item.quantity.normalize()} {item.unit}, hiện có {avail_total.normalize()} {item.unit}"
-                )
-
-            remaining = item.quantity
-            for lot in lots:
-                if remaining <= 0:
-                    break
-                avail = lot.quantity_on_hand - lot.reserved_quantity
-                if avail <= 0:
-                    continue
-                take = min(avail, remaining)
-                lot.reserved_quantity += take
-                if item.batch_id is None and lot.production_batch_id is not None:
-                    item.batch_id = lot.production_batch_id
-                db.add(
-                    OrderLotAllocation(
-                        order_id=order.id,
-                        order_item_id=item.id,
-                        lot_id=lot.id,
-                        batch_id=lot.production_batch_id,
-                        lot_code=lot.lot_code,
-                        quantity=take,
-                        status="reserved",
-                    )
-                )
-                db.add(
-                    StockMovement(
-                        lot_id=lot.id,
-                        movement_type="RESERVE",
-                        quantity=take,
-                        balance_after=lot.quantity_on_hand - lot.reserved_quantity,
-                        reference_type="order",
-                        reference_id=order.order_code,
-                        note=note,
-                        created_by_id=actor.id,
-                    )
-                )
-                remaining -= take
+            )
+        ).all()
+        if expired:
+            raise UnprocessableError(
+                f"Lô {', '.join(sorted(set(expired)))} đang giữ cho đơn này đã hết hạn; hãy hủy đơn và tạo đơn mới"
+            )
+        await _require_no_defective_lot(db, order)
 
     order.status = "confirmed"
     order.confirmed_by_id = actor.id
@@ -839,9 +975,10 @@ async def confirm_order(
 async def ship_order(
     db: AsyncSession, actor: User, order_id: int, body: OrderActionIn, ip: str | None
 ) -> OrderOut:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status not in ("confirmed", "paid"):
         raise UnprocessableError("Chỉ có thể xuất giao đơn hàng đã xác nhận hoặc đã thanh toán")
+    _require_valid_web_discount(order)
 
     items = (
         await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))
@@ -855,6 +992,10 @@ async def ship_order(
     ).all()
     if not all_allocs:
         raise UnprocessableError("Đơn hàng chưa có phân bổ giữ chỗ kho")
+    if order.source == "erp":
+        await _require_no_defective_lot(db, order)
+    await require_ship_scan(db, order.id)
+    await require_issue_note(db, order.id)
 
     before = _order_snapshot(order, list(items))
     reserved_allocs = [a for a in all_allocs if a.status == "reserved"]
@@ -914,7 +1055,7 @@ async def ship_order(
 async def complete_order(
     db: AsyncSession, actor: User, order_id: int, ip: str | None
 ) -> OrderOut:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status != "shipping":
         raise UnprocessableError("Chỉ có thể hoàn thành đơn hàng đang giao")
 
@@ -960,7 +1101,7 @@ async def complete_order(
 async def cancel_order(
     db: AsyncSession, actor: User, order_id: int, body: OrderActionIn, ip: str | None
 ) -> OrderOut:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status not in ("pending", "confirmed", "paid"):
         raise UnprocessableError(
             "Chỉ có thể hủy đơn hàng ở trạng thái Mới tạo, Đã thanh toán hoặc Đã xác nhận"
@@ -1057,11 +1198,11 @@ async def cancel_order(
 
 
 async def delete_order(db: AsyncSession, actor: User, order_id: int, ip: str | None) -> None:
-    order = await _get_order(db, order_id)
+    order = await _get_order(db, order_id, lock=True)
     if order.status != "pending" or order.payment_status == "paid":
         raise ConflictError("Chỉ có thể xóa đơn hàng chưa thanh toán đang ở trạng thái Mới tạo")
 
-    # Nhả giữ chỗ nếu đơn Storefront đang ở trạng thái pending có phân bổ kho
+    # Nhả giữ chỗ của đơn đang xóa
     reserved_allocs = (
         await db.scalars(
             select(OrderLotAllocation).where(
@@ -1085,6 +1226,18 @@ async def delete_order(db: AsyncSession, actor: User, order_id: int, ip: str | N
             lot = lot_map.get(alloc.lot_id)
             if lot is not None:
                 lot.reserved_quantity = max(Decimal("0"), lot.reserved_quantity - alloc.quantity)
+                db.add(
+                    StockMovement(
+                        lot_id=lot.id,
+                        movement_type="RELEASE",
+                        quantity=alloc.quantity,
+                        balance_after=lot.quantity_on_hand - lot.reserved_quantity,
+                        reference_type="order",
+                        reference_id=order.order_code,
+                        note=f"Nhả giữ chỗ do xóa đơn {order.order_code}",
+                        created_by_id=actor.id,
+                    )
+                )
 
     items = (await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all()
     before = _order_snapshot(order, list(items))
@@ -1100,3 +1253,318 @@ async def delete_order(db: AsyncSession, actor: User, order_id: int, ip: str | N
         ip=ip,
     )
     await db.commit()
+
+
+# ---------------- FR-ERP-01: gộp đơn, phiếu nhặt hàng, hoàn hàng ----------------
+def _recipient(order: Order) -> tuple[str, str, str]:
+    return tuple(
+        " ".join((value or "").split()).casefold()
+        for value in (order.customer_name, order.customer_phone, order.shipping_address)
+    )
+
+
+async def merge_orders(
+    db: AsyncSession, actor: User, body: OrderMergeIn, ip: str | None
+) -> OrderOut:
+    """Gộp đơn ERP cùng người nhận vào đơn cũ nhất; hàng đã giữ chỗ chuyển theo, tồn kho không đổi."""
+    ids = sorted(body.order_ids)
+    orders = [await _get_order(db, order_id, lock=True) for order_id in ids]  # khóa theo id tăng dần
+    target, others = orders[0], orders[1:]
+
+    for o in orders:
+        if o.source != "erp":
+            raise UnprocessableError(f"{o.order_code} là đơn từ web bán hàng nên không gộp được")
+        if o.status not in ("pending", "confirmed"):
+            raise UnprocessableError(f"{o.order_code} không còn ở trạng thái Mới tạo hoặc Đã xác nhận")
+        if o.payment_status != "unpaid":
+            raise UnprocessableError(f"{o.order_code} đã thu tiền nên không gộp được")
+        if o.tracking_no:
+            raise UnprocessableError(f"{o.order_code} đã có vận đơn nên không gộp được")
+        if (
+            _recipient(o) != _recipient(target)
+            or o.order_type != target.order_type
+            or o.payment_method != target.payment_method
+        ):
+            raise UnprocessableError(
+                "Chỉ gộp được các đơn cùng kênh, cùng tên khách, số điện thoại và địa chỉ giao"
+            )
+    if await db.scalar(select(PaymentTransaction.id).where(PaymentTransaction.order_id.in_(ids)).limit(1)):
+        raise UnprocessableError("Đơn đã có giao dịch thanh toán nên không gộp được")
+
+    items = list(
+        (
+            await db.scalars(
+                select(OrderItem)
+                .where(OrderItem.order_id.in_(ids))
+                .order_by(OrderItem.order_id, OrderItem.position)
+            )
+        ).all()
+    )
+    allocs = list(
+        (await db.scalars(select(OrderLotAllocation).where(OrderLotAllocation.order_id.in_(ids)))).all()
+    )
+    held: dict[int, Decimal] = {}
+    for a in allocs:
+        if a.status == "reserved":
+            held[a.order_item_id] = held.get(a.order_item_id, Decimal("0")) + a.quantity
+    codes = {o.id: o.order_code for o in orders}
+    for item in items:
+        if held.get(item.id, Decimal("0")) != item.quantity:
+            raise UnprocessableError(
+                f"Đơn {codes[item.order_id]} chưa giữ đủ hàng; hãy xác nhận đơn đó trước rồi gộp"
+            )
+
+    before = {
+        "orders": [_order_snapshot(o, [i for i in items if i.order_id == o.id]) for o in orders]
+    }
+    position = max((i.position for i in items if i.order_id == target.id), default=-1)
+    for item in items:
+        if item.order_id != target.id:
+            position += 1
+            item.order_id = target.id
+            item.position = position
+    for a in allocs:
+        a.order_id = target.id
+        # gộp đơn thì lấy hàng lại, phải quét lại từ đầu
+        a.scanned_at = a.scanned_code = None
+
+    for field in ("subtotal_amount", "shipping_fee", "discount_amount", "total_amount"):
+        setattr(target, field, sum((getattr(o, field) for o in orders), Decimal("0.00")))
+    if any(o.status == "pending" for o in orders):
+        target.status = "pending"
+        target.confirmed_by_id = None
+        target.confirmed_at = None
+    for o in others:
+        if o.note:
+            target.note = _add_note(o.note, target.note) if target.note else o.note[:1000]
+    merged_codes = ", ".join(o.order_code for o in others)
+    target.note = _add_note(target.note, f"Gộp từ {merged_codes}")
+
+    now = datetime.now(UTC)
+    for o in others:
+        o.status = "cancelled"
+        o.cancelled_at = now
+        o.subtotal_amount = o.shipping_fee = o.discount_amount = o.total_amount = Decimal("0.00")
+        o.note = _add_note(o.note, f"Đã gộp vào {target.order_code}")
+    await db.flush()
+
+    target_items = sorted(items, key=lambda i: i.position)
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="merge_orders",
+        entity="order",
+        entity_id=str(target.id),
+        before=before,
+        after={**_order_snapshot(target, target_items), "merged": [o.order_code for o in others]},
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(target)
+    return await _build_order_out(db, target)
+
+
+async def pick_list(db: AsyncSession, order_ids: list[int]) -> PickListOut:
+    """Phiếu nhặt hàng theo mã lô cho một hay nhiều đơn: cộng dồn theo lô, xếp theo kho và kệ."""
+    ids = sorted(set(order_ids))
+    if not ids or len(ids) > 100:
+        raise UnprocessableError("Chọn từ 1 đến 100 đơn để lập phiếu nhặt hàng")
+    orders = list((await db.scalars(select(Order).where(Order.id.in_(ids)).order_by(Order.id))).all())
+    if len(orders) != len(ids):
+        raise NotFoundError("Không tìm thấy đơn hàng")
+    blocked = [o.order_code for o in orders if o.status not in ("confirmed", "paid")]
+    if blocked:
+        raise UnprocessableError(
+            f"Chỉ lập phiếu nhặt cho đơn Đã xác nhận hoặc Đã thanh toán: {', '.join(blocked)}"
+        )
+    for order in orders:
+        _require_valid_web_discount(order)
+
+    rows = (
+        await db.execute(
+            select(OrderLotAllocation, InventoryLot, Product, Warehouse.name, Bin.code, ProductionBatch.batch_code)
+            .join(InventoryLot, InventoryLot.id == OrderLotAllocation.lot_id)
+            .join(Product, Product.id == InventoryLot.product_id)
+            .join(Warehouse, Warehouse.id == InventoryLot.warehouse_id)
+            .outerjoin(Bin, Bin.id == InventoryLot.bin_id)
+            .outerjoin(ProductionBatch, ProductionBatch.id == InventoryLot.production_batch_id)
+            .where(
+                OrderLotAllocation.order_id.in_(ids),
+                OrderLotAllocation.status.in_(("reserved", "issued")),
+            )
+            .order_by(OrderLotAllocation.order_id, OrderLotAllocation.id)
+        )
+    ).all()
+
+    codes = {o.id: o.order_code for o in orders}
+    lines: dict[int, dict] = {}
+    for alloc, lot, product, warehouse_name, bin_code, batch_code in rows:
+        line = lines.setdefault(
+            lot.id,
+            {
+                "lot_id": lot.id,
+                "lot_code": lot.lot_code,
+                "batch_code": batch_code,
+                "expiry_date": lot.expiry_date,
+                "warehouse_name": warehouse_name,
+                "bin_code": bin_code,
+                "sku": product.sku,
+                "product_name": product.name,
+                "unit": product.unit,
+                "shares": {},
+            },
+        )
+        code = codes[alloc.order_id]
+        line["shares"][code] = line["shares"].get(code, Decimal("0")) + alloc.quantity
+
+    ordered = sorted(
+        lines.values(),
+        key=lambda x: (x["warehouse_name"], x["bin_code"] or "", x["sku"], x["expiry_date"] or date.max, x["lot_code"]),
+    )
+    return PickListOut(
+        orders=[PickListOrderOut(id=o.id, order_code=o.order_code, customer_name=o.customer_name) for o in orders],
+        lines=[
+            PickListLineOut(
+                **{k: v for k, v in line.items() if k != "shares"},
+                quantity=sum(line["shares"].values(), Decimal("0")),
+                orders=[PickListShareOut(order_code=c, quantity=q) for c, q in line["shares"].items()],
+            )
+            for line in ordered
+        ],
+    )
+
+
+async def _mark_refunded(db: AsyncSession, order: Order) -> None:
+    order.payment_status = "refunded"
+    for tx in await db.scalars(
+        select(PaymentTransaction).where(
+            PaymentTransaction.order_id == order.id, PaymentTransaction.status == "succeeded"
+        )
+    ):
+        tx.status = "refunded"
+
+
+async def update_recipient(
+    db: AsyncSession, actor: User, order_id: int, body: OrderRecipientIn, ip: str | None
+) -> OrderOut:
+    """Sửa SĐT, địa chỉ khi hàng còn trong kho và chưa có vận đơn."""
+    order = await _get_order(db, order_id, lock=True)
+    if order.status not in ("pending", "confirmed", "paid") or order.tracking_no:
+        raise UnprocessableError(
+            "Đơn đã xuất kho, đã hủy hoặc đã có vận đơn nên không sửa được nơi nhận"
+        )
+
+    before = {"customer_phone": order.customer_phone, "shipping_address": order.shipping_address}
+    order.customer_phone = body.customer_phone or order.customer_phone
+    order.shipping_address = body.shipping_address or order.shipping_address
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="update_order_recipient",
+        entity="order",
+        entity_id=str(order.id),
+        before=before,
+        after={"customer_phone": order.customer_phone, "shipping_address": order.shipping_address},
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(order)
+    return await _build_order_out(db, order)
+
+
+async def return_order(
+    db: AsyncSession, actor: User, order_id: int, body: OrderReturnIn, ip: str | None
+) -> OrderOut:
+    """Hoàn cả đơn đã xuất kho: nhập lại đúng lô đã xuất, hoặc bỏ nếu hàng hỏng."""
+    order = await _get_order(db, order_id, lock=True)
+    if order.status not in ("shipping", "completed"):
+        raise UnprocessableError("Chỉ ghi nhận hoàn hàng cho đơn đang giao hoặc đã hoàn thành")
+    if body.refunded and order.payment_status != "paid":
+        raise UnprocessableError("Đơn chưa thu tiền nên không có khoản nào để hoàn")
+
+    items = list((await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all())
+    before = _order_snapshot(order, items)
+    allocs = list(
+        (
+            await db.scalars(
+                select(OrderLotAllocation)
+                .where(OrderLotAllocation.order_id == order.id, OrderLotAllocation.status == "issued")
+                .order_by(OrderLotAllocation.lot_id, OrderLotAllocation.id)
+            )
+        ).all()
+    )
+    if body.restock and allocs:
+        lots = await db.scalars(
+            select(InventoryLot)
+            .where(InventoryLot.id.in_(sorted({a.lot_id for a in allocs})))
+            .order_by(InventoryLot.id)
+            .with_for_update()
+        )
+        lot_map = {lot.id: lot for lot in lots}
+        for a in allocs:
+            lot = lot_map[a.lot_id]
+            lot.quantity_on_hand += a.quantity
+            a.status = "restored"
+            db.add(
+                StockMovement(
+                    lot_id=lot.id,
+                    movement_type="IN",
+                    quantity=a.quantity,
+                    balance_after=lot.quantity_on_hand,
+                    reference_type="order_return",
+                    reference_id=order.order_code,
+                    note=f"Nhập lại kho do hoàn đơn {order.order_code}: {body.reason}"[:500],
+                    created_by_id=actor.id,
+                )
+            )
+    elif not body.restock:
+        for a in allocs:
+            a.status = "discarded"
+
+    if body.refunded:
+        await _mark_refunded(db, order)
+    order.status = "cancelled"
+    order.cancelled_at = datetime.now(UTC)
+    if order.tracking_no:
+        order.shipping_status = "returned"
+    how = "đã nhập lại kho" if body.restock else "không nhập lại kho"
+    order.note = _add_note(order.note, f"Hoàn hàng ({how}): {body.reason}")
+    await db.flush()
+
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="return_order",
+        entity="order",
+        entity_id=str(order.id),
+        before=before,
+        after={**_order_snapshot(order, items), "reason": body.reason, "restock": body.restock},
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(order)
+    return await _build_order_out(db, order)
+
+
+async def refund_returned_order(db: AsyncSession, actor: User, order_id: int, ip: str | None) -> OrderOut:
+    """Ghi nhận đã trả tiền cho khách sau, khi hàng hoàn về trước tiền."""
+    order = await _get_order(db, order_id, lock=True)
+    if not _is_returned(order) or order.payment_status != "paid":
+        raise UnprocessableError("Chỉ ghi nhận hoàn tiền cho đơn đã hoàn hàng mà chưa trả lại tiền")
+    items = list((await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all())
+    before = _order_snapshot(order, items)
+    await _mark_refunded(db, order)
+    await db.flush()
+    await write_audit(
+        db,
+        user_id=actor.id,
+        action="refund_order",
+        entity="order",
+        entity_id=str(order.id),
+        before=before,
+        after=_order_snapshot(order, items),
+        ip=ip,
+    )
+    await db.commit()
+    await db.refresh(order)
+    return await _build_order_out(db, order)
