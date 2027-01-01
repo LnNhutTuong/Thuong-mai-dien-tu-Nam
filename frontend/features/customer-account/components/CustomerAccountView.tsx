@@ -26,6 +26,7 @@ export function CustomerAccountView() {
     setDefaultAddress,
     removeAddress,
     downloadInvoice,
+    cancelOrder,
     claimQrPoints,
     logout,
   } = useCustomerAccount();
@@ -88,30 +89,31 @@ export function CustomerAccountView() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Cột trái: Thẻ nhận diện & Điều hướng tài khoản */}
-        <aside className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-xs lg:sticky lg:top-24 lg:col-span-4 xl:col-span-3">
-          <div className="bg-gradient-to-b from-[#FCF7F2] to-white px-5 pt-6 pb-5">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FBF0EA] to-[#F3DDD3] font-serif text-lg font-bold text-[#9E3F35] ring-1 ring-[#9E3F35]/15">
+        <aside className="overflow-hidden rounded-2xl border border-[#E6D7CC] bg-white shadow-sm lg:sticky lg:top-24 lg:col-span-4 xl:col-span-3">
+          <div className="relative overflow-hidden bg-gradient-to-br from-[#6A1B15] via-[#83251D] to-[#51130E] px-5 pt-6 pb-5 text-white">
+            <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-[#F5D5B8]/15 blur-xl" />
+            <div className="relative flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 font-serif text-lg font-bold text-[#FCE3C8] ring-2 ring-[#E6C28B]/45 backdrop-blur-xs">
                 {profile.fullName.slice(0, 1).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <h1 className="text-base font-bold leading-snug text-stone-900 break-words">
+                <h1 className="text-base font-bold leading-snug text-white break-words">
                   {profile.fullName}
                 </h1>
-                <p className="mt-0.5 truncate text-xs text-stone-500">
+                <p className="mt-0.5 truncate text-xs text-amber-100/80">
                   {profile.phone || profile.email}
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-3.5">
               <LoyaltyBadge
                 tier={profile.loyaltyTier}
                 label={profile.loyaltyTierLabel}
                 discountPercent={profile.discountPercent}
                 size="sm"
               />
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#9E3F35] tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 text-xs font-semibold text-[#F9D8A7] tabular-nums">
                 <Sparkles className="h-3.5 w-3.5" />
                 {profile.loyaltyPoints.toLocaleString("vi-VN")} điểm
               </span>
@@ -120,7 +122,7 @@ export function CustomerAccountView() {
 
           <nav
             aria-label="Điều hướng tài khoản"
-            className="border-t border-stone-100 p-2.5"
+            className="p-2.5"
           >
             <ul className="space-y-1">
               {navItems.map((item) => {
@@ -133,8 +135,8 @@ export function CustomerAccountView() {
                       onClick={() => selectTab(item.key)}
                       className={`group flex w-full cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm transition-all ${
                         active
-                          ? "bg-[#FDF3F0] font-semibold text-[#9E3F35] ring-1 ring-[#9E3F35]/15"
-                          : "font-medium text-stone-600 hover:bg-stone-50 hover:text-stone-900"
+                          ? "bg-[#FDF2EE] font-semibold text-[#8D2C22] shadow-2xs ring-1 ring-[#8D2C22]/15"
+                          : "font-medium text-stone-600 hover:bg-[#FAF6F1] hover:text-stone-900"
                       }`}
                     >
                       <span className="flex items-center gap-2.5">
@@ -198,7 +200,12 @@ export function CustomerAccountView() {
             />
           )}
           {tab === "orders" && (
-            <OrderHistoryView orders={orders} onDownloadPdf={downloadInvoice} />
+            <OrderHistoryView
+              orders={orders}
+              busy={busy}
+              onDownloadPdf={downloadInvoice}
+              onCancelOrder={cancelOrder}
+            />
           )}
           {tab === "addresses" && (
             <AddressBookView

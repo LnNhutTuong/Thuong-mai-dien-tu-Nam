@@ -162,6 +162,24 @@ export function useCustomerAccount() {
     [reload],
   );
 
+  const cancelOrder = useCallback(
+    async (orderCode: string) => {
+      setBusy(true);
+      try {
+        await service.cancelCustomerOrder(orderCode);
+        await reload();
+        notify.success("Đã hủy đơn hàng", `Đơn ${orderCode} đã được hủy và hoàn tồn kho`);
+        return true;
+      } catch (err) {
+        notify.error("Không thể hủy đơn hàng", errorMessage(err));
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [reload],
+  );
+
   const logout = useCallback(() => {
     service.clearCustomerSession();
     notify.success("Đã đăng xuất tài khoản");
@@ -182,6 +200,7 @@ export function useCustomerAccount() {
     setDefaultAddress,
     removeAddress,
     downloadInvoice,
+    cancelOrder,
     claimQrPoints,
     logout,
   };

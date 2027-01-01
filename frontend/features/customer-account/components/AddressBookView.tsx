@@ -2,6 +2,7 @@
 
 import { CheckCircle2, ChevronDown, MapPin, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { WardSelector } from "@/shared/ui/WardSelector";
 import { stripVietnameseAccents, VIETNAM_PROVINCES_34 } from "@/shared/vietnamProvinces";
 import type { CustomerAddress, CustomerAddressFormInput } from "../types";
 
@@ -190,6 +191,7 @@ export function AddressBookView({
                             type="button"
                             onClick={() => {
                               setProvince(p.name);
+                              setWard("");
                               setProvOpen(false);
                               setProvQuery("");
                             }}
@@ -210,12 +212,10 @@ export function AddressBookView({
                 <label className="mb-1.5 block text-xs font-semibold text-stone-700">
                   Phường / Xã / Đặc khu
                 </label>
-                <input
-                  type="text"
+                <WardSelector
+                  province={province}
                   value={ward}
-                  onChange={(e) => setWard(e.target.value)}
-                  placeholder="Phường Ninh Kiều..."
-                  className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#9E3F35] focus:ring-2 focus:ring-[#9E3F35]/10 focus:outline-none"
+                  onChange={(w) => setWard(w)}
                 />
               </div>
               <div>

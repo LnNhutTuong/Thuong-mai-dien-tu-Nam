@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getActiveCartSessionId } from "@/shared/cartSession";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
 import * as service from "../service";
@@ -15,18 +16,12 @@ import type {
   ShippingQuote,
 } from "../types";
 
-const SESSION_KEY = "mct_cart_session_v1";
 const SELECTED_KEY = "mct_cart_selected_v1";
 const RESERVE_KEY = "mct_cart_reservation_v1";
 const COUNT_KEY = "mct_cart_count_v1";
 
 function getSessionId(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return window.localStorage.getItem(SESSION_KEY) ?? "";
-  } catch {
-    return "";
-  }
+  return getActiveCartSessionId(false);
 }
 
 function getSavedSelectedIds(): number[] {
@@ -263,8 +258,9 @@ export function useCheckout() {
         if (cancelled) return;
         setQuotes(res.quotes);
         setTotalWeightGrams(res.totalWeightGrams);
-        if (res.quotes.length > 0 && !res.quotes.some((q) => q.provider === selectedProvider)) {
-          setSelectedProvider(res.quotes[0].provider);
+        if (res.quotes.length > 0) {
+          const best = [...res.quotes].sort((a, b) => a.totalFee - b.totalFee)[0];
+          setSelectedProvider(best.provider);
         }
       } catch (err) {
         if (!cancelled) {
@@ -395,7 +391,7 @@ export function useCheckout() {
         reservationToken: activeToken,
         itemIds,
         note: [
-          selectedQuote ? `[Vận chuyển dự kiến: ${selectedQuote.providerName}]` : "",
+          selectedQuote ? "[Phương thức giao hàng: Giao hàng tiêu chuẩn]" : "",
           address.note.trim(),
         ]
           .filter(Boolean)

@@ -53,3 +53,51 @@ export function stripVietnameseAccents(str: string): string {
     .toLowerCase()
     .trim();
 }
+
+const wardsCache = new Map<string, string[]>();
+let provinceCodeMapPromise: Promise<Map<string, number>> | null = null;
+
+async function getProvinceCodeMap(): Promise<Map<string, number>> {
+  if (!provinceCodeMapPromise) {
+    provinceCodeMapPromise = fetch("https://provinces.open-api.vn/api/v2/p/")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list: Array<{ code: number; name: string }>) => {
+        const map = new Map<string, number>();
+        for (const item of list) {
+          map.set(stripVietnameseAccents(item.name), item.code);
+        }
+        return map;
+      })
+      .catch(() => new Map<string, number>());
+  }
+  return provinceCodeMapPromise;
+}
+
+export async function fetchWardsByProvinceName(provinceName: string): Promise<string[]> {
+  const key = stripVietnameseAccents(provinceName);
+  if (!key) return [];
+  const cached = wardsCache.get(key);
+  if (cached) return cached;
+
+  try {
+    const map = await getProvinceCodeMap();
+    let code = map.get(key);
+    if (!code) {
+      for (const [k, c] of map.entries()) {
+        if (k.includes(key) || key.includes(k)) {
+          code = c;
+          break;
+        }
+      }
+    }
+    if (!code) return [];
+    const res = await fetch(`https://provinces.open-api.vn/api/v2/p/${code}?depth=2`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { wards?: Array<{ name: string }> };
+    const wards = (data.wards ?? []).map((w) => w.name);
+    wardsCache.set(key, wards);
+    return wards;
+  } catch {
+    return [];
+  }
+}

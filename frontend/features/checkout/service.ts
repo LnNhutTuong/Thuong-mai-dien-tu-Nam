@@ -337,6 +337,80 @@ export async function fetchOrderByCode(
   return toOrder(d);
 }
 
+export async function cancelOrderByCode(
+  sessionId: string,
+  orderCode: string,
+  note?: string,
+): Promise<CheckoutOrder> {
+  const d = await apiRequest<CheckoutOrderDto>(
+    "POST",
+    `/ecom/orders/${encodeURIComponent(orderCode)}/cancel`,
+    { note: note || undefined },
+    sessionHeaders(sessionId),
+  );
+  return toOrder(d);
+}
+
+export interface TrackOtpRequestResult {
+  phone: string;
+  expiresInSeconds: number;
+  devOtp: string | null;
+  message: string;
+}
+
+export interface TrackOrdersResult {
+  phone: string;
+  trackToken: string;
+  orders: CheckoutOrder[];
+}
+
+export async function requestTrackOrderOtp(phone: string): Promise<TrackOtpRequestResult> {
+  const d = await apiRequest<{
+    phone: string;
+    expires_in_seconds: number;
+    dev_otp: string | null;
+    message: string;
+  }>("POST", "/ecom/orders/track/request-otp", { phone: phone.trim() });
+  return {
+    phone: d.phone,
+    expiresInSeconds: d.expires_in_seconds,
+    devOtp: d.dev_otp,
+    message: d.message,
+  };
+}
+
+export async function verifyTrackOrderOtp(
+  phone: string,
+  otp: string,
+): Promise<TrackOrdersResult> {
+  const d = await apiRequest<{
+    phone: string;
+    track_token: string;
+    orders: CheckoutOrderDto[];
+  }>("POST", "/ecom/orders/track/verify-otp", {
+    phone: phone.trim(),
+    otp: otp.trim(),
+  });
+  return {
+    phone: d.phone,
+    trackToken: d.track_token,
+    orders: (d.orders ?? []).map(toOrder),
+  };
+}
+
+export async function cancelTrackedOrder(
+  orderCode: string,
+  trackToken: string,
+  note?: string,
+): Promise<CheckoutOrder> {
+  const d = await apiRequest<CheckoutOrderDto>("POST", "/ecom/orders/track/cancel", {
+    order_code: orderCode.trim(),
+    track_token: trackToken,
+    note: note || undefined,
+  });
+  return toOrder(d);
+}
+
 export async function pollPaymentStatus(
   sessionId: string,
   orderCode: string,

@@ -53,8 +53,41 @@
   transform-style: preserve-3d;
 }
 
+@keyframes cinematicPan {
+  0% {
+    transform: scale(1.04) translate3d(0%, 0%, 0);
+  }
+  50% {
+    transform: scale(1.13) translate3d(-1.8%, -1.2%, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(1.5%, -0.5%, 0);
+  }
+}
+
+@keyframes warmShimmer {
+  0%, 100% {
+    opacity: 0.18;
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  50% {
+    opacity: 0.36;
+    transform: translate3d(4%, 2%, 0) scale(1.06);
+  }
+}
+
 .animate-ken-burns {
   animation: kenBurns 7s ease-out forwards;
+}
+
+.animate-cinematic-pan {
+  animation: cinematicPan 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.animate-warm-glow {
+  animation: warmShimmer 8s ease-in-out infinite alternate;
+  will-change: transform, opacity;
 }
 
 .animate-hero-in {
@@ -73,6 +106,8 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-float-3d,
   .animate-ken-burns,
+  .animate-cinematic-pan,
+  .animate-warm-glow,
   .animate-hero-in {
     animation: none;
   }

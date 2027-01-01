@@ -34,6 +34,8 @@ export function saveCustomerSession(token: string, fullName: string): void {
   try {
     window.localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
     window.localStorage.setItem(CUSTOMER_NAME_KEY, fullName);
+    window.localStorage.removeItem("mct_cart_selected_v1");
+    window.localStorage.removeItem("mct_cart_reservation_v1");
     window.dispatchEvent(new CustomEvent(CUSTOMER_AUTH_EVENT, { detail: { fullName } }));
   } catch {
     // Bỏ qua
@@ -45,6 +47,12 @@ export function clearCustomerSession(): void {
   try {
     window.localStorage.removeItem(CUSTOMER_TOKEN_KEY);
     window.localStorage.removeItem(CUSTOMER_NAME_KEY);
+    // Tạo lại phiên giỏ hàng sạch khi đăng xuất để không lẫn giỏ hàng cũ sang tài khoản khác
+    window.localStorage.removeItem("mct_cart_session_v1");
+    window.localStorage.removeItem("mct_cart_selected_v1");
+    window.localStorage.removeItem("mct_cart_reservation_v1");
+    window.localStorage.setItem("mct_cart_count_v1", "0");
+    window.dispatchEvent(new CustomEvent("mct-cart-updated", { detail: 0 }));
     window.dispatchEvent(new CustomEvent(CUSTOMER_AUTH_EVENT, { detail: { fullName: "" } }));
   } catch {
     // Bỏ qua
@@ -317,4 +325,13 @@ export async function claimQrScan(
     pointsAdded: d.points_added,
     message: d.message,
   };
+}
+
+export async function cancelCustomerOrder(orderCode: string): Promise<void> {
+  await apiRequest(
+    "POST",
+    `/ecom/orders/${encodeURIComponent(orderCode)}/cancel`,
+    {},
+    authHeader(),
+  );
 }

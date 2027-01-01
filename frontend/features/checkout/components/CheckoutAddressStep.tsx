@@ -3,6 +3,7 @@
 import { Building2, ChevronDown, MapPin, Search, User } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckoutAddressErrors, CheckoutAddressForm } from "../types";
+import { WardSelector } from "@/shared/ui/WardSelector";
 import { stripVietnameseAccents, VIETNAM_PROVINCES_34 } from "@/shared/vietnamProvinces";
 
 export interface CheckoutAddressStepProps {
@@ -178,6 +179,7 @@ export function CheckoutAddressStep({ address, errors, onChange }: CheckoutAddre
                           type="button"
                           onClick={() => {
                             onChange("province", p.name);
+                            onChange("ward", "");
                             setProvinceOpen(false);
                             setProvinceQuery("");
                           }}
@@ -209,12 +211,11 @@ export function CheckoutAddressStep({ address, errors, onChange }: CheckoutAddre
           <label className="mb-1 block text-xs font-semibold text-stone-700">
             Phường / Xã / Đặc khu <span className="text-red-500">*</span>
           </label>
-          <input
-            type="text"
+          <WardSelector
+            province={address.province}
             value={address.ward}
-            onChange={(e) => onChange("ward", e.target.value)}
-            placeholder="Ví dụ: Phường Ninh Kiều, Xã Mỹ Khánh..."
-            className={inputCls(errors.ward)}
+            onChange={(w) => onChange("ward", w)}
+            hasError={Boolean(errors.ward)}
           />
           {errors.ward && <p className="mt-1 text-xs text-red-600">{errors.ward}</p>}
         </div>

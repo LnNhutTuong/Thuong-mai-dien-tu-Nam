@@ -12,6 +12,11 @@ from app.modules.customers.models import Customer
 from app.modules.orders import issue_note, service, ship_scan
 from app.modules.orders.schemas import (
     EcomOrderCreateIn,
+    EcomTrackCancelIn,
+    EcomTrackOrdersOut,
+    EcomTrackOtpRequestIn,
+    EcomTrackOtpRequestOut,
+    EcomTrackOtpVerifyIn,
     IssueNoteOut,
     OrderActionIn,
     OrderIn,
@@ -59,6 +64,30 @@ async def create_ecom_order(
     )
 
 
+@router.post("/ecom/orders/track/request-otp", response_model=EcomTrackOtpRequestOut, tags=["ecom-orders"])
+async def request_track_order_otp(body: EcomTrackOtpRequestIn):
+    return await service.request_track_otp(body.phone)
+
+
+@router.post("/ecom/orders/track/verify-otp", response_model=EcomTrackOrdersOut, tags=["ecom-orders"])
+async def verify_track_order_otp(
+    body: EcomTrackOtpVerifyIn,
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.verify_track_otp_and_list_orders(db, body.phone, body.otp)
+
+
+@router.post("/ecom/orders/track/cancel", response_model=OrderOut, tags=["ecom-orders"])
+async def cancel_tracked_ecom_order(
+    body: EcomTrackCancelIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.cancel_ecom_order_by_track_token(
+        db, body.order_code, body.track_token, body.note, client_ip(request)
+    )
+
+
 @router.get("/ecom/orders/{order_code}", response_model=OrderOut, tags=["ecom-orders"])
 async def get_ecom_order(
     order_code: str,
@@ -71,6 +100,28 @@ async def get_ecom_order(
     owner = _resolve_owner(user, x_cart_session, session_id)
     return await service.get_ecom_order_by_code(
         db, order_code, owner, ecom_customer_id=customer.id if customer else None
+    )
+
+
+@router.post("/ecom/orders/{order_code}/cancel", response_model=OrderOut, tags=["ecom-orders"])
+async def cancel_ecom_order(
+    order_code: str,
+    request: Request,
+    body: OrderActionIn = Body(default_factory=OrderActionIn),
+    x_cart_session: str | None = Header(default=None, alias="X-Cart-Session"),
+    session_id: str | None = Query(default=None),
+    user: User | None = Depends(get_optional_user),
+    customer: Customer | None = Depends(get_optional_customer),
+    db: AsyncSession = Depends(get_db),
+):
+    owner = _resolve_owner(user, x_cart_session, session_id)
+    return await service.cancel_ecom_order_by_code(
+        db,
+        order_code,
+        owner,
+        note=body.note,
+        ip=client_ip(request),
+        ecom_customer_id=customer.id if customer else None,
     )
 
 

@@ -1,32 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CART_SESSION_KEY, getActiveCartSessionId } from "@/shared/cartSession";
 import { errorMessage } from "@/shared/http";
 import { notify } from "@/shared/toast";
 import * as service from "../service";
 import type { CartItem, CartReservation, CartState } from "../types";
 
-const SESSION_KEY = "mct_cart_session_v1";
 const SELECTED_KEY = "mct_cart_selected_v1";
 const COUNT_KEY = "mct_cart_count_v1";
 const RESERVE_KEY = "mct_cart_reservation_v1";
 const CART_UPDATED_EVENT = "mct-cart-updated";
 
 function ensureSessionId(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    let sid = window.localStorage.getItem(SESSION_KEY) ?? "";
-    if (!sid) {
-      sid =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID().replace(/-/g, "")
-          : `guest_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      window.localStorage.setItem(SESSION_KEY, sid);
-    }
-    return sid;
-  } catch {
-    return "";
-  }
+  return getActiveCartSessionId(true);
 }
 
 function broadcastCount(totalItems: number) {
@@ -148,7 +135,7 @@ export function useCart(): UseCartResult {
     (next: CartState, forceSelectedIds?: number[]) => {
       if (next.sessionId && typeof window !== "undefined") {
         try {
-          window.localStorage.setItem(SESSION_KEY, next.sessionId);
+          window.localStorage.setItem(CART_SESSION_KEY, next.sessionId);
         } catch {
           // Bỏ qua
         }
@@ -199,6 +186,12 @@ export function useCart(): UseCartResult {
   useEffect(() => {
     setReservation(readReservation());
     void reload();
+    const onAuthChanged = () => {
+      setReservation(readReservation());
+      void reload();
+    };
+    window.addEventListener("mct-customer-auth-changed", onAuthChanged);
+    return () => window.removeEventListener("mct-customer-auth-changed", onAuthChanged);
   }, [reload]);
 
   // Đồng hồ đếm ngược giữ chỗ tồn kho 15 phút
