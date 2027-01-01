@@ -1,20 +1,24 @@
-from datetime import UTC, date, datetime, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
+import re
 import uuid
 
+import jwt
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.locks import ORDER_CODE, get_for_update, xact_lock
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, UnprocessableError
+from app.core.security import decode_token
 from app.modules.audit.service import write_audit
 from app.modules.batches.models import ProductionBatch
 from app.modules.cart import service as cart_service
 from app.modules.cart.models import CartItem, InventoryReservation
 from app.modules.cart.service import CartOwner
-from app.modules.customers.loyalty import award_order_completed_points_in_tx
+from app.modules.customers.loyalty import award_order_completed_points_in_tx, normalize_vn_phone
+from app.modules.customers.otp_store import otp_store
 from app.modules.ecom_catalog.models import EcomProduct, ProductVariant
 from app.modules.inventory.models import InventoryLot, StockMovement
 from app.modules.inventory.service import lock_product_lots, not_in_defective_warehouse
@@ -32,6 +36,8 @@ from app.modules.orders.issue_note import require_issue_note
 from app.modules.orders.ship_scan import require_ship_scan
 from app.modules.orders.schemas import (
     EcomOrderCreateIn,
+    EcomTrackOrdersOut,
+    EcomTrackOtpRequestOut,
     OrderActionIn,
     OrderIn,
     OrderItemOut,
@@ -1098,18 +1104,16 @@ async def complete_order(
     return await _build_order_out(db, order)
 
 
-async def cancel_order(
-    db: AsyncSession, actor: User, order_id: int, body: OrderActionIn, ip: str | None
+async def _cancel_order_in_tx(
+    db: AsyncSession,
+    order: Order,
+    *,
+    actor_id: int | None,
+    note: str,
+    ip: str | None,
 ) -> OrderOut:
-    order = await _get_order(db, order_id, lock=True)
-    if order.status not in ("pending", "confirmed", "paid"):
-        raise UnprocessableError(
-            "Chỉ có thể hủy đơn hàng ở trạng thái Mới tạo, Đã thanh toán hoặc Đã xác nhận"
-        )
-
     items = (await db.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all()
     before = _order_snapshot(order, list(items))
-    note = body.note.strip() if body.note else f"Hoàn tồn kho do hủy đơn {order.order_code}"
 
     allocs = (
         await db.scalars(
@@ -1146,11 +1150,10 @@ async def cancel_order(
                         reference_type="order",
                         reference_id=order.order_code,
                         note=note,
-                        created_by_id=actor.id,
+                        created_by_id=actor_id,
                     )
                 )
             elif alloc.status == "issued":
-                # Đơn đã thanh toán online & đã trừ tồn -> hoàn lại quantity_on_hand về đúng lô FEFO
                 lot.quantity_on_hand += alloc.quantity
                 alloc.status = "restored"
                 db.add(
@@ -1162,7 +1165,7 @@ async def cancel_order(
                         reference_type="order_cancel",
                         reference_id=order.order_code,
                         note=note,
-                        created_by_id=actor.id,
+                        created_by_id=actor_id,
                     )
                 )
 
@@ -1182,19 +1185,150 @@ async def cancel_order(
     order.status = "cancelled"
     order.cancelled_at = datetime.now(timezone.utc)
     await db.flush()
-    await write_audit(
-        db,
-        user_id=actor.id,
-        action="cancel_order",
-        entity="order",
-        entity_id=str(order.id),
-        before=before,
-        after=_order_snapshot(order, list(items)),
-        ip=ip,
-    )
+    if actor_id is not None:
+        await write_audit(
+            db,
+            user_id=actor_id,
+            action="cancel_order",
+            entity="order",
+            entity_id=str(order.id),
+            before=before,
+            after=_order_snapshot(order, list(items)),
+            ip=ip,
+        )
     await db.commit()
     await db.refresh(order)
     return await _build_order_out(db, order)
+
+
+async def cancel_order(
+    db: AsyncSession, actor: User, order_id: int, body: OrderActionIn, ip: str | None
+) -> OrderOut:
+    order = await _get_order(db, order_id, lock=True)
+    if order.status not in ("pending", "confirmed", "paid"):
+        raise UnprocessableError(
+            "Chỉ có thể hủy đơn hàng ở trạng thái Mới tạo, Đã thanh toán hoặc Đã xác nhận"
+        )
+    note = body.note.strip() if body.note else f"Hoàn tồn kho do hủy đơn {order.order_code}"
+    return await _cancel_order_in_tx(db, order, actor_id=actor.id, note=note, ip=ip)
+
+
+async def cancel_ecom_order_by_code(
+    db: AsyncSession,
+    order_code: str,
+    owner: CartOwner,
+    note: str | None = None,
+    ip: str | None = None,
+    ecom_customer_id: int | None = None,
+) -> OrderOut:
+    """Khách hàng tự hủy đơn khi đơn chưa được Admin xác nhận / chưa xuất kho."""
+    order = await db.scalar(
+        select(Order).where(Order.order_code == order_code.strip()).with_for_update()
+    )
+    if not order:
+        raise NotFoundError("Không tìm thấy đơn hàng")
+
+    if ecom_customer_id is not None and order.ecom_customer_id == ecom_customer_id:
+        pass
+    elif order.customer_id is not None:
+        if owner.customer_id != order.customer_id:
+            raise ForbiddenError("Bạn không có quyền hủy đơn hàng này")
+    elif order.session_id is not None:
+        if owner.session_id != order.session_id:
+            raise ForbiddenError("Phiên giỏ hàng không khớp với đơn hàng này")
+
+    if order.status not in ("pending", "paid"):
+        raise UnprocessableError(
+            "Đơn hàng đã được xác nhận hoặc đang giao, vui lòng liên hệ CSKH để được hỗ trợ"
+        )
+
+    reason = note.strip() if note and note.strip() else f"Khách hàng tự hủy đơn {order.order_code}"
+    return await _cancel_order_in_tx(db, order, actor_id=None, note=reason, ip=ip)
+
+
+def _create_guest_track_token(norm_phone: str) -> str:
+    now = datetime.now(UTC)
+    payload = {
+        "sub": norm_phone,
+        "type": "guest_track",
+        "iat": now.timestamp(),
+        "exp": now + timedelta(minutes=30),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm="HS256")
+
+
+def _decode_guest_track_phone(track_token: str) -> str:
+    try:
+        payload = decode_token(track_token)
+    except jwt.PyJWTError:
+        raise UnauthorizedError("Phiên tra cứu đã hết hạn, vui lòng xác thực lại OTP")
+    if payload.get("type") != "guest_track" or not payload.get("sub"):
+        raise UnauthorizedError("Phiên tra cứu không hợp lệ")
+    return str(payload["sub"])
+
+
+async def request_track_otp(phone: str) -> EcomTrackOtpRequestOut:
+    """Gửi OTP tra cứu đơn hàng cho khách vãng lai (KHÔNG tạo tài khoản)."""
+    norm = normalize_vn_phone(phone)
+    if not norm or not re.fullmatch(r"(03|05|07|08|09)\d{8}", norm):
+        raise UnprocessableError(
+            "Số điện thoại phải gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09"
+        )
+    code, ttl = await otp_store.issue_otp(f"track:{norm}")
+    return EcomTrackOtpRequestOut(
+        sent=True,
+        phone=norm,
+        expires_in_seconds=ttl,
+        dev_otp=code if settings.otp_dev_echo else None,
+        message=f"Đã gửi mã xác thực tra cứu đơn tới {norm} (hiệu lực {ttl // 60} phút)",
+    )
+
+
+async def verify_track_otp_and_list_orders(
+    db: AsyncSession, phone: str, otp: str
+) -> EcomTrackOrdersOut:
+    """Xác thực OTP và trả về danh sách đơn hàng của SĐT đó (KHÔNG tạo tài khoản)."""
+    norm = normalize_vn_phone(phone)
+    if not norm:
+        raise UnprocessableError("Số điện thoại không hợp lệ")
+    ok, err_msg = await otp_store.verify_otp(f"track:{norm}", otp.strip())
+    if not ok:
+        raise UnprocessableError(err_msg)
+
+    # Tìm tất cả đơn hàng khớp SĐT (cả dạng 0... và +84...)
+    alt_84 = f"+84{norm[1:]}" if norm.startswith("0") else norm
+    rows = (
+        await db.scalars(
+            select(Order)
+            .where(Order.customer_phone.in_([norm, alt_84]))
+            .order_by(Order.created_at.desc(), Order.id.desc())
+            .limit(50)
+        )
+    ).all()
+    orders_out = [await _build_order_out(db, o) for o in rows]
+    return EcomTrackOrdersOut(
+        phone=norm,
+        track_token=_create_guest_track_token(norm),
+        orders=orders_out,
+    )
+
+
+async def cancel_ecom_order_by_track_token(
+    db: AsyncSession, order_code: str, track_token: str, note: str | None, ip: str | None
+) -> OrderOut:
+    """Khách vãng lai tự hủy đơn trong phiên tra cứu OTP (chưa xác nhận / chưa giao)."""
+    norm_phone = _decode_guest_track_phone(track_token)
+    order = await db.scalar(
+        select(Order).where(Order.order_code == order_code.strip()).with_for_update()
+    )
+    if not order or normalize_vn_phone(order.customer_phone) != norm_phone:
+        raise NotFoundError("Không tìm thấy đơn hàng thuộc số điện thoại này")
+    if order.status not in ("pending", "paid"):
+        raise UnprocessableError(
+            "Đơn hàng đã được xác nhận hoặc đang giao, vui lòng liên hệ CSKH để được hỗ trợ"
+        )
+    reason = note.strip() if note and note.strip() else f"Khách vãng lai hủy đơn {order.order_code}"
+    return await _cancel_order_in_tx(db, order, actor_id=None, note=reason, ip=ip)
 
 
 async def delete_order(db: AsyncSession, actor: User, order_id: int, ip: str | None) -> None:

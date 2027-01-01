@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { useOrderResult } from "../hooks/useOrderResult";
 
 export interface OrderResultViewProps {
@@ -50,15 +51,17 @@ function splitCarrierFromNote(note: string | null): {
   cleanNote: string | null;
 } {
   if (!note) return { carrierHint: null, cleanNote: null };
-  const match = note.match(/\[Vận chuyển dự kiến:\s*([^\]]+)\]/);
+  const match = note.match(/\[(?:Phương thức giao hàng|Vận chuyển dự kiến):\s*([^\]]+)\]/);
   const carrierHint = match ? match[1].trim() : null;
-  const cleanNote = note.replace(/\[Vận chuyển dự kiến:[^\]]+\]/g, "").trim() || null;
+  const cleanNote =
+    note.replace(/\[(?:Phương thức giao hàng|Vận chuyển dự kiến):[^\]]+\]/g, "").trim() || null;
   return { carrierHint, cleanNote };
 }
 
 export function OrderResultView({ orderCode }: OrderResultViewProps) {
-  const { order, loading, error, reload } = useOrderResult(orderCode);
+  const { order, loading, cancelling, error, reload, cancelOrder } = useOrderResult(orderCode);
   const [copied, setCopied] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   function copyCode(code: string) {
     void navigator.clipboard?.writeText(code);
@@ -399,6 +402,16 @@ export function OrderResultView({ orderCode }: OrderResultViewProps) {
       </section>
 
       <div className="flex flex-wrap justify-center gap-3 pt-1">
+        {(order.status === "pending" || order.status === "paid") && (
+          <button
+            type="button"
+            disabled={cancelling}
+            onClick={() => setConfirmCancel(true)}
+            className="cursor-pointer rounded-full border border-rose-300 bg-white px-7 py-3 text-xs font-bold uppercase text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-60"
+          >
+            {cancelling ? "Đang hủy..." : "Hủy đơn hàng"}
+          </button>
+        )}
         <Link
           href="/shop"
           className="rounded-full bg-[#9E3F35] px-7 py-3 text-xs font-bold uppercase text-white shadow-sm transition-colors hover:bg-[#823229]"
@@ -412,6 +425,21 @@ export function OrderResultView({ orderCode }: OrderResultViewProps) {
           Về Trang chủ
         </Link>
       </div>
+
+      <ConfirmDialog
+        open={confirmCancel}
+        title="Xác nhận hủy đơn hàng"
+        description={`Bạn có chắc muốn hủy đơn ${order.orderCode}? Số lượng sản phẩm sẽ được hoàn trả lại kho ngay lập tức.`}
+        confirmLabel="Xác nhận hủy đơn"
+        loadingLabel="Đang hủy..."
+        cancelLabel="Giữ lại đơn"
+        loading={cancelling}
+        onConfirm={async () => {
+          const ok = await cancelOrder();
+          if (ok) setConfirmCancel(false);
+        }}
+        onCancel={() => setConfirmCancel(false)}
+      />
     </main>
   );
 }

@@ -76,6 +76,31 @@ class OrderActionIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+class EcomTrackOtpRequestIn(BaseModel):
+    """Yêu cầu gửi OTP tra cứu đơn hàng cho khách vãng lai (không tạo tài khoản)."""
+
+    phone: str = Field(min_length=9, max_length=20)
+
+
+class EcomTrackOtpRequestOut(BaseModel):
+    sent: bool = True
+    phone: str
+    expires_in_seconds: int
+    dev_otp: str | None = None
+    message: str
+
+
+class EcomTrackOtpVerifyIn(BaseModel):
+    phone: str = Field(min_length=9, max_length=20)
+    otp: str = Field(min_length=6, max_length=6)
+
+
+class EcomTrackCancelIn(BaseModel):
+    order_code: str = Field(min_length=4, max_length=80)
+    track_token: str = Field(min_length=10, max_length=1000)
+    note: str | None = Field(default=None, max_length=500)
+
+
 class ShipScanIn(BaseModel):
     code: str = Field(min_length=1, max_length=300)
 
@@ -298,3 +323,9 @@ class OrderProductOption(BaseModel):
     name: str
     unit: str
     available_quantity: Decimal
+
+
+class EcomTrackOrdersOut(BaseModel):
+    phone: str
+    track_token: str
+    orders: list[OrderOut] = Field(default_factory=list)

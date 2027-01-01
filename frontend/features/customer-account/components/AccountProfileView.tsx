@@ -50,16 +50,17 @@ export function AccountProfileView({
 
   return (
     <div className="space-y-6">
-      {/* Thẻ Hạng thành viên & Quyền lợi (tông kem ấm hài hòa) */}
-      <section className="overflow-hidden rounded-2xl border border-[#E7D8CE] bg-white shadow-xs">
-        <div className="bg-gradient-to-br from-[#FFFDF9] via-[#FCF6EE] to-[#F6EAE2] p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* Thẻ Hạng thành viên & Quyền lợi (nổi bật tông đỏ đất & vàng đồng) */}
+      <section className="overflow-hidden rounded-2xl border border-[#E6D7CC] bg-white shadow-sm">
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#5E1711] via-[#7E231B] to-[#4A110C] p-5 text-white sm:p-6">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#F5D5B8]/15 blur-2xl" />
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9E3F35]/80">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F5D5B8]">
                 Chương trình khách hàng thân thiết
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
-                <h2 className="font-serif text-xl font-bold text-stone-900">
+                <h2 className="font-serif text-xl font-bold text-white sm:text-2xl">
                   Quyền lợi thành viên
                 </h2>
                 <LoyaltyBadge
@@ -69,15 +70,15 @@ export function AccountProfileView({
                   size="sm"
                 />
               </div>
-              <p className="mt-1.5 text-xs text-stone-600">
+              <p className="mt-1.5 text-xs text-amber-100/90">
                 {profile.nextTierLabel ? (
                   <>
                     Tích lũy thêm{" "}
-                    <strong className="text-stone-900">
+                    <strong className="text-white">
                       {profile.pointsToNextTier.toLocaleString("vi-VN")} điểm
                     </strong>{" "}
                     để thăng lên{" "}
-                    <strong className="text-[#9E3F35]">{profile.nextTierLabel}</strong>
+                    <strong className="text-[#F9D8A7]">{profile.nextTierLabel}</strong>
                   </>
                 ) : (
                   "Chúc mừng! Bạn đang ở hạng thành viên cao nhất — Kim cương."
@@ -85,32 +86,32 @@ export function AccountProfileView({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#EADAD0] bg-white/90 px-4 py-3 text-right shadow-2xs">
-              <div className="text-[11px] font-medium text-stone-500">Điểm khả dụng</div>
-              <div className="mt-0.5 text-2xl font-bold tabular-nums text-[#9E3F35]">
+            <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-right backdrop-blur-sm">
+              <div className="text-[11px] font-medium text-amber-100/80">Điểm khả dụng</div>
+              <div className="mt-0.5 text-2xl font-bold tabular-nums text-[#F9D8A7]">
                 {profile.loyaltyPoints.toLocaleString("vi-VN")}
-                <span className="ml-1 text-xs font-medium text-stone-500">điểm</span>
+                <span className="ml-1 text-xs font-medium text-amber-100/85">điểm</span>
               </div>
-              <div className="mt-0.5 text-[11px] text-stone-400 tabular-nums">
+              <div className="mt-0.5 text-[11px] text-amber-100/70 tabular-nums">
                 Tích lũy: {profile.lifetimePoints.toLocaleString("vi-VN")} điểm
               </div>
             </div>
           </div>
 
           {/* Thanh tiến độ thăng hạng */}
-          <div className="mt-5">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-stone-500">
+          <div className="relative mt-5">
+            <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-amber-100/85">
               <span>Tiến độ thăng hạng</span>
-              <span className="tabular-nums text-[#9E3F35]">{progressPercent}%</span>
+              <span className="font-semibold tabular-nums text-[#F9D8A7]">{progressPercent}%</span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#EDE0D7]">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-black/25">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#C86D51] to-[#9E3F35] transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-[#E5B87E] to-[#FCE3B4] transition-all duration-500"
                 style={{ width: `${Math.max(progressPercent, 4)}%` }}
               />
             </div>
 
-            {/* 4 mốc hạng: chỉ làm nổi bật hạng hiện tại, các hạng khác để nhẹ nhàng */}
+            {/* 4 mốc hạng */}
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {TIER_MILESTONES.map((m) => {
                 const isCurrent = profile.loyaltyTier === m.code;
@@ -120,30 +121,30 @@ export function AccountProfileView({
                     key={m.code}
                     className={`rounded-xl border px-3 py-2.5 text-xs transition-all ${
                       isCurrent
-                        ? "border-[#9E3F35]/50 bg-white ring-2 ring-[#9E3F35]/12 shadow-xs"
+                        ? "border-[#E6C28B] bg-[#FFFDF9] text-stone-900 shadow-md ring-2 ring-[#F5D5B8]/40"
                         : reached
-                          ? "border-stone-200 bg-white/80"
-                          : "border-stone-200/60 bg-white/45 text-stone-400"
+                          ? "border-white/25 bg-white/15 text-white"
+                          : "border-white/12 bg-white/8 text-amber-100/75"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span
                         className={
                           isCurrent
-                            ? "font-bold text-[#9E3F35]"
+                            ? "font-bold text-[#8D2C22]"
                             : reached
-                              ? "font-semibold text-stone-800"
-                              : "font-medium text-stone-500"
+                              ? "font-semibold text-white"
+                              : "font-medium text-amber-100/85"
                         }
                       >
                         {m.label}
                       </span>
                       {isCurrent ? (
-                        <span className="rounded-full bg-[#9E3F35] px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        <span className="rounded-full bg-[#8D2C22] px-1.5 py-0.5 text-[9px] font-bold text-white">
                           Hiện tại
                         </span>
                       ) : reached ? (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-stone-100 text-stone-600">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-white">
                           <Check className="h-2.5 w-2.5" />
                         </span>
                       ) : null}
@@ -152,14 +153,14 @@ export function AccountProfileView({
                       className={`mt-1 text-[11px] tabular-nums ${
                         isCurrent
                           ? "font-semibold text-stone-800"
-                          : "font-normal text-stone-500"
+                          : "font-normal text-amber-100/80"
                       }`}
                     >
                       {m.pts === 0 ? "Mặc định" : `Từ ${m.pts.toLocaleString("vi-VN")} điểm`}
                     </div>
                     <div
                       className={`mt-0.5 text-[11px] ${
-                        isCurrent ? "text-stone-600" : "text-stone-400"
+                        isCurrent ? "text-stone-600" : "text-amber-100/65"
                       }`}
                     >
                       {m.benefit}

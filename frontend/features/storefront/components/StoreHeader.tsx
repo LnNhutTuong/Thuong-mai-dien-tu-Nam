@@ -110,12 +110,19 @@ export function StoreHeader({
     try {
       window.localStorage.removeItem("mct_customer_token_v1");
       window.localStorage.removeItem("mct_customer_name_v1");
+      // Làm mới giỏ hàng khi đăng xuất để không giữ sản phẩm của tài khoản cũ
+      window.localStorage.removeItem("mct_cart_session_v1");
+      window.localStorage.removeItem("mct_cart_selected_v1");
+      window.localStorage.removeItem("mct_cart_reservation_v1");
+      window.localStorage.setItem("mct_cart_count_v1", "0");
+      window.dispatchEvent(new CustomEvent("mct-cart-updated", { detail: 0 }));
       window.dispatchEvent(new Event("mct-customer-auth-changed"));
     } catch {
       // ignore storage errors
     }
     setAccountMenuOpen(false);
     setCustomerName("");
+    setCartTotal(0);
     notify.success("Đã đăng xuất tài khoản");
     router.push("/shop");
   }
@@ -163,13 +170,13 @@ export function StoreHeader({
           : "bg-[#5C1812]/95 text-amber-50 shadow-[0_8px_24px_-8px_rgba(42,10,7,0.55)] backdrop-blur-md"
       }`}
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-2 sm:px-6">
-        <Link href="/" className="group flex items-center transition-transform duration-200 hover:scale-[1.03]">
-          <BrandLogo className="h-[70px] w-auto sm:h-[76px]" darkText={isOverlay} />
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
+        <Link href="/" className="group flex shrink-0 items-center transition-transform duration-200 hover:scale-[1.03]">
+          <BrandLogo className="h-[64px] w-auto sm:h-[72px]" darkText={isOverlay} />
         </Link>
 
         <nav
-          className={`hidden items-center gap-7 text-sm font-semibold md:flex ${
+          className={`hidden items-center gap-4 whitespace-nowrap text-sm font-semibold lg:flex xl:gap-6 ${
             isOverlay ? "text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" : "text-amber-50/95"
           }`}
         >
@@ -178,6 +185,9 @@ export function StoreHeader({
           </Link>
           <Link href="/shop" className="transition-colors hover:text-amber-200">
             Sản phẩm
+          </Link>
+          <Link href="/shop/track-order" className="transition-colors hover:text-amber-200">
+            Tra cứu đơn
           </Link>
           <Link
             href="/shop?category=PHOI-GIONG#catalog-section"
@@ -195,12 +205,12 @@ export function StoreHeader({
           </a>
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
           <div ref={wrapperRef} className="relative">
             {searchOpen ? (
               <form
                 onSubmit={handleSubmit}
-                className="flex items-center gap-1 rounded-full border border-amber-200/60 bg-black/35 py-1 pl-3.5 pr-1.5 backdrop-blur-md"
+                className="flex items-center gap-1 rounded-full border border-amber-200/60 bg-black/35 py-1 pl-3 pr-1.5 backdrop-blur-md"
               >
                 <input
                   ref={inputRef}
@@ -212,7 +222,7 @@ export function StoreHeader({
                     setDropdownOpen(true);
                   }}
                   placeholder="Tìm nấm, trà, combo..."
-                  className="h-7 w-40 bg-transparent text-sm text-white placeholder:text-amber-100/75 focus:outline-none sm:w-52"
+                  className="h-7 w-32 bg-transparent text-sm text-white placeholder:text-amber-100/75 focus:outline-none sm:w-40 xl:w-48"
                 />
                 <button
                   type="button"
@@ -310,7 +320,7 @@ export function StoreHeader({
                 }`}
               >
                 <User className="h-3.5 w-3.5 shrink-0" />
-                <span className="max-w-[170px] truncate">{customerName}</span>
+                <span className="max-w-[115px] truncate xl:max-w-[155px]">{customerName}</span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 shrink-0 transition-transform ${
                     accountMenuOpen ? "rotate-180" : ""
